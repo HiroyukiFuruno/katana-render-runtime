@@ -53,14 +53,7 @@ impl HtmlLayoutRenderer {
         children: &[HtmlDocumentNode],
         layout: LayoutContext<'_>,
     ) -> f32 {
-        self.render_container(
-            children,
-            layout.x,
-            layout.y,
-            layout.width,
-            layout.style,
-            layout.details,
-        )
+        self.render_container_with_list_markers(children, layout, None)
     }
 
     fn render_viewport_container(

@@ -11,7 +11,9 @@ mod cross_size;
 #[path = "layout_intrinsic.rs"]
 mod intrinsic;
 
-pub(super) use intrinsic::{intrinsic_text_width, is_layout_item, min_content_text_width};
+pub(super) use intrinsic::{
+    intrinsic_text_width, is_layout_item, longest_unbreakable_width, min_content_text_width,
+};
 
 pub(super) fn leaf_style(style: CssStyle, width: f32, height: f32, available_width: f32) -> Style {
     Style {

@@ -7,7 +7,8 @@ pub(in crate::renderer::backends::html_interactive) use border_style::CssBorderS
 #[path = "style_value_types.rs"]
 mod value_types;
 pub(in crate::renderer::backends::html_interactive) use value_types::{
-    CssGridTrack, CssGridTrackBreadth, CssLength, CssTextTransform, CssWhiteSpace,
+    CssGridTrack, CssGridTrackBreadth, CssLength, CssTextTransform, CssTextWrapProvenance,
+    CssWhiteSpace,
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -120,6 +121,7 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) vertical_align: CssVerticalAlign,
     pub(in crate::renderer::backends::html_interactive) text_transform: CssTextTransform,
     pub(in crate::renderer::backends::html_interactive) white_space: CssWhiteSpace,
+    pub(in crate::renderer::backends::html_interactive) text_wrap_provenance: CssTextWrapProvenance,
     pub(in crate::renderer::backends::html_interactive) allow_emergency_wrap: bool,
     pub(in crate::renderer::backends::html_interactive) list_style_none: bool,
     pub(in crate::renderer::backends::html_interactive) letter_spacing: f32,
@@ -155,6 +157,10 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) inset_right: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) inset_bottom: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) inset_left: Option<f32>,
+    pub(in crate::renderer::backends::html_interactive) taffy_box_overrides:
+        super::CssTaffyBoxOverrides,
+    pub(in crate::renderer::backends::html_interactive) taffy_unrepresented_block_percentages:
+        [bool; super::BLOCK_SIZE_PROPERTY_COUNT],
     pub(in crate::renderer::backends::html_interactive) font_weight: u16,
     pub(in crate::renderer::backends::html_interactive) underline: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_text_decoration: bool,

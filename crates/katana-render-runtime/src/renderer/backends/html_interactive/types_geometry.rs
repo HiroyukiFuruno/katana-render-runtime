@@ -2,6 +2,23 @@ use super::{ELEMENT_BOX_CORNER_COUNT, ElementBox, OverflowClip};
 
 const TRIGONOMETRIC_ZERO_EPSILON: f32 = 0.000_001;
 
+#[derive(Clone, Copy)]
+pub(in crate::renderer::backends::html_interactive) struct UsedBorderBox {
+    pub(in crate::renderer::backends::html_interactive) x: f32,
+    pub(in crate::renderer::backends::html_interactive) y: f32,
+    pub(in crate::renderer::backends::html_interactive) width: f32,
+    pub(in crate::renderer::backends::html_interactive) height: f32,
+    pub(in crate::renderer::backends::html_interactive) padding_x: f32,
+    pub(in crate::renderer::backends::html_interactive) padding_y: f32,
+    pub(in crate::renderer::backends::html_interactive) padding_width: f32,
+    pub(in crate::renderer::backends::html_interactive) padding_height: f32,
+    pub(in crate::renderer::backends::html_interactive) content_x: f32,
+    pub(in crate::renderer::backends::html_interactive) content_y: f32,
+    pub(in crate::renderer::backends::html_interactive) content_width: f32,
+    pub(in crate::renderer::backends::html_interactive) content_height: f32,
+    pub(in crate::renderer::backends::html_interactive) margin_bottom: f32,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct InlineFragment {
     pub(crate) transformed_corners: [(f32, f32); ELEMENT_BOX_CORNER_COUNT],

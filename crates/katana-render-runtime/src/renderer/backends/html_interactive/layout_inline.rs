@@ -28,6 +28,9 @@ mod atomic;
 #[path = "layout_inline_atomic_metrics.rs"]
 mod atomic_metrics;
 pub(super) use measure::InlineMeasurement;
+pub(in crate::renderer::backends::html_interactive) use render::whitespace::{
+    remember_pending_space, take_pending_space,
+};
 use state::InlineFlowState;
 
 #[cfg(test)]

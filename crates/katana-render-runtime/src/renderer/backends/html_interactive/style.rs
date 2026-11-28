@@ -34,6 +34,12 @@ mod style_flex_declaration;
 mod style_shadow_declaration;
 #[path = "style_typography_declaration.rs"]
 mod style_typography_declaration;
+#[path = "style_taffy_bridge.rs"]
+mod taffy_bridge;
+#[path = "style_taffy_bridge_types.rs"]
+mod taffy_bridge_types;
+#[path = "style_taffy_bridge_values.rs"]
+mod taffy_bridge_values;
 #[path = "style_tag_defaults.rs"]
 mod tag_defaults;
 #[cfg(test)]
@@ -50,6 +56,9 @@ mod types;
 #[path = "style_value.rs"]
 mod value;
 
+pub(super) use taffy_bridge_types::{
+    BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, CssTaffyBoxOverrides, CssTaffyLengthAuto,
+};
 pub(super) use text_spacing_trim::CssTextSpacingTrim;
 pub(super) use types::{
     CssBorderStyle, CssBoxShadow, CssBoxSizing, CssFloat, CssGridTrack, CssGridTrackBreadth,

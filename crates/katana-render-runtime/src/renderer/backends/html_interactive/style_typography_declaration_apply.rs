@@ -24,6 +24,7 @@ impl CssStyle {
             "text-align" => self.apply_text_align(value),
             "text-transform" => self.apply_text_transform(value),
             "white-space" => self.apply_white_space(value),
+            "text-wrap" | "text-wrap-mode" => self.record_text_wrap_declaration(),
             "overflow-wrap" | "word-wrap" => match value.trim().to_ascii_lowercase().as_str() {
                 "break-word" => self.allow_emergency_wrap = true,
                 "normal" => self.allow_emergency_wrap = false,
@@ -130,11 +131,18 @@ impl CssStyle {
     }
 
     fn apply_white_space(&mut self, value: &str) {
-        self.white_space = match value.trim().to_ascii_lowercase().as_str() {
+        let value = value.trim().to_ascii_lowercase();
+        self.text_wrap_provenance.has_unrepresented_white_space =
+            !matches!(value.as_str(), "normal" | "nowrap");
+        self.white_space = match value.as_str() {
             "normal" => CssWhiteSpace::Normal,
             "nowrap" => CssWhiteSpace::NoWrap,
             _ => self.white_space,
         };
+    }
+
+    fn record_text_wrap_declaration(&mut self) {
+        self.text_wrap_provenance.has_text_wrap_declaration = true;
     }
 
     fn apply_letter_spacing(&mut self, value: &str) {

@@ -10,7 +10,7 @@ pub(in super::super) fn advance_pending_inline_space(
     inline: &mut InlineFlowState,
     _style: &CssStyle,
 ) {
-    if let Some(width) = inline.pending_space_width.take()
+    if let Some(width) = take_pending_space(&mut inline.pending_space_width)
         && inline.has_items
     {
         inline.cursor_x += width;
@@ -21,9 +21,9 @@ pub(in super::super) fn remember_pending_inline_space(
     inline: &mut InlineFlowState,
     style: &CssStyle,
 ) {
-    if inline.has_items && inline.pending_space_width.is_none() {
-        inline.pending_space_width = Some(InlineMeasurement::text_width(" ", style));
-    }
+    remember_pending_space(&mut inline.pending_space_width, inline.has_items, || {
+        InlineMeasurement::text_width(" ", style)
+    });
 }
 
 pub(in super::super) fn normalized_inline_text(
@@ -34,7 +34,7 @@ pub(in super::super) fn normalized_inline_text(
     let leading_space = text.starts_with([' ', '\t', '\n', '\r', '\u{000c}']);
     let mut normalized = super::super::super::layout_text::collapsed_anonymous_text(text);
     let pending_space = (!normalized.is_empty())
-        .then(|| inline.pending_space_width.take())
+        .then(|| take_pending_space(&mut inline.pending_space_width))
         .flatten();
     if let Some(width) = pending_space
         && inline.has_items
@@ -52,4 +52,20 @@ pub(in super::super) fn normalized_inline_text(
         }
     }
     normalized
+}
+
+pub(in crate::renderer::backends::html_interactive) fn take_pending_space(
+    pending: &mut Option<f32>,
+) -> Option<f32> {
+    pending.take()
+}
+
+pub(in crate::renderer::backends::html_interactive) fn remember_pending_space(
+    pending: &mut Option<f32>,
+    has_items: bool,
+    measure: impl FnOnce() -> f32,
+) {
+    if has_items && pending.is_none() {
+        *pending = Some(measure());
+    }
 }

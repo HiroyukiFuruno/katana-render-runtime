@@ -142,6 +142,46 @@ mod tests {
     }
 
     #[test]
+    fn unrepresented_text_wrapping_declarations_are_inherited_without_changing_render_style() {
+        let mut style = CssStyle::browser_default();
+        style.apply_typography_property("white-space", "pre-wrap");
+        assert_eq!(style.white_space, CssWhiteSpace::Normal);
+        assert!(style.text_wrap_provenance.has_unrepresented_white_space);
+        assert!(
+            !style
+                .text_wrap_provenance
+                .supports_positioned_intrinsic_widths()
+        );
+
+        let inherited_white_space = CssStyle::from_attributes(&[], &style);
+        assert!(
+            inherited_white_space
+                .text_wrap_provenance
+                .has_unrepresented_white_space
+        );
+    }
+
+    #[test]
+    fn text_wrap_declarations_are_inherited_as_unsupported_intrinsic_provenance() {
+        let mut style = CssStyle::browser_default();
+        style.apply_typography_property("text-wrap", "balance");
+        let inherited_text_wrap = CssStyle::from_attributes(&[], &style);
+        assert!(
+            inherited_text_wrap
+                .text_wrap_provenance
+                .has_text_wrap_declaration
+        );
+        assert!(
+            !inherited_text_wrap
+                .text_wrap_provenance
+                .supports_positioned_intrinsic_widths()
+        );
+
+        style.apply_typography_property("text-wrap-mode", "nowrap");
+        assert!(style.text_wrap_provenance.has_text_wrap_declaration);
+    }
+
+    #[test]
     fn text_align_handles_center_and_right_and_unknown() {
         let mut style = CssStyle::browser_default();
         style.apply_typography_property("text-align", "end");

@@ -75,6 +75,9 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         bottom: f32,
     ) -> (f32, f32, f32, f32) {
+        if let Some(used) = layout.used_border_box {
+            return (used.x, used.y, used.width, used.height);
+        }
         /* WHY: ボタン描画が最後に登録する実矩形を再利用し、文字幅を二重に測定しない。 */
         if element.tag == "button"
             && let Some(target) = self.hit_targets.last()

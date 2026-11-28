@@ -84,7 +84,10 @@ fn prepare_styled_element(
     renderer.element_boxes[element_box_index].overflow_clip_axes =
         renderer.element_overflow_clip_axes(element.node_id, layout.style);
     let target_index = renderer.start_click_target(element);
-    renderer.record_anchor(element, layout.y + layout.style.margin_top);
+    let anchor_y = layout
+        .used_border_box
+        .map_or(layout.y + layout.style.margin_top, |used| used.y);
+    renderer.record_anchor(element, anchor_y);
     (element_box_index, target_index)
 }
 

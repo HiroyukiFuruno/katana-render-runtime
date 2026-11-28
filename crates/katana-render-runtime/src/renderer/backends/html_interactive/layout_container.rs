@@ -24,8 +24,8 @@ mod tests;
 
 use super::super::html_document::HtmlDocumentNode;
 use helpers::{
-    ContainerGeometry, accept_flow_result, container_geometry, container_height,
-    inline_container_width,
+    ContainerGeometry, accept_flow_result, container_flow_bottom, container_geometry,
+    container_height, inline_container_width, used_border_box_geometry,
 };
 
 pub(super) fn horizontal_box_geometry(x: f32, width: f32, style: &CssStyle) -> (f32, f32) {
@@ -58,40 +58,73 @@ impl HtmlLayoutRenderer {
         self.render_container_with_list_markers(children, layout, Some(ordered))
     }
 
-    fn render_container_with_list_markers(
+    pub(super) fn render_container_with_list_markers(
         &mut self,
         children: &[HtmlDocumentNode],
         layout: LayoutContext<'_>,
         ordered_list: Option<bool>,
     ) -> f32 {
-        let (x, y, width, style, details) = (
-            layout.x,
-            layout.y,
-            layout.width,
-            layout.style,
-            layout.details,
-        );
-        let width = inline_container_width(children, width, style);
-        let geometry = container_geometry(x, y, width, style);
+        let geometry = self.container_geometry_for_layout(children, layout);
         let box_start = self.svg.len();
         let descendant_box_start = self.element_boxes.len();
-        let bottom =
-            self.render_container_content(children, &geometry, style, details, ordered_list);
-        let height = self.resolve_container_height(bottom, geometry.start, style);
-        self.finish_container_paint(box_start, descendant_box_start, &geometry, height, style);
-        geometry.start + height + style.margin_bottom
+        let bottom = self.render_container_content(
+            children,
+            &geometry,
+            layout.used_border_box,
+            layout.style,
+            layout.details,
+            ordered_list,
+        );
+        let height = self.container_height_for_layout(bottom, &geometry, layout);
+        self.finish_container_paint(
+            box_start,
+            descendant_box_start,
+            &geometry,
+            height,
+            layout.style,
+        );
+        container_flow_bottom(&geometry, height, layout)
+    }
+
+    fn container_geometry_for_layout(
+        &self,
+        children: &[HtmlDocumentNode],
+        layout: LayoutContext<'_>,
+    ) -> ContainerGeometry {
+        layout.used_border_box.map_or_else(
+            || {
+                let width = inline_container_width(children, layout.width, layout.style);
+                container_geometry(layout.x, layout.y, width, layout.style)
+            },
+            used_border_box_geometry,
+        )
+    }
+
+    fn container_height_for_layout(
+        &self,
+        bottom: f32,
+        geometry: &ContainerGeometry,
+        layout: LayoutContext<'_>,
+    ) -> f32 {
+        layout.used_border_box.map_or_else(
+            || self.resolve_container_height(bottom, geometry.start, layout.style),
+            |used| used.height,
+        )
     }
 
     fn render_container_content(
         &mut self,
         children: &[HtmlDocumentNode],
         geometry: &ContainerGeometry,
+        used_border_box: Option<&super::types::UsedBorderBox>,
         style: &CssStyle,
         details: DetailsContext,
         ordered_list: Option<bool>,
     ) -> f32 {
-        let containing_block =
-            self.resolve_container_containing_block(children, geometry, style, details);
+        let containing_block = match used_border_box {
+            Some(used) => self.used_container_containing_block(used, style),
+            None => self.resolve_container_containing_block(children, geometry, style, details),
+        };
         if let Some(block) = containing_block {
             self.push_containing_block(block);
         }
@@ -123,19 +156,6 @@ impl HtmlLayoutRenderer {
             .copied()
             .unwrap_or(0.0);
         container_height(bottom - trailing_margin, start, style)
-    }
-
-    pub(super) fn auto_container_outer_height(
-        &mut self,
-        children: &[HtmlDocumentNode],
-        layout: LayoutContext<'_>,
-        style: &CssStyle,
-    ) -> f32 {
-        let width = inline_container_width(children, layout.width, style);
-        let geometry = container_geometry(layout.x, layout.y, width, style);
-        let measured =
-            self.measure_auto_container_height(children, &geometry, style, layout.details);
-        self.accept_auto_container_height(measured, style)
     }
 
     fn render_container_children(

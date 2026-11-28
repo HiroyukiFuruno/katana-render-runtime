@@ -2,10 +2,57 @@ use super::super::layout::PremeasuredAutoContainerHeight;
 use super::{
     ContainerGeometry, ContainingBlock, CssPosition, CssStyle, DetailsContext, HtmlBrowserViewport,
     HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext, Rc, container_geometry, container_height,
-    inline_container_width,
+    inline_container_width, used_border_box_geometry,
 };
+use crate::renderer::backends::html_interactive::types::UsedBorderBox;
 
 impl HtmlLayoutRenderer {
+    pub(in crate::renderer::backends::html_interactive) fn auto_container_outer_height(
+        &mut self,
+        children: &[HtmlDocumentNode],
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+    ) -> f32 {
+        let geometry = layout.used_border_box.map_or_else(
+            || {
+                let width = inline_container_width(children, layout.width, style);
+                container_geometry(layout.x, layout.y, width, style)
+            },
+            used_border_box_geometry,
+        );
+        let Some(used) = layout.used_border_box else {
+            let measured = self.measure_auto_container_height(children, &geometry, style, layout.details);
+            return self.accept_auto_container_height(measured, style);
+        };
+        self.measure_auto_container_bottom(children, &geometry, style, layout.details)
+            .map_or_else(
+                |error| {
+                    self.layout_error = Some(error);
+                    used.height
+                },
+                |bottom| {
+                    let trailing_edge =
+                        used.height - (used.content_y - used.y) - used.content_height;
+                    bottom - geometry.start + trailing_edge
+                },
+            )
+    }
+
+    pub(super) fn used_container_containing_block(
+        &self,
+        used: &UsedBorderBox,
+        style: &CssStyle,
+    ) -> Option<ContainingBlock> {
+        (style.position != CssPosition::Static || style.has_transform).then_some(ContainingBlock {
+            owner_node_id: self.current_element_owner(),
+            x: used.padding_x,
+            y: used.padding_y,
+            width: used.padding_width,
+            height: used.padding_height,
+            establishes_fixed_containing_block: style.has_transform,
+        })
+    }
+
     pub(super) fn resolve_container_containing_block(
         &mut self,
         children: &[HtmlDocumentNode],
@@ -96,10 +143,19 @@ impl HtmlLayoutRenderer {
         style: &CssStyle,
         details: DetailsContext,
     ) -> Result<f32, String> {
-        let renderer = self.new_auto_measurement_renderer(geometry);
-        let bottom = self
-            .render_children_for_auto_measurement(renderer, children, geometry, style, details)?;
+        let bottom = self.measure_auto_container_bottom(children, geometry, style, details)?;
         Ok(container_height(bottom, geometry.start, style))
+    }
+
+    pub(super) fn measure_auto_container_bottom(
+        &self,
+        children: &[HtmlDocumentNode],
+        geometry: &ContainerGeometry,
+        style: &CssStyle,
+        details: DetailsContext,
+    ) -> Result<f32, String> {
+        let renderer = self.new_auto_measurement_renderer(geometry);
+        self.render_children_for_auto_measurement(renderer, children, geometry, style, details)
     }
 
     pub(super) fn new_auto_measurement_renderer(&self, geometry: &ContainerGeometry) -> Self {

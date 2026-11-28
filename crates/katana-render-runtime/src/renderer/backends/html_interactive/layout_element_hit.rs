@@ -34,6 +34,17 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         bottom: f32,
     ) {
+        if let Some(used) = layout.used_border_box {
+            self.hit_targets[index] = HitTarget {
+                node_id,
+                x: used.x,
+                y: used.y,
+                width: used.width,
+                height: used.height,
+                kind: HitTargetKind::Click,
+            };
+            return;
+        }
         let (x, width) = horizontal_box_geometry(layout.x, layout.width, layout.style);
         let y = layout.y + layout.style.margin_top;
         self.hit_targets[index] = HitTarget {

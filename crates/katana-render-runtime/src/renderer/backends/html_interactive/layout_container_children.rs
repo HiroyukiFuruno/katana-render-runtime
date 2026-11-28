@@ -63,7 +63,7 @@ impl HtmlLayoutRenderer {
     ) -> Result<f32, String> {
         let layout = LayoutContext::new(
             geometry.inner_x,
-            self.container_content_start(geometry, style),
+            self.container_content_start(geometry),
             geometry.inner_width,
             style,
             details,
@@ -76,13 +76,13 @@ impl HtmlLayoutRenderer {
         }
     }
 
-    fn container_content_start(&self, geometry: &ContainerGeometry, style: &CssStyle) -> f32 {
+    fn container_content_start(&self, geometry: &ContainerGeometry) -> f32 {
         let leading_margin = self
             .ownership
             .leading_child_margins
             .last()
             .copied()
             .unwrap_or(0.0);
-        geometry.start + style.border_top_width() + style.padding_top - leading_margin
+        geometry.inner_y - leading_margin
     }
 }

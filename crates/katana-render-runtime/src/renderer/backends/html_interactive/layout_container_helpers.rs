@@ -2,12 +2,14 @@ use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::layout_inline::InlineMeasurement;
 use super::super::style::CssStyle;
+use super::super::types::{LayoutContext, UsedBorderBox};
 
 pub(super) struct ContainerGeometry {
     pub(super) start: f32,
     pub(super) box_x: f32,
     pub(super) box_width: f32,
     pub(super) inner_x: f32,
+    pub(super) inner_y: f32,
     pub(super) inner_width: f32,
 }
 
@@ -39,8 +41,37 @@ pub(super) fn container_geometry(
         box_x,
         box_width,
         inner_x: box_x + style.border_left_width() + style.padding_left,
+        inner_y: start + style.border_top_width() + style.padding_top,
         inner_width: style.content_width(box_width).max(MIN_LAYOUT_WIDTH),
     }
+}
+
+pub(super) fn used_border_box_geometry(used: &UsedBorderBox) -> ContainerGeometry {
+    debug_assert!(used.content_x >= used.x && used.content_y >= used.y);
+    debug_assert!(
+        used.content_x + used.content_width <= used.x + used.width
+            && used.content_y + used.content_height <= used.y + used.height
+    );
+    ContainerGeometry {
+        start: used.y,
+        box_x: used.x,
+        box_width: used.width,
+        inner_x: used.content_x,
+        inner_y: used.content_y,
+        inner_width: used.content_width,
+    }
+}
+
+pub(super) fn container_flow_bottom(
+    geometry: &ContainerGeometry,
+    height: f32,
+    layout: LayoutContext<'_>,
+) -> f32 {
+    geometry.start
+        + height
+        + layout
+            .used_border_box
+            .map_or(layout.style.margin_bottom, |used| used.margin_bottom)
 }
 
 pub(super) fn horizontal_box_geometry(x: f32, width: f32, style: &CssStyle) -> (f32, f32) {
