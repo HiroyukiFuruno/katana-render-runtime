@@ -36,7 +36,14 @@ pub(super) struct HtmlLayoutRenderer {
     pub(super) deferred_axis_clips: Vec<DeferredAxisClip>,
     pub(super) next_paint_order: u64,
     pub(super) flow_measurements: Rc<RefCell<FlowMeasurementCache>>,
+    pub(super) premeasured_auto_container_heights: Vec<PremeasuredAutoContainerHeight>,
     pub(super) font_markup_cache: super::layout_paint::paint_text::FontMarkupCache,
+}
+
+pub(super) struct PremeasuredAutoContainerHeight {
+    pub(super) owner_node_id: u64,
+    pub(super) box_width: f32,
+    pub(super) height: Option<f32>,
 }
 
 pub(super) struct DeferredPaint {

@@ -9,8 +9,56 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         style: &CssStyle,
     ) -> f32 {
-        let sticky_y = self.sticky_y(style, layout.y);
+        let height = style.height.map_or_else(
+            || self.auto_container_outer_height(element.children, layout, style),
+            |height| style.outer_height(height),
+        );
+        let sticky_y = self.sticky_y_with_outer_height(style, layout.y, height);
         let sticky_x = self.sticky_x(style, layout.x, layout.width);
+        let bottom =
+            self.render_sticky_contents(element, layout, style, height, sticky_x, sticky_y);
+        layout.y + (bottom - sticky_y)
+    }
+
+    fn render_sticky_contents(
+        &mut self,
+        element: ElementRenderContext<'_>,
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+        height: f32,
+        sticky_x: f32,
+        sticky_y: f32,
+    ) -> f32 {
+        if style.height.is_some() {
+            return self.render_styled_element(
+                element,
+                LayoutContext {
+                    x: sticky_x,
+                    y: sticky_y,
+                    style,
+                    ..layout
+                },
+            );
+        }
+        self.render_auto_height_sticky_contents(element, layout, style, height, sticky_x, sticky_y)
+    }
+
+    fn render_auto_height_sticky_contents(
+        &mut self,
+        element: ElementRenderContext<'_>,
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+        height: f32,
+        sticky_x: f32,
+        sticky_y: f32,
+    ) -> f32 {
+        self.push_premeasured_auto_container_height(
+            element.node_id,
+            element.children,
+            layout,
+            style,
+            height,
+        );
         let bottom = self.render_styled_element(
             element,
             LayoutContext {
@@ -20,7 +68,8 @@ impl HtmlLayoutRenderer {
                 ..layout
             },
         );
-        layout.y + (bottom - sticky_y)
+        self.pop_premeasured_auto_container_height(element.node_id);
+        bottom
     }
 
     pub(super) fn sticky_y(&self, style: &CssStyle, static_y: f32) -> f32 {
@@ -28,6 +77,13 @@ impl HtmlLayoutRenderer {
             .height
             .map(|height| style.outer_height(height))
             .unwrap_or_else(|| style.minimum_outer_height());
+        self.sticky_y_with_outer_height(style, static_y, height)
+    }
+
+    fn sticky_y_with_outer_height(&self, style: &CssStyle, static_y: f32, height: f32) -> f32 {
+        if style.inset_top.is_none() && style.inset_bottom.is_none() {
+            return static_y;
+        }
         let mut y = static_y;
         if let Some(top) = style.inset_top {
             y = y.max(self.scroll_y + top);
@@ -68,7 +124,10 @@ impl HtmlLayoutRenderer {
 mod tests {
     use super::super::layout::{ContainingBlock, HtmlLayoutRenderer};
     use super::super::style::{CssLength, CssStyle};
-    use crate::renderer::backends::html_browser::HtmlBrowserViewport;
+    use super::super::types::{DetailsContext, LayoutContext};
+    use crate::renderer::backends::{
+        html_browser::HtmlBrowserViewport, html_document::HtmlDocumentNode,
+    };
     use std::collections::HashMap;
 
     fn renderer(scroll_y: f32) -> HtmlLayoutRenderer {
@@ -139,6 +198,118 @@ mod tests {
     }
 
     #[test]
+    fn sticky_with_auto_vertical_insets_keeps_its_natural_position_past_parent_end() {
+        const PARENT_HEIGHT: f32 = 1000.0;
+        const STATIC_Y: f32 = 950.0;
+        let attributes = [(
+            "style".to_owned(),
+            "position:sticky;top:auto;bottom:auto;height:100px".to_owned(),
+        )];
+        let style = CssStyle::from_element("div", &attributes, &CssStyle::browser_default());
+        let mut renderer = renderer(500.0);
+        renderer.push_containing_block(containing_block(PARENT_HEIGHT));
+
+        assert_eq!(renderer.sticky_y(&style, STATIC_Y), STATIC_Y);
+    }
+
+    #[test]
+    fn auto_height_sticky_clamps_to_its_parent_after_measuring_children() {
+        let parent = parent_style();
+        let style = sticky_auto_height_style(&parent);
+        let children = [HtmlDocumentNode::Element {
+            node_id: 2,
+            tag: "div".to_string(),
+            attributes: vec![("style".to_string(), "height:180px".to_string())],
+            children: Vec::new(),
+        }];
+
+        for (scroll_y, expected_y) in [(0.0, 0.0), (600.0, 600.0), (720.0, 720.0), (900.0, 720.0)] {
+            let mut renderer = renderer(scroll_y);
+            let height = renderer.auto_container_outer_height(
+                &children,
+                LayoutContext::new(0.0, 0.0, 200.0, &parent, DetailsContext::NONE),
+                &style,
+            );
+            renderer.push_containing_block(containing_block(900.0));
+
+            assert_eq!(height, 180.0);
+            assert_eq!(
+                renderer.sticky_y_with_outer_height(&style, 0.0, height),
+                expected_y
+            );
+        }
+    }
+
+    #[test]
+    fn auto_height_sticky_measurement_uses_the_container_start_for_normal_flow() {
+        let parent = parent_style();
+        let style = sticky_auto_height_style(&parent);
+        let children = [HtmlDocumentNode::Element {
+            node_id: 2,
+            tag: "div".to_string(),
+            attributes: vec![("style".to_string(), "height:180px".to_string())],
+            children: Vec::new(),
+        }];
+        let mut renderer = renderer(0.0);
+
+        let height = renderer.auto_container_outer_height(
+            &children,
+            LayoutContext::new(0.0, 900.0, 200.0, &parent, DetailsContext::NONE),
+            &style,
+        );
+
+        assert_eq!(height, 180.0);
+    }
+
+    #[test]
+    fn auto_height_sticky_measures_balanced_multicolumn_content() {
+        let parent = parent_style();
+        let style = CssStyle::from_attributes(
+            &[(
+                "style".to_string(),
+                "position:sticky;top:0;bottom:0;width:200px;column-count:2".to_string(),
+            )],
+            &parent,
+        );
+        let children = multicolumn_children();
+        let mut renderer = renderer(900.0);
+        let height = renderer.auto_container_outer_height(
+            &children,
+            LayoutContext::new(0.0, 0.0, 200.0, &parent, DetailsContext::NONE),
+            &style,
+        );
+        renderer.push_containing_block(containing_block(1000.0));
+
+        assert_eq!(height, 200.0);
+        assert_eq!(
+            renderer.sticky_y_with_outer_height(&style, 950.0, height),
+            800.0
+        );
+    }
+
+    #[test]
+    fn auto_height_sticky_measurement_uses_the_container_start_for_multicolumn_flow() {
+        let parent = parent_style();
+        let style = CssStyle::from_attributes(
+            &[(
+                "style".to_string(),
+                "position:sticky;top:0;bottom:0;width:200px;column-count:2".to_string(),
+            )],
+            &parent,
+        );
+        let children = multicolumn_children();
+        let mut renderer = renderer(0.0);
+
+        let height = renderer.auto_container_outer_height(
+            &children,
+            LayoutContext::new(0.0, 900.0, 200.0, &parent, DetailsContext::NONE),
+            &style,
+        );
+
+        assert_eq!(height, 200.0);
+    }
+
+    #[test]
     fn sticky_left_and_right_follow_the_horizontal_scrollport() {
         let mut style = sticky_style();
         style.width = Some(CssLength::Px(100.0));
@@ -194,5 +365,47 @@ mod tests {
             renderer_with_scroll(30.0, 0.0).sticky_x(&style, 300.0, 160.0),
             290.0
         );
+    }
+
+    fn parent_style() -> CssStyle {
+        CssStyle::from_attributes(
+            &[(
+                "style".to_string(),
+                "position:relative;width:200px;height:900px".to_string(),
+            )],
+            &CssStyle::browser_default(),
+        )
+    }
+
+    fn sticky_auto_height_style(parent: &CssStyle) -> CssStyle {
+        CssStyle::from_attributes(
+            &[(
+                "style".to_string(),
+                "position:sticky;top:0;bottom:0;width:100px".to_string(),
+            )],
+            parent,
+        )
+    }
+
+    fn multicolumn_children() -> Vec<HtmlDocumentNode> {
+        (0..4)
+            .map(|node_id| HtmlDocumentNode::Element {
+                node_id,
+                tag: "div".to_string(),
+                attributes: vec![("style".to_string(), "height:100px".to_string())],
+                children: Vec::new(),
+            })
+            .collect()
+    }
+
+    fn containing_block(height: f32) -> ContainingBlock {
+        ContainingBlock {
+            owner_node_id: None,
+            x: 0.0,
+            y: 0.0,
+            width: 200.0,
+            height,
+            establishes_fixed_containing_block: false,
+        }
     }
 }

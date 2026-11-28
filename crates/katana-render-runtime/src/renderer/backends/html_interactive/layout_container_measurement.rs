@@ -1,6 +1,8 @@
+use super::super::layout::PremeasuredAutoContainerHeight;
 use super::{
     ContainerGeometry, ContainingBlock, CssPosition, CssStyle, DetailsContext, HtmlBrowserViewport,
-    HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext, Rc, container_height,
+    HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext, Rc, container_geometry, container_height,
+    inline_container_width,
 };
 
 impl HtmlLayoutRenderer {
@@ -17,6 +19,7 @@ impl HtmlLayoutRenderer {
         let height = style
             .height
             .map(|height| style.outer_height(height))
+            .or_else(|| self.take_premeasured_auto_container_height(geometry))
             .unwrap_or_else(|| {
                 let measured =
                     self.measure_auto_container_height(children, geometry, style, details);
@@ -30,6 +33,49 @@ impl HtmlLayoutRenderer {
             height,
             establishes_fixed_containing_block: style.has_transform,
         })
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn push_premeasured_auto_container_height(
+        &mut self,
+        owner_node_id: u64,
+        children: &[HtmlDocumentNode],
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+        height: f32,
+    ) {
+        let width = inline_container_width(children, layout.width, style);
+        let geometry = container_geometry(layout.x, layout.y, width, style);
+        self.premeasured_auto_container_heights
+            .push(PremeasuredAutoContainerHeight {
+                owner_node_id,
+                box_width: geometry.box_width,
+                height: Some(height),
+            });
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn pop_premeasured_auto_container_height(
+        &mut self,
+        owner_node_id: u64,
+    ) {
+        let Some(premeasured) = self.premeasured_auto_container_heights.pop() else {
+            self.layout_error = Some("missing sticky auto-height override".to_string());
+            return;
+        };
+        if premeasured.owner_node_id != owner_node_id {
+            self.layout_error = Some("mismatched sticky auto-height override".to_string());
+        }
+    }
+
+    fn take_premeasured_auto_container_height(
+        &mut self,
+        geometry: &ContainerGeometry,
+    ) -> Option<f32> {
+        let owner_node_id = self.current_element_owner()?;
+        let premeasured = self.premeasured_auto_container_heights.last_mut()?;
+        (premeasured.owner_node_id == owner_node_id
+            && premeasured.box_width.to_bits() == geometry.box_width.to_bits())
+        .then(|| premeasured.height.take())
+        .flatten()
     }
 
     pub(super) fn accept_auto_container_height(
@@ -53,7 +99,7 @@ impl HtmlLayoutRenderer {
         let renderer = self.new_auto_measurement_renderer(geometry);
         let bottom = self
             .render_children_for_auto_measurement(renderer, children, geometry, style, details)?;
-        Ok(container_height(bottom, 0.0, style))
+        Ok(container_height(bottom, geometry.start, style))
     }
 
     pub(super) fn new_auto_measurement_renderer(&self, geometry: &ContainerGeometry) -> Self {
@@ -79,21 +125,8 @@ impl HtmlLayoutRenderer {
         style: &CssStyle,
         details: DetailsContext,
     ) -> Result<f32, String> {
-        let mut child_style = style.clone();
-        child_style.percentage_height_basis = None;
-        let content_start = style.border_top_width() + style.padding_top;
         renderer
-            .render_flow_children(
-                children,
-                LayoutContext::new(
-                    0.0,
-                    content_start,
-                    geometry.inner_width,
-                    &child_style,
-                    details,
-                ),
-                None,
-            )
+            .render_container_children_for_auto_measurement(children, geometry, style, details)
             .and_then(|bottom| renderer.ensure_layout_succeeded().map(|()| bottom))
     }
 }

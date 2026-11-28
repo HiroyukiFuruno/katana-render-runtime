@@ -5,6 +5,8 @@ use super::style::{CssPosition, CssStyle};
 use super::types::{DetailsContext, LayoutContext, OverflowClip};
 use std::rc::Rc;
 
+#[path = "layout_container_children.rs"]
+mod children;
 #[path = "layout_container_measurement.rs"]
 mod measurement;
 #[path = "layout_container_paint.rs"]
@@ -123,6 +125,19 @@ impl HtmlLayoutRenderer {
         container_height(bottom - trailing_margin, start, style)
     }
 
+    pub(super) fn auto_container_outer_height(
+        &mut self,
+        children: &[HtmlDocumentNode],
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+    ) -> f32 {
+        let width = inline_container_width(children, layout.width, style);
+        let geometry = container_geometry(layout.x, layout.y, width, style);
+        let measured =
+            self.measure_auto_container_height(children, &geometry, style, layout.details);
+        self.accept_auto_container_height(measured, style)
+    }
+
     fn render_container_children(
         &mut self,
         children: &[HtmlDocumentNode],
@@ -134,55 +149,16 @@ impl HtmlLayoutRenderer {
         let mut child_style = style.clone();
         let available_height = style.children_height();
         child_style.percentage_height_basis = available_height;
-        let result = if ordered_list.is_none()
-            && (style.column_count.is_some() || style.column_width.is_some())
-        {
-            self.render_multicolumn_children(children, geometry, style, details)
-        } else {
-            self.render_container_flow_children(
-                children,
-                geometry,
-                &child_style,
-                details,
-                available_height,
-                ordered_list,
-            )
-        };
-        accept_flow_result(&mut self.layout_error, result, geometry.start)
-    }
-
-    fn render_container_flow_children(
-        &mut self,
-        children: &[HtmlDocumentNode],
-        geometry: &ContainerGeometry,
-        style: &CssStyle,
-        details: DetailsContext,
-        available_height: Option<f32>,
-        ordered_list: Option<bool>,
-    ) -> Result<f32, String> {
-        let layout = LayoutContext::new(
-            geometry.inner_x,
-            self.container_content_start(geometry, style),
-            geometry.inner_width,
+        let result = self.render_container_child_layout(
+            children,
+            geometry,
             style,
+            &child_style,
             details,
+            available_height,
+            ordered_list,
         );
-        match ordered_list {
-            Some(ordered) => {
-                self.render_list_flow_children(children, layout, available_height, ordered)
-            }
-            None => self.render_flow_children(children, layout, available_height),
-        }
-    }
-
-    fn container_content_start(&self, geometry: &ContainerGeometry, style: &CssStyle) -> f32 {
-        let leading_margin = self
-            .ownership
-            .leading_child_margins
-            .last()
-            .copied()
-            .unwrap_or(0.0);
-        geometry.start + style.border_top_width() + style.padding_top - leading_margin
+        accept_flow_result(&mut self.layout_error, result, geometry.start)
     }
 }
 
