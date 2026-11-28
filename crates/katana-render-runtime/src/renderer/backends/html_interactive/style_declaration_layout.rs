@@ -1,7 +1,7 @@
 #[path = "style_declaration_border.rs"]
 mod declaration_border;
 
-use super::super::rotation::css_rotation_degrees;
+use super::super::rotation::{css_identity_transform, css_rotation_degrees};
 use crate::renderer::backends::html_interactive::style::value::{css_line_height, css_number};
 use crate::renderer::backends::html_interactive::style::{
     CssFloat, CssPosition, CssStyle, CssVerticalAlign, normalized_property_name,
@@ -118,6 +118,9 @@ impl CssStyle {
         } else if let Some(rotation) = css_rotation_degrees(value) {
             self.rotation_degrees = rotation;
             self.has_transform = true;
+        } else if css_identity_transform(value) {
+            self.rotation_degrees = 0.0;
+            self.has_transform = true;
         }
     }
 
@@ -165,7 +168,7 @@ impl CssStyle {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::rotation::css_rotation_degrees;
+    use super::super::super::rotation::{css_identity_transform, css_rotation_degrees};
     use crate::renderer::backends::html_interactive::style::CssStyle;
 
     #[test]
@@ -187,6 +190,27 @@ mod tests {
 
         style.apply("transform", "none");
         assert!((style.rotation_degrees - 0.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn identity_translate_establishes_a_fixed_containing_block_without_rotation() {
+        let mut style = CssStyle::browser_default();
+
+        style.apply("transform", "translateX(0)");
+
+        assert!(style.has_transform);
+        assert_eq!(style.rotation_degrees, 0.0);
+        assert!(css_identity_transform("translateZ(0px)"));
+        assert!(css_identity_transform("translateX(0%)"));
+        assert!(css_identity_transform("TRANSLATEY(0)"));
+        assert!(!css_identity_transform("translateZ(0%)"));
+        assert!(!css_identity_transform("translateX (0)"));
+        assert!(!css_identity_transform("translateX(1px)"));
+        assert!(!css_identity_transform("translateX(invalid)"));
+
+        let mut invalid = CssStyle::browser_default();
+        invalid.apply("transform", "translateZ(0%)");
+        assert!(!invalid.has_transform);
     }
 
     #[test]

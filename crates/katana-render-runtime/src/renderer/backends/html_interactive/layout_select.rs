@@ -50,8 +50,8 @@ impl HtmlLayoutRenderer {
             height,
             style,
         );
-        let arrow_x = x + width - SELECT_ARROW_WIDTH / 2.0;
-        let arrow_y = y + height / 2.0;
+        let arrow_x = x + width - SELECT_ARROW_WIDTH / 2.0 - self.scroll_x;
+        let arrow_y = y + height / 2.0 - self.scroll_y;
         self.svg.push_str(&format!(
             r##"<path d="M {} {} l 4 0 l -2 3 z" fill="#4b5563"/>"##,
             arrow_x - 2.0,
@@ -213,6 +213,27 @@ mod tests {
             .ok_or("explicit select hit target is missing".to_string())?;
         assert_hit_geometry(explicit_target, explicit);
         assert!(explicit_target.width > fallback.width);
+        Ok(())
+    }
+
+    #[test]
+    fn select_arrow_moves_with_both_viewport_scroll_axes() -> Result<(), String> {
+        let mut session = parsed_select_session()?;
+        let unscrolled = session.layout().map_err(test_error)?;
+        assert!(
+            unscrolled
+                .svg
+                .contains(r#"<path d="M 170 20.5 l 4 0 l -2 3 z""#)
+        );
+
+        session.scroll_geometry.scroll_x = 19.0;
+        session.scroll_geometry.scroll_y = 12.0;
+        let scrolled = session.layout().map_err(test_error)?;
+        assert!(
+            scrolled
+                .svg
+                .contains(r#"<path d="M 151 8.5 l 4 0 l -2 3 z""#)
+        );
         Ok(())
     }
 
