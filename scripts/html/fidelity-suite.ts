@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   assertCatalogComplete,
   type FeatureCaseResult,
+  type FeatureResultStatus,
   loadFeatureCatalog,
 } from "./feature-catalog";
 import { type FidelityPhase, fidelityThresholdForPhase } from "./fidelity-phase";
@@ -41,6 +42,10 @@ const SCROLLS = [
   { name: "1800", requested: 1800 },
   { name: "bottom", requested: BOTTOM_SCROLL_REQUEST },
 ] as const;
+
+// typography fixtureには宣言があるが、HTML CSS/layout側の実装根拠は未確認である。無視された
+// 宣言と画像一致を区別できないため、実装根拠が追加されるまでfeatureを未検証のままにする。
+const VISUAL_FEATURES_WITHOUT_IMPLEMENTATION_EVIDENCE = new Set(["writing-mode"]);
 
 export interface SuiteOptions {
   tocBuildReport?: string;
@@ -409,6 +414,19 @@ function suiteResultOutput(
   return phase === "interim" ? { phase, threshold, results } : results;
 }
 
+export function visualFeatureStatus(feature: string, capturePassed: boolean): FeatureResultStatus {
+  if (!capturePassed) return "failed";
+  return VISUAL_FEATURES_WITHOUT_IMPLEMENTATION_EVIDENCE.has(feature) ? "unverified" : "passed";
+}
+
+export function visualCaseStatus(
+  featureStatuses: Record<string, FeatureResultStatus>,
+): FeatureResultStatus {
+  const statuses = Object.values(featureStatuses);
+  if (statuses.includes("failed")) return "failed";
+  return statuses.every((status) => status === "passed") ? "passed" : "unverified";
+}
+
 function writeVisualCatalogResults(
   output: string,
   results: CaseResult[],
@@ -425,12 +443,13 @@ function writeVisualCatalogResults(
     );
     if (captures.length === 0) throw new Error(`unrun visual feature case: ${entry.id}`);
     const passed = captures.every((result) => result.passed);
+    const features = Object.fromEntries(
+      entry.features.map((feature) => [feature, visualFeatureStatus(feature, passed)]),
+    );
     return {
       caseId: entry.id,
-      status: passed ? "passed" : "failed",
-      features: Object.fromEntries(
-        entry.features.map((feature) => [feature, passed ? "passed" : "failed"]),
-      ),
+      status: visualCaseStatus(features),
+      features,
     };
   });
   const outputResults =
