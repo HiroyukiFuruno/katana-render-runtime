@@ -374,16 +374,29 @@ class LocalMacOSWorkflowContractTest(unittest.TestCase):
             step for step in static_steps
             if step.get("name") == "Verify validation registration before scheduling checks"
         )
+        revalidation = next(
+            step for step in static_steps
+            if step.get("name") == "Revalidate admitted source after static checks"
+        )
         checks = next(
             step for step in static_steps
             if step.get("name") == "Run independent source checks"
         )
         self.assertLess(static_steps.index(registration), static_steps.index(checks))
-        self.assertEqual(registration.get("run"), "bun scripts/html/harness-contract-cli.ts")
+        self.assertEqual(
+            registration.get("run"),
+            "python3 scripts/hooks/full_check_admission.py --run-preflight",
+        )
         self.assertEqual(
             checks.get("run"),
-            "bun run moon --concurrency 3 exec krr:source-static --on-failure continue --no-actions",
+            "python3 scripts/hooks/full_check_admission.py --run-source-static",
         )
+        self.assertEqual(
+            revalidation.get("run"),
+            "python3 scripts/hooks/full_check_admission.py --verify-ci-admission",
+        )
+        self.assertLess(static_steps.index(registration), static_steps.index(checks))
+        self.assertLess(static_steps.index(checks), static_steps.index(revalidation))
         self.assertIn(
             "      - name: Run independent source checks\n"
             "        env:\n"
@@ -391,8 +404,11 @@ class LocalMacOSWorkflowContractTest(unittest.TestCase):
             static_job,
         )
         for step in static_steps:
-            self.assertNotIn("if", step)
             self.assertNotIn("continue-on-error", step)
+            if step.get("name") == "Verify ready pull-request review state":
+                self.assertEqual(step.get("if"), "github.event_name == 'pull_request'")
+            else:
+                self.assertNotIn("if", step)
             for outcome, reuse in (("success", "true"), ("failure", "false")):
                 with self.subTest(step=step.get("name", step), outcome=outcome):
                     self.assertTrue(

@@ -83,12 +83,19 @@ jobs:
           tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" --version | grep -Fx 'version: 0.11.0'
           echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
+      - name: Verify ready pull-request review state
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/hooks/full_check_admission.py --verify-ready-pr-review
       - name: Verify validation registration before scheduling checks
-        run: bun scripts/html/harness-contract-cli.ts
+        run: python3 scripts/hooks/full_check_admission.py --run-preflight
       - name: Run independent source checks
         env:
           MOON_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: bun run moon --concurrency 3 exec krr:source-static --on-failure continue --no-actions
+        run: python3 scripts/hooks/full_check_admission.py --run-source-static
+      - name: Revalidate admitted source after static checks
+        run: python3 scripts/hooks/full_check_admission.py --verify-ci-admission
 
   test:
     name: ${{ needs.validation_scope.outputs.scope == 'full' && format('Test and Build ({0})', matrix.check_name) || format('Full checks skipped ({0})', matrix.check_name) }}

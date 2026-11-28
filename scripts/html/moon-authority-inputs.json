@@ -12,6 +12,7 @@
     "scripts/html/moon-quality-inputs.ts": true,
     "scripts/html/harness-contract-policy.json": true,
     "scripts/hooks/run_parallel_checks.py": true,
+    "scripts/hooks/full_check_admission.py": true,
     "scripts/release/native_coverage_local_aggregate.py": true,
     "scripts/release/native_coverage_local_anchor.py": true,
     "scripts/release/native_coverage_local_context.py": true,
