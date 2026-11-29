@@ -114,8 +114,7 @@ fn details_content_layout(x: f32, start: f32, width: f32, style: &CssStyle) -> (
 }
 
 fn details_height(bottom: f32, start: f32, style: &CssStyle) -> f32 {
-    (bottom - start + style.padding_bottom + style.border_top_width() + style.border_bottom_width())
-        .max(CONTROL_HEIGHT)
+    (bottom - start + style.padding_bottom + style.border_bottom_width()).max(CONTROL_HEIGHT)
 }
 
 fn button_dimensions(
@@ -176,6 +175,10 @@ fn summary_layout(layout: LayoutContext<'_>) -> ControlLayout<'_> {
         style: layout.style,
     }
 }
+
+#[cfg(test)]
+#[path = "layout_controls_details_tests.rs"]
+mod details_tests;
 
 #[cfg(test)]
 #[path = "layout_button_height_tests.rs"]
