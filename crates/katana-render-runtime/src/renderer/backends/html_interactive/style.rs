@@ -28,6 +28,8 @@ mod rotation;
 mod style_border_declaration;
 #[path = "style_box.rs"]
 mod style_box;
+#[path = "style_formatting_context.rs"]
+mod formatting_context;
 #[path = "style_box_declaration.rs"]
 mod style_box_declaration;
 #[path = "style_box_margin_resolution.rs"]

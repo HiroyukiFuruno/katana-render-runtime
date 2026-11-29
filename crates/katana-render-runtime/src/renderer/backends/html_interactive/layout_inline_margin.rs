@@ -51,7 +51,7 @@ impl HtmlLayoutRenderer {
 
 fn rendered_bottom(inline: &InlineFlowState, inherited: &CssStyle) -> f32 {
     let bottom = inline.bottom();
-    if matches!(inherited.display, taffy::style::Display::FlowRoot) {
+    if inherited.establishes_block_formatting_context() {
         bottom.max(inline.float_bottom())
     } else {
         bottom

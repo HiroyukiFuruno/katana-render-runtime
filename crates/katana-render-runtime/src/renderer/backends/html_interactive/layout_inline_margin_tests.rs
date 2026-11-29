@@ -260,3 +260,5 @@ fn heading_list_nodes() -> Vec<HtmlDocumentNode> {
 
 #[path = "layout_inline_percentage_margin_tests.rs"]
 mod percentage_margin_tests;
+#[path = "layout_bfc_float_height_tests.rs"]
+mod bfc_float_height_tests;
