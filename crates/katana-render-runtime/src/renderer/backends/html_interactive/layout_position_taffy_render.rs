@@ -39,7 +39,9 @@ impl HtmlLayoutRenderer {
         let (taffy_style, intrinsic) = positioned_inputs(element, style)?;
         let containing = self.positioning_containing_block(style.position);
         let first = taffy::positioned_leaf_layout(taffy_style.clone(), containing, intrinsic)?;
-        (style.height.is_some() || stretches_block_axis(style))
+        (style.height.is_some()
+            || style.taffy_box_overrides.block_size[0].is_some()
+            || stretches_block_axis(style))
             .then_some(first)
             .or_else(|| {
                 self.positioned_auto_height_layout(
@@ -80,7 +82,7 @@ fn positioned_inputs(
         return None;
     }
     Some((
-        style.taffy_positioning_style().ok()?,
+        style.taffy_positioning_style(),
         intrinsic::positioned_intrinsic_widths(element.children, style)?,
     ))
 }

@@ -159,8 +159,6 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) inset_left: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) taffy_box_overrides:
         super::CssTaffyBoxOverrides,
-    pub(in crate::renderer::backends::html_interactive) taffy_unrepresented_block_percentages:
-        [bool; super::BLOCK_SIZE_PROPERTY_COUNT],
     pub(in crate::renderer::backends::html_interactive) font_weight: u16,
     pub(in crate::renderer::backends::html_interactive) underline: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_text_decoration: bool,

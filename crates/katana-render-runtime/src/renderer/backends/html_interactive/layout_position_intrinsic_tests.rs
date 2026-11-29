@@ -12,6 +12,8 @@ const BACKGROUND_WHITE: [u8; RGBA_CHANNEL_COUNT] = [255; RGBA_CHANNEL_COUNT];
 
 #[path = "layout_position_intrinsic_limits_tests.rs"]
 mod limit_tests;
+#[path = "layout_position_intrinsic_percent_height_tests.rs"]
+mod percent_height_tests;
 
 #[test]
 fn positioned_auto_width_uses_chrome_measured_width_x_and_bottom() -> Result<(), String> {

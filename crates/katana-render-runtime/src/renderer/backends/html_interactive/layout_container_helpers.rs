@@ -2,6 +2,7 @@ use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::layout_inline::InlineMeasurement;
 use super::super::style::CssStyle;
+use super::super::layout::ContainingBlock;
 use super::super::types::{LayoutContext, UsedBorderBox};
 
 pub(super) struct ContainerGeometry {
@@ -62,6 +63,24 @@ pub(super) fn used_border_box_geometry(used: &UsedBorderBox) -> ContainerGeometr
     }
 }
 
+pub(super) fn container_padding_box(
+    owner_node_id: Option<u64>,
+    geometry: &ContainerGeometry,
+    height: f32,
+    style: &CssStyle,
+) -> ContainingBlock {
+    let border_width = style.border_left_width() + style.border_right_width();
+    let border_height = style.border_top_width() + style.border_bottom_width();
+    ContainingBlock {
+        owner_node_id,
+        x: geometry.box_x + style.border_left_width(),
+        y: geometry.start + style.border_top_width(),
+        width: (geometry.box_width - border_width).max(0.0),
+        height: (height - border_height).max(0.0),
+        establishes_fixed_containing_block: style.has_transform,
+    }
+}
+
 pub(super) fn container_flow_bottom(
     geometry: &ContainerGeometry,
     height: f32,
@@ -94,12 +113,13 @@ pub(super) fn horizontal_box_geometry(x: f32, width: f32, style: &CssStyle) -> (
 
 pub(super) fn container_height(bottom: f32, start: f32, style: &CssStyle) -> f32 {
     let natural = bottom - start + style.padding_bottom + style.border_bottom_width();
+    let minimum = style.minimum_outer_height();
     let resolved = style.height.map_or_else(
-        || natural.max(style.minimum_outer_height()),
-        |height| style.outer_height(height).max(style.minimum_outer_height()),
+        || natural.max(minimum),
+        |height| style.outer_height(height).max(minimum),
     );
     style.max_height.map_or(resolved, |maximum| {
-        resolved.min(style.outer_height(maximum))
+        resolved.min(style.outer_height(maximum).max(minimum))
     })
 }
 

@@ -1,8 +1,8 @@
 use super::super::layout::PremeasuredAutoContainerHeight;
 use super::{
     ContainerGeometry, ContainingBlock, CssPosition, CssStyle, DetailsContext, HtmlBrowserViewport,
-    HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext, Rc, container_geometry, container_height,
-    inline_container_width, used_border_box_geometry,
+    HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext, Rc, container_geometry,
+    container_height, container_padding_box, inline_container_width, used_border_box_geometry,
 };
 use crate::renderer::backends::html_interactive::types::UsedBorderBox;
 
@@ -72,14 +72,12 @@ impl HtmlLayoutRenderer {
                     self.measure_auto_container_height(children, geometry, style, details);
                 self.accept_auto_container_height(measured, style)
             });
-        Some(ContainingBlock {
-            owner_node_id: self.current_element_owner(),
-            x: geometry.box_x,
-            y: geometry.start,
-            width: geometry.box_width,
+        Some(container_padding_box(
+            self.current_element_owner(),
+            geometry,
             height,
-            establishes_fixed_containing_block: style.has_transform,
-        })
+            style,
+        ))
     }
 
     pub(in crate::renderer::backends::html_interactive) fn push_premeasured_auto_container_height(

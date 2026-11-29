@@ -1,4 +1,3 @@
-use super::CssTaffyBridgeError;
 use crate::renderer::backends::html_interactive::style::CssStyle;
 use taffy::style::{
     BoxSizing, ExpandedDimension, ExpandedLengthPercentage, ExpandedLengthPercentageAuto, Position,
@@ -13,12 +12,7 @@ fn style(source: &str) -> CssStyle {
 }
 
 fn bridge(style: CssStyle) -> Style {
-    let result = style.taffy_positioning_style();
-    assert!(result.is_ok());
-    match result {
-        Ok(style) => style,
-        Err(error) => panic!("unexpected bridge error: {error:?}"),
-    }
+    style.taffy_positioning_style()
 }
 
 fn assert_positioned_core(taffy: &Style) {
@@ -188,10 +182,20 @@ fn bridge_does_not_inherit_box_percentage_overrides() {
 }
 
 #[test]
-fn bridge_rejects_block_percentages_without_source_unit_retention() {
+fn bridge_preserves_block_percentage_sizes() {
+    let taffy = bridge(style("height:50%;min-height:25%;max-height:75%"));
+
     assert_eq!(
-        style("height:50%").taffy_positioning_style(),
-        Err(CssTaffyBridgeError::BlockAxisSizing)
+        taffy.size.height.expand(),
+        ExpandedDimension::Percent(0.5)
+    );
+    assert_eq!(
+        taffy.min_size.height.expand(),
+        ExpandedLengthPercentageAuto::Percent(0.25)
+    );
+    assert_eq!(
+        taffy.max_size.height.expand(),
+        ExpandedLengthPercentageAuto::Percent(0.75)
     );
 }
 

@@ -207,6 +207,16 @@ fn container_height_is_clamped_by_max_height() {
 }
 
 #[test]
+fn container_height_keeps_the_minimum_when_maximum_is_smaller() {
+    let mut style = CssStyle::browser_default();
+    style.min_height = 80.0;
+    style.automatic_min_height = false;
+    style.max_height = Some(20.0);
+
+    assert_eq!(container_height(10.0, 0.0, &style), 80.0);
+}
+
+#[test]
 fn horizontal_auto_margins_center_a_constrained_box() {
     let mut style = CssStyle::browser_default();
     style.max_width = Some(super::super::style::CssLength::Px(100.0));

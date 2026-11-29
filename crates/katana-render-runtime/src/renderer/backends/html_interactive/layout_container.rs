@@ -25,7 +25,7 @@ mod tests;
 use super::super::html_document::HtmlDocumentNode;
 use helpers::{
     ContainerGeometry, accept_flow_result, container_flow_bottom, container_geometry,
-    container_height, inline_container_width, used_border_box_geometry,
+    container_height, container_padding_box, inline_container_width, used_border_box_geometry,
 };
 
 pub(super) fn horizontal_box_geometry(x: f32, width: f32, style: &CssStyle) -> (f32, f32) {

@@ -11,6 +11,8 @@ pub(in crate::renderer::backends::html_interactive) enum CssTaffyLengthAuto {
 
 #[derive(Debug, Clone, Default)]
 pub(in crate::renderer::backends::html_interactive) struct CssTaffyBoxOverrides {
+    pub(in crate::renderer::backends::html_interactive) block_size:
+        [Option<CssLength>; BLOCK_SIZE_PROPERTY_COUNT],
     pub(in crate::renderer::backends::html_interactive) padding:
         [Option<CssLength>; BOX_EDGE_COUNT],
     pub(in crate::renderer::backends::html_interactive) margin:

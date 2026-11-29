@@ -1,5 +1,5 @@
 use super::value::{expand_box_values, split_top_level_whitespace};
-use super::{BOX_EDGE_COUNT, CssLength, CssStyle, CssTaffyLengthAuto};
+use super::{BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, CssLength, CssStyle, CssTaffyLengthAuto};
 
 const TOP: usize = 0;
 const RIGHT: usize = 1;
@@ -16,25 +16,26 @@ impl CssStyle {
 
     fn apply_block_dimension(&mut self, name: &str, value: &str) {
         let is_auto = value.trim().eq_ignore_ascii_case("auto");
-        let is_length = self.is_valid_block_length(value);
+        let percentage = self.block_percentage(value);
+        let is_length = percentage.is_some() || self.box_length(value, false).is_some();
         let resolved = is_length.then(|| self.block_length(value)).flatten();
         match name {
             "height" => {
                 let is_valid = is_auto || is_length;
-                self.update_unrepresented_block_percentage(0, value, is_valid);
+                self.update_block_percentage_override(0, percentage, is_valid);
                 if is_valid {
                     self.explicit_height_auto = is_auto;
                     self.height = resolved;
                 }
             }
             "min-height" => {
-                self.update_unrepresented_block_percentage(1, value, is_auto || is_length);
+                self.update_block_percentage_override(1, percentage, is_auto || is_length);
                 self.apply_minimum_height(value);
             }
             "max-height" => {
                 let clears_maximum = value.trim().eq_ignore_ascii_case("none");
                 let is_valid = is_length || clears_maximum;
-                self.update_unrepresented_block_percentage(2, value, is_valid);
+                self.update_block_percentage_override(2, percentage, is_valid);
                 if is_valid {
                     self.max_height = resolved;
                 }
@@ -162,42 +163,43 @@ impl CssStyle {
     }
 
     fn block_length(&self, value: &str) -> Option<f32> {
-        if let Some(percent) = value.trim().strip_suffix('%') {
-            let percent = percent.trim().parse::<f32>().ok()?;
-            if !percent.is_finite() || percent < 0.0 {
-                return None;
-            }
+        if let Some(CssLength::Percent(percent)) = self.block_percentage(value) {
             return self
                 .percentage_height_basis
-                .map(|basis| basis * percent / 100.0);
+                .map(|basis| basis * percent);
         }
         self.box_length(value, false)
     }
 
-    fn is_valid_block_length(&self, value: &str) -> bool {
-        is_nonnegative_percentage(value) || self.box_length(value, false).is_some()
+    fn block_percentage(&self, value: &str) -> Option<CssLength> {
+        match CssLength::parse(
+            value,
+            self.font_size,
+            self.viewport_width,
+            self.viewport_height,
+        ) {
+            Some(CssLength::Percent(percent)) if percent.is_finite() && percent >= 0.0 => {
+                Some(CssLength::Percent(percent))
+            }
+            _ => None,
+        }
     }
 
-    fn update_unrepresented_block_percentage(&mut self, property: usize, value: &str, valid: bool) {
-        if is_nonnegative_percentage(value) {
-            self.taffy_unrepresented_block_percentages[property] = true;
-        } else if valid {
-            self.taffy_unrepresented_block_percentages[property] = false;
+    fn update_block_percentage_override(
+        &mut self,
+        property: usize,
+        percentage: Option<CssLength>,
+        valid: bool,
+    ) {
+        if valid && property < BLOCK_SIZE_PROPERTY_COUNT {
+            self.taffy_box_overrides.block_size[property] = percentage;
         }
     }
 }
 
-fn is_nonnegative_percentage(value: &str) -> bool {
-    value
-        .trim()
-        .strip_suffix('%')
-        .and_then(|percent| percent.trim().parse::<f32>().ok())
-        .is_some_and(|percent| percent.is_finite() && percent >= 0.0)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::CssStyle;
+    use super::{CssLength, CssStyle};
 
     #[test]
     fn dimensions_ignore_unknown_names_and_restore_auto_minimum_height() {
@@ -292,10 +294,10 @@ mod tests {
     fn maximum_height_none_clears_percentage_provenance_but_invalid_keeps_value() {
         let mut style = CssStyle::browser_default();
         style.apply_dimensions("max-height", "50%");
-        assert!(style.taffy_unrepresented_block_percentages[2]);
+        assert!(style.taffy_box_overrides.block_size[2].is_some());
 
         style.apply_dimensions("max-height", "none");
-        assert!(!style.taffy_unrepresented_block_percentages[2]);
+        assert_eq!(style.taffy_box_overrides.block_size[2], None);
         assert_eq!(style.max_height, None);
 
         style.apply_dimensions("max-height", "40px");
@@ -309,13 +311,13 @@ mod tests {
 
         style.apply_dimensions("height", "50%");
         style.apply_dimensions("height", "auto");
-        assert!(!style.taffy_unrepresented_block_percentages[0]);
+        assert_eq!(style.taffy_box_overrides.block_size[0], None);
         assert!(style.explicit_height_auto);
         assert_eq!(style.height, None);
 
         style.apply_dimensions("min-height", "50%");
         style.apply_dimensions("min-height", "auto");
-        assert!(!style.taffy_unrepresented_block_percentages[1]);
+        assert_eq!(style.taffy_box_overrides.block_size[1], None);
         assert!(style.automatic_min_height);
     }
 
@@ -331,7 +333,23 @@ mod tests {
         style.apply_dimensions("max-height", "50%");
         style.apply_dimensions("max-height", "auto");
         assert_eq!(style.max_height, Some(100.0));
-        assert!(style.taffy_unrepresented_block_percentages[2]);
+        assert_eq!(style.taffy_box_overrides.block_size[2], Some(CssLength::Percent(0.5)));
+    }
+
+    #[test]
+    fn invalid_block_sizes_preserve_the_previous_percentage_override() {
+        let mut style = CssStyle::browser_default();
+        style.apply_dimensions("height", "50%");
+        style.apply_dimensions("height", "invalid");
+        assert_eq!(style.taffy_box_overrides.block_size[0], Some(CssLength::Percent(0.5)));
+
+        style.apply_dimensions("min-height", "25%");
+        style.apply_dimensions("min-height", "invalid");
+        assert_eq!(style.taffy_box_overrides.block_size[1], Some(CssLength::Percent(0.25)));
+
+        style.apply_dimensions("max-height", "75%");
+        style.apply_dimensions("max-height", "invalid");
+        assert_eq!(style.taffy_box_overrides.block_size[2], Some(CssLength::Percent(0.75)));
     }
 
     #[test]
@@ -341,6 +359,6 @@ mod tests {
         style.apply_dimensions("max-height", "50%");
 
         assert_eq!(style.max_height, None);
-        assert!(style.taffy_unrepresented_block_percentages[2]);
+        assert_eq!(style.taffy_box_overrides.block_size[2], Some(CssLength::Percent(0.5)));
     }
 }

@@ -7,19 +7,11 @@ const RIGHT: usize = 1;
 const BOTTOM: usize = 2;
 const LEFT: usize = 3;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::renderer::backends::html_interactive) enum CssTaffyBridgeError {
-    BlockAxisSizing,
-}
-
 impl CssStyle {
     pub(in crate::renderer::backends::html_interactive) fn taffy_positioning_style(
         &self,
-    ) -> Result<Style, CssTaffyBridgeError> {
-        if self.has_unrepresented_block_sizing() {
-            return Err(CssTaffyBridgeError::BlockAxisSizing);
-        }
-        Ok(Style {
+    ) -> Style {
+        Style {
             display: self.display,
             position: position(self.position),
             box_sizing: box_sizing(self.box_sizing),
@@ -31,13 +23,7 @@ impl CssStyle {
             padding: self.taffy_padding(),
             border: self.taffy_border(),
             ..Style::default()
-        })
-    }
-
-    fn has_unrepresented_block_sizing(&self) -> bool {
-        self.taffy_unrepresented_block_percentages
-            .iter()
-            .any(|value| *value)
+        }
     }
 
     fn taffy_inset(&self) -> Rect<LengthPercentageAuto> {
@@ -52,25 +38,27 @@ impl CssStyle {
     fn taffy_size(&self) -> Size<Dimension> {
         Size {
             width: dimension(self.width, self.width_min_content),
-            height: self.height.map_or_else(Dimension::auto, Dimension::length),
+            height: block_dimension(self.taffy_box_overrides.block_size[0], self.height),
         }
     }
 
     fn taffy_min_size(&self) -> Size<LengthPercentageAuto> {
         Size {
             width: length_percentage_auto(self.min_width),
-            height: (!self.automatic_min_height)
-                .then_some(self.min_height)
-                .map_or_else(LengthPercentageAuto::auto, LengthPercentageAuto::length),
+            height: block_length_percentage_auto(
+                self.taffy_box_overrides.block_size[1],
+                (!self.automatic_min_height).then_some(self.min_height),
+            ),
         }
     }
 
     fn taffy_max_size(&self) -> Size<LengthPercentageAuto> {
         Size {
             width: length_percentage_auto(self.max_width),
-            height: self
-                .max_height
-                .map_or_else(LengthPercentageAuto::auto, LengthPercentageAuto::length),
+            height: block_length_percentage_auto(
+                self.taffy_box_overrides.block_size[2],
+                self.max_height,
+            ),
         }
     }
 
@@ -150,11 +138,30 @@ fn dimension(value: Option<CssLength>, min_content: bool) -> Dimension {
     }
 }
 
+fn block_dimension(override_value: Option<CssLength>, fallback: Option<f32>) -> Dimension {
+    match override_value {
+        Some(CssLength::Percent(value)) => Dimension::percent(value),
+        Some(CssLength::Px(value)) => Dimension::length(value),
+        None => fallback.map_or_else(Dimension::auto, Dimension::length),
+    }
+}
+
 fn length_percentage_auto(value: Option<CssLength>) -> LengthPercentageAuto {
     match value {
         Some(CssLength::Px(value)) => LengthPercentageAuto::length(value),
         Some(CssLength::Percent(value)) => LengthPercentageAuto::percent(value),
         None => LengthPercentageAuto::auto(),
+    }
+}
+
+fn block_length_percentage_auto(
+    override_value: Option<CssLength>,
+    fallback: Option<f32>,
+) -> LengthPercentageAuto {
+    match override_value {
+        Some(CssLength::Percent(value)) => LengthPercentageAuto::percent(value),
+        Some(CssLength::Px(value)) => LengthPercentageAuto::length(value),
+        None => fallback.map_or_else(LengthPercentageAuto::auto, LengthPercentageAuto::length),
     }
 }
 
