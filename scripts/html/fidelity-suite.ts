@@ -115,7 +115,7 @@ function parseThresholdOptions(values: Map<string, string>): {
   minScore: number;
 } {
   const phase = (values.get("--phase") ?? "final") as FidelityPhase;
-  const defaultScore = phase === "interim" ? "90" : "99";
+  const defaultScore = phase === "interim" ? "90" : phase === "release95" ? "95" : "99";
   const minScore = Number(values.get("--min-score") ?? defaultScore);
   if (!Number.isFinite(minScore) || minScore < 0 || minScore > 100) {
     throw new Error("--min-score must be between 0 and 100");
@@ -377,11 +377,11 @@ function writeSuiteOutputs(
   fs.writeFileSync(
     path.join(
       options.output,
-      scopedOutputFilename(scope, phase === "interim" ? "interim-scores.json" : "scores.json"),
+      scopedOutputFilename(scope, phase === "final" ? "scores.json" : `${phase}-scores.json`),
     ),
     `${JSON.stringify(resultOutput, null, 2)}\n`,
   );
-  if (!options.input) writeVisualCatalogResults(options.output, results, phase, scope, viewports);
+  if (!options.input) writeVisualCatalogResults(options.output, results, phase, threshold, scope, viewports);
 }
 
 function writeCaptureBuild(
@@ -407,11 +407,9 @@ function suiteResultOutput(
 ): unknown {
   if (scope === "partial") {
     const metadata = { scope, viewports };
-    return phase === "interim"
-      ? { phase, threshold, ...metadata, results }
-      : { ...metadata, results };
+    return phase === "final" ? { ...metadata, results } : { phase, threshold, ...metadata, results };
   }
-  return phase === "interim" ? { phase, threshold, results } : results;
+  return phase === "final" ? results : { phase, threshold, results };
 }
 
 export function visualFeatureStatus(feature: string, capturePassed: boolean): FeatureResultStatus {
@@ -431,6 +429,7 @@ function writeVisualCatalogResults(
   output: string,
   results: CaseResult[],
   phase: FidelityPhase,
+  threshold: number,
   scope: SuiteScope,
   viewports: readonly SuiteViewport[],
 ): void {
@@ -457,18 +456,18 @@ function writeVisualCatalogResults(
       ? {
           scope,
           viewports,
-          ...(phase === "interim" ? { phase, threshold: 90 } : {}),
+          ...(phase === "final" ? {} : { phase, threshold }),
           results: visualResults,
         }
-      : phase === "interim"
-        ? { phase, threshold: 90, results: visualResults }
-        : visualResults;
+      : phase === "final"
+        ? visualResults
+        : { phase, threshold, results: visualResults };
   fs.writeFileSync(
     path.join(
       output,
       scopedOutputFilename(
         scope,
-        phase === "interim" ? "interim-visual-feature-results.json" : "visual-feature-results.json",
+        phase === "final" ? "visual-feature-results.json" : `${phase}-visual-feature-results.json`,
       ),
     ),
     `${JSON.stringify(outputResults, null, 2)}\n`,

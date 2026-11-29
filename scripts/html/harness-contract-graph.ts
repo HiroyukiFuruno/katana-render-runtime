@@ -458,10 +458,13 @@ function processMethod(
 const RTK_PROXY_DRY_RUN_RECIPES = [
   "html-input-state-fidelity-check",
   "html-input-state-fidelity-interim-check",
+  "html-input-state-fidelity-release95-check",
   "html-dynamic-fidelity-check",
   "html-dynamic-fidelity-interim-check",
+  "html-dynamic-fidelity-release95-check",
   "html-fidelity-check",
   "html-fidelity-interim-check",
+  "html-fidelity-release95-check",
   "build-capacity-check",
 ] as const;
 

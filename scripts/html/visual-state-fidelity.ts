@@ -602,7 +602,7 @@ export async function runInputStateFidelity(
   binary: string,
   outputDirectory: string,
   minScore = 99,
-  options: { phase: "interim" } | undefined = undefined,
+  options: { phase: Exclude<FidelityPhase, "final"> } | undefined = undefined,
 ): Promise<VisualStateResult[]> {
   const phase: FidelityPhase = options?.phase ?? "final";
   const threshold = fidelityThresholdForPhase(phase, minScore);
@@ -654,9 +654,9 @@ export async function runInputStateFidelity(
     throw new Error("visual state fixture changed");
   const resultPath = path.join(
     outputDirectory,
-    phase === "interim" ? "interim-fidelity-results.json" : "fidelity-results.json",
+    phase === "final" ? "fidelity-results.json" : `${phase}-fidelity-results.json`,
   );
-  const result = phase === "interim" ? { phase, threshold, results } : results;
+  const result = phase === "final" ? results : { phase, threshold, results };
   fs.writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`);
   if (results.length !== INPUT_STATE_OPERATIONS.length * DYNAMIC_VIEWPORTS.length) {
     throw new Error("input-state visual state coverage is incomplete");

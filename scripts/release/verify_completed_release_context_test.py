@@ -621,7 +621,7 @@ class ReleaseCompletionRoutingTest(unittest.TestCase):
         self.assertIn("  contents: write\n", permissions)
         self.assertIn("  pull-requests: read\n", permissions)
 
-    def test_release_recipes_enforce_version_scoped_performance_gate(self) -> None:
+    def test_release_recipes_enforce_the_performance_gate_for_every_version(self) -> None:
         justfile = (self.root / "Justfile").read_text()
         for recipe in ("release-verify", "release-quality"):
             with self.subTest(recipe=recipe):
@@ -629,10 +629,8 @@ class ReleaseCompletionRoutingTest(unittest.TestCase):
                     justfile,
                     rf"(?m)^{recipe}:[^\n]*[ \t]html-performance-publication-check(?:[ \t]|$)",
                 )
-        self.assertIn('HTML_PERFORMANCE_PUBLICATION_PAUSED_VERSION := "0.4.24"', justfile)
         recipe_body = justfile.split("\nhtml-performance-publication-check:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertIn('bash scripts/release/verify-version.sh "{{VERSION}}"', recipe_body)
-        self.assertIn("else \\\n      just html-performance-nonregression-check", recipe_body)
+        self.assertEqual(recipe_body.strip(), "just html-performance-nonregression-check")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,10 @@ import { assertChromeObserverFontFaceBindings } from "./chromium-observer-font-p
 import { runDynamicFidelity, stableJson } from "./dynamic-fidelity";
 import { type JsonValue, jsonRecords } from "./dynamic-state";
 import { assertFeatureResultReportsComplete, loadFeatureCatalog } from "./feature-catalog";
-import { assertInterimFeatureResultReportsComplete } from "./interim-feature-results";
+import {
+  assertInterimFeatureResultReportsComplete,
+  assertRelease95FeatureResultReportsComplete,
+} from "./interim-feature-results";
 import { sha256File } from "./reference-capture";
 import {
   assertCatalogStage90ConditionPlan,
@@ -49,10 +52,13 @@ export { jsonResourceFiles };
 const modeSchema = z.enum([
   "input-state-final",
   "input-state-interim",
+  "input-state-release95",
   "dynamic-final",
   "dynamic-interim",
+  "dynamic-release95",
   "reports-final",
   "reports-interim",
+  "reports-release95",
   "catalog-stage90-plan",
   "catalog-stage90-capture",
   "catalog-stage90-diagnostic-capture",
@@ -66,6 +72,7 @@ type LegacyCaptureMode = Exclude<
   z.infer<typeof modeSchema>,
   | "reports-final"
   | "reports-interim"
+  | "reports-release95"
   | "catalog-stage90-plan"
   | "catalog-stage90-capture"
   | "catalog-stage90-diagnostic-capture"
@@ -79,13 +86,13 @@ interface CapturePlan {
   kind: "input-state" | "dynamic";
   buildReport: string;
   output: string;
-  threshold: 99 | 90;
-  options?: { phase: "interim" };
+  threshold: 99 | 95 | 90;
+  options?: { phase: "interim" | "release95" };
 }
 
 interface ReportsPlan {
   kind: "reports";
-  phase: "final" | "interim";
+  phase: "final" | "interim" | "release95";
   visualReport: string;
   scriptReport: string;
 }
@@ -175,6 +182,13 @@ const capturePlans: Record<LegacyCaptureMode, CapturePlan> = {
     threshold: 90,
     options: { phase: "interim" },
   },
+  "input-state-release95": {
+    kind: "input-state",
+    buildReport: "tmp/html-fidelity/input-state-release95/test-build.jsonl",
+    output: "tmp/html-fidelity/input-state-release95",
+    threshold: 95,
+    options: { phase: "release95" },
+  },
   "dynamic-final": {
     kind: "dynamic",
     buildReport: "tmp/html-fidelity/dynamic/test-build.jsonl",
@@ -187,6 +201,13 @@ const capturePlans: Record<LegacyCaptureMode, CapturePlan> = {
     output: "tmp/html-fidelity/dynamic-interim",
     threshold: 90,
     options: { phase: "interim" },
+  },
+  "dynamic-release95": {
+    kind: "dynamic",
+    buildReport: "tmp/html-fidelity/dynamic-release95/test-build.jsonl",
+    output: "tmp/html-fidelity/dynamic-release95",
+    threshold: 95,
+    options: { phase: "release95" },
   },
 };
 
@@ -260,7 +281,7 @@ function reportsModePlan(
   mode: z.infer<typeof modeSchema>,
   argv: readonly string[],
 ): ReportsPlan | undefined {
-  if (mode !== "reports-final" && mode !== "reports-interim") return undefined;
+  if (mode !== "reports-final" && mode !== "reports-interim" && mode !== "reports-release95") return undefined;
   const root = acceptanceRunRoot(argv, 1);
   const plan: ReportsPlan =
     mode === "reports-final"
@@ -270,12 +291,19 @@ function reportsModePlan(
           visualReport: "tmp/html-fidelity/visual-feature-results.json",
           scriptReport: "tmp/html-fidelity/dynamic/script-feature-results.json",
         }
-      : {
+      : mode === "reports-interim"
+        ? {
           kind: "reports",
           phase: "interim",
           visualReport: "tmp/html-fidelity/interim/interim-visual-feature-results.json",
           scriptReport: "tmp/html-fidelity/dynamic-interim/interim-script-feature-results.json",
-        };
+        }
+        : {
+            kind: "reports",
+            phase: "release95",
+            visualReport: "tmp/html-fidelity/release95/release95-visual-feature-results.json",
+            scriptReport: "tmp/html-fidelity/dynamic-release95/release95-script-feature-results.json",
+          };
   return root
     ? {
         ...plan,
@@ -391,7 +419,9 @@ export async function runFidelityAcceptance(argv: readonly string[]): Promise<vo
     const catalog = loadFeatureCatalog();
     if (plan.phase === "final")
       assertFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
-    else assertInterimFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
+    else if (plan.phase === "interim")
+      assertInterimFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
+    else assertRelease95FeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
     return;
   }
   if (plan.kind === "catalog-stage90-validate") {

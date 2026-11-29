@@ -182,12 +182,13 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
         expected = "steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'"
         for name in ("Install Rust toolchain", "Capture all 84 HTML catalog conditions"):
             self.assertEqual(steps[name].get("if"), expected)
-        for name in ("Measure all 84 catalog conditions against baseline",
-                     "Upload immutable source and run bound paired evidence",
-                     "Attest immutable paired performance artifact"):
-            self.assertEqual(steps[name].get("if"), "steps.source.outputs.version != '0.4.24' && (" + expected + ")")
-        self.assertEqual(steps["Verify all 84 HTML images and font identities for v0.4.24"].get("if"),
-                         "steps.source.outputs.version == '0.4.24' && (" + expected + ")")
+        for name in (
+            "Verify all 84 HTML images and font identities",
+            "Measure all 84 catalog conditions against baseline",
+            "Upload immutable source and run bound paired evidence",
+            "Attest immutable paired performance artifact",
+        ):
+            self.assertEqual(steps[name].get("if"), expected)
         self.assertIn("needs: [validation_scope, test, paired-performance]", workflow_job(workflow, "preflight"))
 
     def test_merged_proof_reuses_the_exact_binding_and_host_policy(self) -> None:

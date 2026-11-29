@@ -434,12 +434,14 @@ describe("catalog visual state inventory", () => {
 });
 
 describe("input-state visual fidelity phases", () => {
-  test("keeps final at 99 and accepts only the explicit interim threshold of 90", () => {
+  test("keeps final99, historical interim90, and explicit release95 thresholds distinct", () => {
     expect(fidelityThresholdForPhase("final", 99)).toBe(99);
     expect(fidelityThresholdForPhase("interim", 90)).toBe(90);
+    expect(fidelityThresholdForPhase("release95", 95)).toBe(95);
     expect(() => fidelityThresholdForPhase("final", 90)).toThrow(/final.*99/);
     expect(() => fidelityThresholdForPhase("interim", 99)).toThrow(/interim.*90/);
     expect(() => fidelityThresholdForPhase("interim", 95)).toThrow(/interim.*90/);
+    expect(() => fidelityThresholdForPhase("release95", 90)).toThrow(/release95.*95/);
     expect(() => fidelityThresholdForPhase("unrecognized" as never, 90)).toThrow(
       /unsupported.*phase/,
     );

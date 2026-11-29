@@ -1607,7 +1607,7 @@ export async function runDynamicFidelity(
   binary: string,
   outputDirectory: string,
   minScore = 99,
-  options: { phase: "interim" } | undefined = undefined,
+  options: { phase: Exclude<FidelityPhase, "final"> } | undefined = undefined,
 ): Promise<DynamicFidelityResult[]> {
   const phase: FidelityPhase = options?.phase ?? "final";
   const threshold = fidelityThresholdForPhase(phase, minScore);
@@ -1660,9 +1660,9 @@ export async function runDynamicFidelity(
     throw new Error("Dynamic probe binary changed during fidelity capture");
   const fidelityResultPath = path.join(
     outputDirectory,
-    phase === "interim" ? "interim-fidelity-results.json" : "fidelity-results.json",
+    phase === "final" ? "fidelity-results.json" : `${phase}-fidelity-results.json`,
   );
-  const fidelityResult = phase === "interim" ? { phase, threshold, results } : results;
+  const fidelityResult = phase === "final" ? results : { phase, threshold, results };
   fs.writeFileSync(fidelityResultPath, `${JSON.stringify(fidelityResult, null, 2)}\n`);
   const scriptCases = loadFeatureCatalog().scriptCases;
   const scriptFeatureResults: FeatureCaseResult[] = scriptCases.map((entry) => {
@@ -1680,12 +1680,10 @@ export async function runDynamicFidelity(
   });
   const scriptFeatureResultPath = path.join(
     outputDirectory,
-    phase === "interim" ? "interim-script-feature-results.json" : "script-feature-results.json",
+    phase === "final" ? "script-feature-results.json" : `${phase}-script-feature-results.json`,
   );
   const scriptFeatureResult =
-    phase === "interim"
-      ? { phase, threshold, results: scriptFeatureResults }
-      : scriptFeatureResults;
+    phase === "final" ? scriptFeatureResults : { phase, threshold, results: scriptFeatureResults };
   fs.writeFileSync(scriptFeatureResultPath, `${JSON.stringify(scriptFeatureResult, null, 2)}\n`);
   if (
     results.length !== scriptCases.length * DYNAMIC_VIEWPORTS.length ||

@@ -118,7 +118,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self,
     ) -> None:
         root = Path(__file__).parents[2]
-        for recipe in ("html-fidelity-check", "html-fidelity-interim-check"):
+        for recipe in ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"):
             with self.subTest(recipe=recipe):
                 command = next(
                     line.strip()
@@ -158,7 +158,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
 
     def test_html_fidelity_recipes_skip_heavy_followups_after_failure(self) -> None:
         root = Path(__file__).parents[2]
-        for recipe in ("html-fidelity-check", "html-fidelity-interim-check"):
+        for recipe in ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"):
             with self.subTest(recipe=recipe):
                 command = next(
                     line.strip()
@@ -191,6 +191,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                             *fidelity-suite.ts*) stage=fidelity ;;
                             *reports-final*) stage=reports ;;
                             *reports-interim*) stage=reports ;;
+                            *reports-release95*) stage=reports ;;
                             *) stage=unknown ;;
                           esac
                           record_stage "$stage"
@@ -247,6 +248,10 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
             ),
             (
+                "html-fidelity-release95-check",
+                ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
+            ),
+            (
                 "html-dynamic-fidelity-check",
                 ("cargo test --release -p katana-render-runtime", 'output="$base/dynamic"'),
             ),
@@ -255,6 +260,13 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 (
                     "cargo test --release -p katana-render-runtime",
                     'output="$base/dynamic-interim"',
+                ),
+            ),
+            (
+                "html-dynamic-fidelity-release95-check",
+                (
+                    "cargo test --release -p katana-render-runtime",
+                    'output="$base/dynamic-release95"',
                 ),
             ),
             (
@@ -269,6 +281,13 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 (
                     "cargo test --release -p katana-render-runtime",
                     'output="$base/input-state-interim"',
+                ),
+            ),
+            (
+                "html-input-state-fidelity-release95-check",
+                (
+                    "cargo test --release -p katana-render-runtime",
+                    'output="$base/input-state-release95"',
                 ),
             ),
             (
@@ -300,8 +319,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             'else just "$recipe"; fi',
         )
 
-        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-        environment = dict(os.environ, GITHUB_HEAD_REF="master", PR_HEAD_SHA=head)
+        environment = dict(os.environ, GITHUB_HEAD_REF="master")
         selection = subprocess.run(
             [
                 "python3",
@@ -315,7 +333,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             text=True,
             check=True,
         ).stdout.strip()
-        self.assertIn(selection, ("html-fidelity-check", "html-fidelity-interim-check"))
+        self.assertIn(selection, ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"))
         policy_path = (root / "scripts/release/html_fidelity_policy.py").resolve()
         isolated_command = recipe_command.replace(
             "python3 scripts/release/html_fidelity_policy.py",
@@ -332,6 +350,8 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                         "    @echo html-fidelity-check",
                         "html-fidelity-interim-check:",
                         "    @echo html-fidelity-interim-check",
+                        "html-fidelity-release95-check:",
+                        "    @echo html-fidelity-release95-check",
                         "",
                     )
                 ),
@@ -355,12 +375,12 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self.assertEqual(dispatched.stdout.strip(), selection)
 
         target = self.just_dry_run(selection)
-        phase, threshold = (
-            ("interim", "90")
-            if selection == "html-fidelity-interim-check"
-            else ("final", "99")
-        )
-        if phase == "interim":
+        phase, threshold = {
+            "html-fidelity-check": ("final", "99"),
+            "html-fidelity-interim-check": ("interim", "90"),
+            "html-fidelity-release95-check": ("release95", "95"),
+        }[selection]
+        if phase != "final":
             self.assertIn(f"--phase {phase} --min-score {threshold}", target)
         else:
             self.assertIn(f"--min-score {threshold}", target)
@@ -393,11 +413,17 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 "html-fidelity-interim-check",
                 "tmp/html-fidelity/interim/diagram-consumer",
             ),
+            (
+                "release95",
+                "95",
+                "html-fidelity-release95-check",
+                "tmp/html-fidelity/release95/diagram-consumer",
+            ),
         ):
             with self.subTest(phase=phase):
                 parent_command = self.just_dry_run(parent)
                 self.assertIn('base="${root:-tmp/html-fidelity}"', parent_command)
-                suffix = "diagram-consumer" if phase == "final" else "interim/diagram-consumer"
+                suffix = "diagram-consumer" if phase == "final" else f"{phase}/diagram-consumer"
                 self.assertIn(
                     f'just html-diagram-consumer-check {phase} "$base/{suffix}"',
                     parent_command,

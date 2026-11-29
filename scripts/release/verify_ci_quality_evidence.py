@@ -100,8 +100,16 @@ def _validate_inputs(
         raise EvidenceError("pull request number must be positive")
     if SHA_RE.fullmatch(base_sha) is None or SHA_RE.fullmatch(head_sha) is None:
         raise EvidenceError("base/head must be 40-character hexadecimal SHAs")
-    if RELEASE_HEAD_REF_RE.fullmatch(head_ref) is None:
+    if RELEASE_HEAD_REF_RE.fullmatch(head_ref) is None and not _is_authorized_html_release95_ref(head_ref):
         raise EvidenceError("head ref must be a stable release branch")
+
+
+def _is_authorized_html_release95_ref(head_ref: str) -> bool:
+    try:
+        selection = HTML_POLICY.select_html_policy(HTML_POLICY.workspace_version(), head_ref)
+    except ValueError:
+        return False
+    return selection["phase"] == "release95"
 
 
 def _read_pull_snapshot_twice(
@@ -549,7 +557,8 @@ def verify_quality_evidence(
 ) -> dict[str, str]:
     _validate_inputs(repository, pull_request, base_sha, head_sha, head_ref)
     if html_policy is None:
-        html_policy = HTML_POLICY.select_html_policy(head_ref.removeprefix("release/v"), head_ref)
+        version = HTML_POLICY.evidence_policy_version(head_ref)
+        html_policy = HTML_POLICY.select_html_policy(version, head_ref)
     pull_path = f"repos/{repository}/pulls/{pull_request}"
     pull = _read_pull_snapshot_twice(
         fetch, pull_path, repository, pull_request, base_sha, head_sha, head_ref

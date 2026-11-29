@@ -1649,8 +1649,16 @@ describe("fixed fidelity acceptance CLI routes", () => {
       90,
       { phase: "interim" },
     ],
+    [
+      "input-state-release95",
+      "input-state",
+      "tmp/html-fidelity/input-state-release95",
+      95,
+      { phase: "release95" },
+    ],
     ["dynamic-final", "dynamic", "tmp/html-fidelity/dynamic", 99, undefined],
     ["dynamic-interim", "dynamic", "tmp/html-fidelity/dynamic-interim", 90, { phase: "interim" }],
+    ["dynamic-release95", "dynamic", "tmp/html-fidelity/dynamic-release95", 95, { phase: "release95" }],
   ] as const)(
     "%s binds its fixed input, output, score and phase",
     (mode, kind, output, threshold, options) => {
@@ -2156,6 +2164,12 @@ describe("fixed fidelity acceptance CLI routes", () => {
       "interim",
       "tmp/html-fidelity/interim/interim-visual-feature-results.json",
       "tmp/html-fidelity/dynamic-interim/interim-script-feature-results.json",
+    ],
+    [
+      "reports-release95",
+      "release95",
+      "tmp/html-fidelity/release95/release95-visual-feature-results.json",
+      "tmp/html-fidelity/dynamic-release95/release95-script-feature-results.json",
     ],
   ] as const)("%s binds both report paths", (mode, phase, visualReport, scriptReport) => {
     expect(fidelityAcceptancePlan([mode])).toEqual({
