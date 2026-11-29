@@ -30,11 +30,11 @@ pub(in super::super) fn element_box(
         .ok_or_else(|| format!("missing {id} box"))
 }
 
-pub(super) fn start_with_viewport(
+pub(in super::super) fn start_with_viewport(
     html: &str,
     width: u32,
     height: u32,
-) -> TestResult<HtmlInteractiveSession> {
+) -> Result<HtmlInteractiveSession, String> {
     let source =
         HtmlBrowserSource::new(html, "https://example.test/docs/index.html").map_err(to_string)?;
     let viewport = HtmlBrowserViewport::new(width, height, 1.0).map_err(to_string)?;

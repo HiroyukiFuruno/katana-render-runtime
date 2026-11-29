@@ -106,16 +106,26 @@ impl CssStyle {
         if attribute(attributes, "hidden").is_some() {
             style.display = Display::None;
         }
-        let Some(source) = attribute(attributes, "style") else {
-            return style;
+        style.apply_author_declarations(attribute(attributes, "style"), inherited, tag);
+        style
+    }
+
+    fn apply_author_declarations(
+        &mut self,
+        source: Option<&str>,
+        inherited: &Self,
+        tag: Option<&str>,
+    ) {
+        let Some(source) = source else {
+            return;
         };
-        style.apply_element_declarations(
+        self.apply_element_declarations(
             source,
             inherited.font_size,
             inherited.vertical_align,
+            inherited.clear,
             tag,
         );
-        style
     }
 
     fn element_defaults(&self) -> Self {

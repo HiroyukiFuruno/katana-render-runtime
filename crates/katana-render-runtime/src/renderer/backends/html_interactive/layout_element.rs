@@ -12,6 +12,8 @@ pub(super) struct ElementPaintScope {
     auto_clip_paint_order: Option<u64>,
 }
 
+#[path = "layout_element_context.rs"]
+mod context;
 #[path = "layout_element_box.rs"]
 mod element_box;
 #[path = "layout_element_hit.rs"]
@@ -34,8 +36,21 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
     ) -> f32 {
+        self.render_node_with_layout_context(
+            node,
+            LayoutContext::new(x, y, width, inherited, details),
+        )
+    }
+
+    pub(super) fn render_node_with_layout_context(
+        &mut self,
+        node: &HtmlDocumentNode,
+        layout: LayoutContext<'_>,
+    ) -> f32 {
         match node {
-            HtmlDocumentNode::Text(text) => self.render_text(text, x, y, width, inherited),
+            HtmlDocumentNode::Text(text) => {
+                self.render_text(text, layout.x, layout.y, layout.width, layout.style)
+            }
             HtmlDocumentNode::Element {
                 node_id,
                 tag,
@@ -48,7 +63,7 @@ impl HtmlLayoutRenderer {
                     attributes,
                     children,
                 },
-                LayoutContext::new(x, y, width, inherited, details),
+                layout,
             ),
         }
     }

@@ -1,3 +1,5 @@
+use super::super::style::{CssClear, CssFloat};
+
 pub(super) struct InlineFlowState {
     pub(super) x: f32,
     pub(super) width: f32,
@@ -8,6 +10,8 @@ pub(super) struct InlineFlowState {
     pub(super) pending_space_width: Option<f32>,
     pub(super) baseline_offset: Option<f32>,
     pub(super) line_height: Option<f32>,
+    left_float_bottom: f32,
+    right_float_bottom: f32,
     line_plan: Option<super::line_plan::InlineLinePlan>,
     line_index: usize,
 }
@@ -24,6 +28,8 @@ impl InlineFlowState {
             pending_space_width: None,
             baseline_offset: None,
             line_height: None,
+            left_float_bottom: y,
+            right_float_bottom: y,
             line_plan: None,
             line_index: 0,
         }
@@ -69,6 +75,27 @@ impl InlineFlowState {
 
     pub(super) fn advance_line_index(&mut self, count: usize) {
         self.line_index += count;
+    }
+
+    pub(super) fn remember_float(&mut self, side: CssFloat, bottom: f32) {
+        match side {
+            CssFloat::Left => self.left_float_bottom = self.left_float_bottom.max(bottom),
+            CssFloat::Right => self.right_float_bottom = self.right_float_bottom.max(bottom),
+            CssFloat::None => {}
+        }
+    }
+
+    pub(super) fn clearance_y(&self, clear: CssClear) -> Option<f32> {
+        match clear {
+            CssClear::None => None,
+            CssClear::Left => Some(self.left_float_bottom),
+            CssClear::Right => Some(self.right_float_bottom),
+            CssClear::Both => Some(self.left_float_bottom.max(self.right_float_bottom)),
+        }
+    }
+
+    pub(super) fn float_bottom(&self) -> f32 {
+        self.left_float_bottom.max(self.right_float_bottom)
     }
 
     pub(super) fn bottom(&self) -> f32 {

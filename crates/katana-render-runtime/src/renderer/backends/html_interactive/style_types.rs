@@ -149,6 +149,7 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) percentage_height_basis: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) position: CssPosition,
     pub(in crate::renderer::backends::html_interactive) float: CssFloat,
+    pub(in crate::renderer::backends::html_interactive) clear: super::CssClear,
     pub(in crate::renderer::backends::html_interactive) appearance_none: bool,
     pub(in crate::renderer::backends::html_interactive) rotation_degrees: f32,
     pub(in crate::renderer::backends::html_interactive) has_transform: bool,

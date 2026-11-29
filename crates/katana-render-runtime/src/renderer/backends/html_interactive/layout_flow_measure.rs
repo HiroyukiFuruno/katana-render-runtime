@@ -33,6 +33,7 @@ pub(super) fn leaf_style(style: CssStyle, width: f32, height: f32, available_wid
         },
         padding: style.taffy_padding(),
         border: leaf_border(&style),
+        margin: style.taffy_margin(),
         min_size: Size {
             width: initial_leaf_minimum_width(&style, available_width),
             height: initial_leaf_minimum_height(&style, height),

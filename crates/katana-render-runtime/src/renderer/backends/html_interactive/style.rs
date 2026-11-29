@@ -7,6 +7,8 @@ mod construction;
 
 #[path = "style_border_radius.rs"]
 mod border_radius;
+#[path = "style_clear.rs"]
+mod clear;
 #[path = "style_columns_declaration.rs"]
 mod columns_declaration;
 #[path = "style_declaration.rs"]
@@ -60,6 +62,7 @@ mod types;
 #[path = "style_value.rs"]
 mod value;
 
+pub(super) use clear::CssClear;
 pub(super) use taffy_bridge_types::{
     BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, CssTaffyBoxOverrides, CssTaffyLengthAuto,
 };

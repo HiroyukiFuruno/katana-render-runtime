@@ -49,4 +49,12 @@ impl<'a> LayoutContext<'a> {
         self.resolved_padding = Some(padding);
         self
     }
+
+    pub(in crate::renderer::backends::html_interactive) fn with_percentage_padding_inline_size(
+        mut self,
+        inline_size: f32,
+    ) -> Self {
+        self.percentage_padding_inline_size = inline_size;
+        self
+    }
 }

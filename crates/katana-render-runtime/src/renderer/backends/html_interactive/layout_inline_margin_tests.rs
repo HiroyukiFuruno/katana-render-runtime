@@ -257,3 +257,6 @@ fn heading_list_nodes() -> Vec<HtmlDocumentNode> {
         },
     ]
 }
+
+#[path = "layout_inline_percentage_margin_tests.rs"]
+mod percentage_margin_tests;

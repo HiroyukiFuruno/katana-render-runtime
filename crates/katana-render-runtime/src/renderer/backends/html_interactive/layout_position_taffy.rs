@@ -144,7 +144,7 @@ fn leaf_layout(
 mod tests {
     use super::*;
     use taffy::prelude::Position;
-    use taffy::style_helpers::{auto, length};
+    use taffy::style_helpers::{auto, length, percent};
 
     fn intrinsic(min_content: f32, max_content: f32) -> PositionedIntrinsicWidths {
         PositionedIntrinsicWidths {
@@ -210,6 +210,53 @@ mod tests {
         let layout = positioned_leaf_layout(style, cb, intrinsic(0.0, 0.0));
         assert_eq!(layout.map(|layout| layout.padding.left), Some(20.0));
         assert_eq!(layout.map(|layout| layout.margin.left), Some(10.0));
+    }
+
+    #[test]
+    fn explicit_width_distributes_opposing_auto_margins() {
+        let layout = positioned_leaf_layout(
+            explicit_width_auto_margin_style(),
+            positioned_containing_block(),
+            intrinsic(0.0, 0.0),
+        );
+        assert_eq!(layout.map(|layout| layout.x), Some(50.0));
+        assert_eq!(layout.map(|layout| layout.y), Some(20.0));
+        assert_eq!(layout.map(|layout| layout.margin.left), Some(30.0));
+    }
+
+    fn positioned_containing_block() -> ContainingBlock {
+        ContainingBlock {
+            owner_node_id: None,
+            x: 0.0,
+            y: 0.0,
+            width: 200.0,
+            height: 100.0,
+            establishes_fixed_containing_block: false,
+        }
+    }
+
+    fn explicit_width_auto_margin_style() -> Style {
+        Style {
+            display: Display::Block,
+            position: Position::Absolute,
+            inset: taffy::geometry::Rect {
+                left: percent(0.1),
+                right: percent(0.1),
+                top: percent(0.1),
+                bottom: auto(),
+            },
+            size: Size {
+                width: length(100.0),
+                height: length(20.0),
+            },
+            margin: taffy::geometry::Rect {
+                left: auto(),
+                right: auto(),
+                top: percent(0.05),
+                bottom: percent(0.05),
+            },
+            ..Style::default()
+        }
     }
 
     #[test]

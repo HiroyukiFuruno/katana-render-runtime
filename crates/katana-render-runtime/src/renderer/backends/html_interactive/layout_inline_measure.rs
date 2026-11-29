@@ -56,6 +56,7 @@ impl InlineMeasurement {
         available: f32,
     ) -> Option<f32> {
         let mut style = CssStyle::from_element(tag, attributes, inherited);
+        style.resolve_margin_against_inline_size(available);
         style.resolve_text_line_height(children);
         if !style.inline_block || style.display == taffy::style::Display::None {
             return None;

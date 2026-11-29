@@ -1,6 +1,6 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
-use super::super::style::{CssFloat, CssStyle};
+use super::super::style::{CssClear, CssFloat, CssPosition, CssStyle};
 use super::measure::InlineMeasurement;
 use super::state::InlineFlowState;
 
@@ -21,7 +21,8 @@ impl InlineFloat {
         else {
             return None;
         };
-        let style = CssStyle::from_element(tag, attributes, inherited);
+        let mut style = CssStyle::from_element(tag, attributes, inherited);
+        style.resolve_margin_against_inline_size(available);
         if style.float == CssFloat::None || style.display == taffy::style::Display::None {
             return None;
         }
@@ -36,6 +37,29 @@ impl InlineFloat {
             margin_width.min(available).max(MIN_LAYOUT_WIDTH),
         ))
     }
+
+    pub(super) fn clearance_y(
+        node: &HtmlDocumentNode,
+        inherited: &CssStyle,
+        inline: &InlineFlowState,
+    ) -> Option<f32> {
+        let HtmlDocumentNode::Element {
+            tag, attributes, ..
+        } = node
+        else {
+            return None;
+        };
+        let style = CssStyle::from_element(tag, attributes, inherited);
+        if style.display == taffy::style::Display::None
+            || matches!(style.position, CssPosition::Absolute | CssPosition::Fixed)
+        {
+            return None;
+        }
+        let clear = style.clear;
+        (clear != CssClear::None)
+            .then(|| inline.clearance_y(clear))
+            .flatten()
+    }
 }
 
 impl super::super::layout::HtmlLayoutRenderer {
@@ -44,14 +68,24 @@ impl super::super::layout::HtmlLayoutRenderer {
         node: &HtmlDocumentNode,
         side: CssFloat,
         float_width: f32,
+        containing_inline_size: f32,
+        float_y: f32,
         inherited: &CssStyle,
         details: super::super::types::DetailsContext,
         inline: &InlineFlowState,
-    ) {
+    ) -> f32 {
         let x = match side {
             CssFloat::Right => inline.x + (inline.width - float_width).max(0.0),
             CssFloat::Left | CssFloat::None => inline.x,
         };
-        self.render_node(node, x, inline.y, float_width, inherited, details);
+        self.render_node_with_percentage_padding_inline_size(
+            node,
+            x,
+            float_y,
+            float_width,
+            containing_inline_size,
+            inherited,
+            details,
+        )
     }
 }

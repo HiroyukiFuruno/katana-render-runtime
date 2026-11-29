@@ -48,6 +48,20 @@ html, body { margin: 0; }
 #second { height: 8px; margin: 4px 0 0; }
 </style><div id=parent><div id=first></div><div id=second></div></div>"#;
 
+const FLEX_MIXED_MARGIN_DOCUMENT: &str = r#"<style>
+html, body { margin: 0; }
+#parent { display: flex; flex-direction: column; width: 200px; }
+#target { width: 100px; height: 20px; margin: 5% 12px; }
+#after { height: 8px; }
+</style><div id=parent><div id=target></div><div id=after></div></div>"#;
+
+const GRID_MIXED_MARGIN_DOCUMENT: &str = r#"<style>
+html, body { margin: 0; }
+#parent { display: grid; grid-template-columns: 1fr; width: 200px; }
+#target { width: 100px; height: 20px; margin: 5% 12px; }
+#after { height: 8px; }
+</style><div id=parent><div id=target></div><div id=after></div></div>"#;
+
 #[test]
 fn normal_flow_mixed_percentage_and_pixel_margins_use_parent_inline_width() -> Result<(), String> {
     let mut session = start(MIXED_MARGIN_DOCUMENT)?;
@@ -116,6 +130,30 @@ fn sibling_collapse_resolves_bottom_percentage_after_resize() -> Result<(), Stri
         .resize(viewport)
         .map_err(|error| error.to_string())?;
     assert_sibling_collapse(&mut session, 300.0, 35.0)
+}
+
+#[test]
+fn flex_item_mixed_percentage_and_pixel_margin_matches_chrome() -> Result<(), String> {
+    let mut session = start(FLEX_MIXED_MARGIN_DOCUMENT)?;
+    let target = target_box(&mut session)?;
+    let after = element_box(&mut session, "after")?;
+
+    assert_close(target.x, TARGET_X, "flex target x");
+    assert_close(target.y, TARGET_Y, "flex target y");
+    assert_close(after.y, 40.0, "flex after y");
+    Ok(())
+}
+
+#[test]
+fn grid_item_mixed_percentage_and_pixel_margin_matches_chrome() -> Result<(), String> {
+    let mut session = start(GRID_MIXED_MARGIN_DOCUMENT)?;
+    let target = target_box(&mut session)?;
+    let after = element_box(&mut session, "after")?;
+
+    assert_close(target.x, TARGET_X, "grid target x");
+    assert_close(target.y, TARGET_Y, "grid target y");
+    assert_close(after.y, 40.0, "grid after y");
+    Ok(())
 }
 
 fn start(html: &str) -> Result<HtmlInteractiveSession, String> {

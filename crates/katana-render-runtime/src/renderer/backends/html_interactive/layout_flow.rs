@@ -163,6 +163,9 @@ fn flow_item_nodes<'a>(items: &'a [FlowItem<'a>]) -> Vec<&'a HtmlDocumentNode> {
 }
 
 #[cfg(test)]
+#[path = "layout_flow_flex_grid_margin_tests.rs"]
+mod flex_grid_margin_tests;
+#[cfg(test)]
 #[path = "layout_flow_mixed_margin_tests.rs"]
 mod mixed_margin_tests;
 

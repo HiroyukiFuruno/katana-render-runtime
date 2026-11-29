@@ -45,7 +45,16 @@ impl HtmlLayoutRenderer {
                 },
             );
         }
-        inline.bottom()
+        rendered_bottom(&inline, inherited)
+    }
+}
+
+fn rendered_bottom(inline: &InlineFlowState, inherited: &CssStyle) -> f32 {
+    let bottom = inline.bottom();
+    if matches!(inherited.display, taffy::style::Display::FlowRoot) {
+        bottom.max(inline.float_bottom())
+    } else {
+        bottom
     }
 }
 

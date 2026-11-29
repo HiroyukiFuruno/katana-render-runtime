@@ -11,6 +11,8 @@ mod layout_context;
 mod layout_result;
 #[path = "types_positioning.rs"]
 mod positioning;
+#[path = "types_used_border_box.rs"]
+mod used_border_box;
 pub(super) use geometry::{InlineFragment, UsedBorderBox};
 pub(super) use layout_context::LayoutContext;
 pub(super) use layout_result::LayoutResult;

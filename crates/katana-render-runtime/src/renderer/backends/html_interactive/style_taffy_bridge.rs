@@ -60,7 +60,9 @@ impl CssStyle {
         }
     }
 
-    fn taffy_margin(&self) -> Rect<LengthPercentageAuto> {
+    pub(in crate::renderer::backends::html_interactive) fn taffy_margin(
+        &self,
+    ) -> Rect<LengthPercentageAuto> {
         Rect {
             top: margin(
                 self.taffy_box_overrides.margin[TOP],

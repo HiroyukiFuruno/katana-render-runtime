@@ -14,6 +14,7 @@ pub(super) fn inline_flow_fragment<'a>(
     node: &'a HtmlDocumentNode,
     inherited: &CssStyle,
     clickable_nodes: &std::collections::HashSet<u64>,
+    containing_inline_size: f32,
 ) -> Option<InlineFragment<'a>> {
     let HtmlDocumentNode::Element {
         node_id,
@@ -30,15 +31,27 @@ pub(super) fn inline_flow_fragment<'a>(
     {
         return None;
     }
-    let mut style = CssStyle::from_element(tag, attributes, inherited);
-    if style.differs_in_inline_metrics(inherited) || style.has_inline_metric_change(children) {
-        style.resolve_text_line_height(children);
-    }
+    let style = fragment_style(tag, attributes, children, inherited, containing_inline_size);
     is_unboxed_inline_flow(&style).then_some(InlineFragment {
         node_id: *node_id,
         children,
         style,
     })
+}
+
+fn fragment_style(
+    tag: &str,
+    attributes: &[(String, String)],
+    children: &[HtmlDocumentNode],
+    inherited: &CssStyle,
+    containing_inline_size: f32,
+) -> CssStyle {
+    let mut style = CssStyle::from_element(tag, attributes, inherited);
+    style.resolve_margin_against_inline_size(containing_inline_size);
+    if style.differs_in_inline_metrics(inherited) || style.has_inline_metric_change(children) {
+        style.resolve_text_line_height(children);
+    }
+    style
 }
 
 fn is_fragmentable_phrasing_tag(tag: &str) -> bool {
@@ -131,7 +144,8 @@ mod tests {
         let node = HtmlDocumentNode::Text("text".to_string());
 
         assert!(
-            inline_flow_fragment(&node, &CssStyle::browser_default(), &HashSet::new()).is_none()
+            inline_flow_fragment(&node, &CssStyle::browser_default(), &HashSet::new(), 100.0)
+                .is_none()
         );
     }
 }

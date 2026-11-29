@@ -4,7 +4,7 @@ mod declaration_border;
 use super::super::rotation::{css_identity_transform, css_rotation_degrees};
 use crate::renderer::backends::html_interactive::style::value::{css_line_height, css_number};
 use crate::renderer::backends::html_interactive::style::{
-    CssFloat, CssPosition, CssStyle, CssVerticalAlign, normalized_property_name,
+    CssClear, CssFloat, CssPosition, CssStyle, CssVerticalAlign, normalized_property_name,
 };
 
 impl CssStyle {
@@ -35,6 +35,7 @@ impl CssStyle {
             }
             "position" => self.apply_position(value),
             "float" => self.apply_float(value),
+            "clear" => self.apply_clear(value, CssClear::None),
             "appearance" | "-webkit-appearance" => self.apply_appearance(value),
             "transform" | "-webkit-transform" => self.apply_transform(value),
             "z-index" => self.apply_z_index(value),
@@ -99,6 +100,22 @@ impl CssStyle {
             "left" => CssFloat::Left,
             "right" => CssFloat::Right,
             _ => self.float,
+        };
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn apply_clear(
+        &mut self,
+        value: &str,
+        inherited: CssClear,
+    ) {
+        self.clear = match value.trim().to_ascii_lowercase().as_str() {
+            "none" => CssClear::None,
+            "left" => CssClear::Left,
+            "right" => CssClear::Right,
+            "both" => CssClear::Both,
+            "inherit" => inherited,
+            "initial" | "unset" | "revert" | "revert-layer" => CssClear::None,
+            _ => self.clear,
         };
     }
 

@@ -5,6 +5,7 @@ impl CssStyle {
         source: &str,
         inherited_font_size: f32,
         inherited_vertical_align: super::CssVerticalAlign,
+        inherited_clear: super::CssClear,
         tag: Option<&str>,
     ) {
         let declarations = super::super::style_declaration_cache::get_or_parse(source);
@@ -16,6 +17,7 @@ impl CssStyle {
             &declarations,
             inherited_vertical_align,
             self.text_spacing_trim,
+            inherited_clear,
         );
     }
 
@@ -38,6 +40,7 @@ impl CssStyle {
         declarations: &[crate::renderer::backends::html_css_rule::CssDeclaration],
         inherited_vertical_align: super::CssVerticalAlign,
         inherited_text_spacing_trim: super::CssTextSpacingTrim,
+        inherited_clear: super::CssClear,
     ) {
         let mut line_heights = Vec::new();
         for declaration in declarations {
@@ -45,6 +48,7 @@ impl CssStyle {
                 declaration,
                 inherited_vertical_align,
                 inherited_text_spacing_trim,
+                inherited_clear,
                 &mut line_heights,
             );
         }
@@ -65,6 +69,7 @@ impl CssStyle {
         declaration: &'a crate::renderer::backends::html_css_rule::CssDeclaration,
         inherited_vertical_align: super::CssVerticalAlign,
         inherited_text_spacing_trim: super::CssTextSpacingTrim,
+        inherited_clear: super::CssClear,
         line_heights: &mut Vec<&'a str>,
     ) {
         if declaration.name.eq_ignore_ascii_case("line-height") {
@@ -81,6 +86,10 @@ impl CssStyle {
             return;
         }
         if self.apply_inherited_text_spacing(declaration, inherited_text_spacing_trim) {
+            return;
+        }
+        if declaration.name.eq_ignore_ascii_case("clear") {
+            self.apply_clear(&declaration.value, inherited_clear);
             return;
         }
         self.apply(&declaration.name, &declaration.value);

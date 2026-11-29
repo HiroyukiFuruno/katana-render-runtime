@@ -51,11 +51,12 @@ impl HtmlLayoutRenderer {
     ) {
         if let HtmlDocumentNode::Text(text) = node {
             self.render_inline_text(text, inherited, inline);
-        } else if let Some(fragment) = inline_flow_fragment(node, inherited, &self.clickable_nodes)
+        } else if let Some(fragment) =
+            inline_flow_fragment(node, inherited, &self.clickable_nodes, inline.width)
         {
             self.render_inline_flow_children(&fragment, details, inline);
         } else if let Some(width) = InlineMeasurement::node_width(node, inherited, inline.width) {
-            self.render_inline_node(node, width, inherited, details, inline);
+            self.render_inline_node(node, width, inline.width, inherited, details, inline);
         } else {
             self.render_block_node(node, inherited, details, inline);
         }
@@ -75,13 +76,25 @@ impl HtmlLayoutRenderer {
         node: &HtmlDocumentNode,
         inherited: &CssStyle,
         details: DetailsContext,
-        inline: &InlineFlowState,
+        inline: &mut InlineFlowState,
     ) -> bool {
         let Some((side, float_width)) = InlineFloat::node_geometry(node, inherited, inline.width)
         else {
             return false;
         };
-        self.render_floated_node(node, side, float_width, inherited, details, inline);
+        let float_y =
+            InlineFloat::clearance_y(node, inherited, inline).map_or(inline.y, |y| inline.y.max(y));
+        let bottom = self.render_floated_node(
+            node,
+            side,
+            float_width,
+            inline.width,
+            float_y,
+            inherited,
+            details,
+            inline,
+        );
+        inline.remember_float(side, bottom);
         true
     }
 
@@ -138,6 +151,10 @@ impl HtmlLayoutRenderer {
             inline.y = inline.bottom;
             inline.cursor_x = inline.x;
             inline.has_items = false;
+        }
+        if let Some(y) = InlineFloat::clearance_y(node, inherited, inline) {
+            inline.y = inline.y.max(y);
+            inline.bottom = inline.bottom.max(inline.y);
         }
         inline.pending_space_width = None;
         inline.y = self.render_node(node, inline.x, inline.y, inline.width, inherited, details);

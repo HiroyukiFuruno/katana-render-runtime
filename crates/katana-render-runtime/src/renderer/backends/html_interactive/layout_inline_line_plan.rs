@@ -87,7 +87,9 @@ impl LinePlanBuilder {
             self.add_text(text, inherited);
             return true;
         }
-        let Some(fragment) = super::inline_flow_fragment(node, inherited, clickable) else {
+        let Some(fragment) =
+            super::inline_flow_fragment(node, inherited, clickable, self.flow.width)
+        else {
             return self.add_atomic(node, inherited);
         };
         self.add_nodes(fragment.children, &fragment.style, clickable);

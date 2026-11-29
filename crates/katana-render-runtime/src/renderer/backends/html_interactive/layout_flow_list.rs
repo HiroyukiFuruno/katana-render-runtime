@@ -3,7 +3,7 @@ use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::layout_flow_measure::{item_style, leaf_style_for_flow, measured_widths};
 use super::super::style::CssStyle;
-use super::super::types::{DetailsContext, LayoutContext};
+use super::super::types::{DetailsContext, LayoutContext, UsedBorderBox};
 use super::compute::layout_error;
 use super::partition::FlowItem;
 use taffy::prelude::TaffyTree;
@@ -90,9 +90,10 @@ impl HtmlLayoutRenderer {
         let mut bottom = y;
         for (node, item) in nodes.iter().zip(items) {
             let layout = tree.unrounded_layout(*node);
+            let used = flow_item_used_border_box(x, y, layout);
             let item_bottom = self.render_flow_node_with_list_marker(
                 item.node,
-                flow_item_layout_context(x, y, layout_context, layout),
+                flow_item_layout_context(layout_context, layout, &used),
                 Some(layout.size.height),
                 item.marker,
             );
@@ -103,24 +104,36 @@ impl HtmlLayoutRenderer {
 }
 
 fn flow_item_layout_context<'a>(
-    x: f32,
-    y: f32,
     layout_context: LayoutContext<'a>,
     layout: &taffy::tree::Layout,
+    used: &'a UsedBorderBox,
 ) -> LayoutContext<'a> {
     LayoutContext::new(
-        x + layout.location.x,
-        y + layout.location.y,
+        used.x,
+        used.y,
         layout.size.width.max(MIN_LAYOUT_WIDTH),
         layout_context.style,
         layout_context.details,
     )
+    .with_used_border_box(used)
     .with_resolved_padding([
         layout.padding.top,
         layout.padding.right,
         layout.padding.bottom,
         layout.padding.left,
     ])
+}
+
+fn flow_item_used_border_box(x: f32, y: f32, layout: &taffy::tree::Layout) -> UsedBorderBox {
+    UsedBorderBox::from_taffy_edges(
+        x + layout.location.x,
+        y + layout.location.y,
+        layout.size.width,
+        layout.size.height,
+        layout.padding,
+        layout.border,
+        layout.margin.bottom,
+    )
 }
 
 #[derive(Clone, Copy)]
