@@ -1,3 +1,4 @@
+use super::select_background::CssSelectBackground;
 use super::text_spacing_trim::CssTextSpacingTrim;
 use taffy::style::{AlignItems, Display, FlexDirection, FlexWrap, JustifyContent};
 
@@ -83,6 +84,7 @@ pub(in crate::renderer::backends::html_interactive) enum CssFloat {
 pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) color: String,
     pub(in crate::renderer::backends::html_interactive) background: Option<String>,
+    pub(in crate::renderer::backends::html_interactive) select_background: CssSelectBackground,
     pub(in crate::renderer::backends::html_interactive) box_shadow: Option<CssBoxShadow>,
     pub(in crate::renderer::backends::html_interactive) opacity: f32,
     pub(in crate::renderer::backends::html_interactive) border: Option<String>,
@@ -182,10 +184,15 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) column_gap: f32,
     pub(in crate::renderer::backends::html_interactive) break_inside_avoid: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_color: bool,
+    pub(in crate::renderer::backends::html_interactive) explicit_opacity: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_typography: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_background: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_padding: bool,
+    pub(in crate::renderer::backends::html_interactive) explicit_padding_left: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_border: bool,
+    pub(in crate::renderer::backends::html_interactive) border_shorthand_explicit: bool,
+    pub(in crate::renderer::backends::html_interactive) border_style_explicit: bool,
+    pub(in crate::renderer::backends::html_interactive) border_width_explicit: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_width: bool,
     pub(in crate::renderer::backends::html_interactive) viewport_width: f32,
     pub(in crate::renderer::backends::html_interactive) viewport_height: f32,

@@ -18,20 +18,6 @@ const BOTTOM: usize = 2;
 const LEFT: usize = 3;
 
 impl CssStyle {
-    pub(crate) fn apply_padding_property(&mut self, name: &str, value: &str) {
-        let applied = match name {
-            "padding" => self.apply_padding(value),
-            "padding-top" => self.apply_padding_side(TOP, value),
-            "padding-right" => self.apply_padding_side(RIGHT, value),
-            "padding-bottom" => self.apply_padding_side(BOTTOM, value),
-            "padding-left" => self.apply_padding_side(LEFT, value),
-            _ => false,
-        };
-        if applied {
-            self.explicit_padding = true;
-        }
-    }
-
     pub(crate) fn apply_margin_property(&mut self, name: &str, value: &str) {
         match name {
             "margin" => self.apply_margin(value),
@@ -51,7 +37,7 @@ impl CssStyle {
         }
     }
 
-    fn apply_padding(&mut self, value: &str) -> bool {
+    pub(super) fn apply_padding(&mut self, value: &str) -> bool {
         if let Some([top, right, bottom, left]) = box_sides(
             value,
             self.font_size,
@@ -108,7 +94,7 @@ impl CssStyle {
         self.taffy_box_overrides.margin = [None; BOX_EDGE_COUNT];
     }
 
-    fn apply_padding_side(&mut self, side: usize, value: &str) -> bool {
+    pub(super) fn apply_padding_side(&mut self, side: usize, value: &str) -> bool {
         if let Some(length) = self.box_length(value, false) {
             match side {
                 TOP => self.padding_top = length,

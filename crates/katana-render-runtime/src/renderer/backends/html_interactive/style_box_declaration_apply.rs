@@ -135,6 +135,7 @@ impl CssStyle {
         ) else {
             return;
         };
+        self.border_width_explicit = true;
         self.border_width = top;
         self.border_top_width = None;
         self.border_right_width = (right != top).then_some(right);
@@ -235,6 +236,7 @@ mod tests {
         style.apply_border_side_width("border-top-width", "9px");
 
         assert_eq!(style.border_top_width, Some(9.0));
+        assert!(!style.border_width_explicit);
 
         style.apply_border_side_width("width", "12px");
         assert_eq!(style.border_top_width, Some(9.0));

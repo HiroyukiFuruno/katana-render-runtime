@@ -119,13 +119,7 @@ impl CssStyle {
         let Some(source) = source else {
             return;
         };
-        self.apply_element_declarations(
-            source,
-            inherited.font_size,
-            inherited.vertical_align,
-            inherited.clear,
-            tag,
-        );
+        self.apply_element_declarations(source, inherited, tag);
     }
 
     fn element_defaults(&self) -> Self {

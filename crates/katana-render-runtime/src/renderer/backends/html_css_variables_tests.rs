@@ -31,6 +31,28 @@ fn resolved_css_values_keeps_custom_properties_and_resolves_variable_reference()
 }
 
 #[test]
+fn resolved_css_values_preserves_initial_from_a_color_variable() {
+    let selected = vec![
+        declaration("--tone", "initial", 0),
+        declaration("color", "var(--tone)", 1),
+    ];
+
+    assert!(resolved_css_values(selected).contains(&"color: initial".to_string()));
+}
+
+fn declaration(name: &str, value: &str, order: usize) -> SelectedDeclaration {
+    SelectedDeclaration {
+        name: name.to_string(),
+        value: value.to_string(),
+        specificity: 0,
+        rule_order: 0,
+        declaration_order: order,
+        important: false,
+        author_origin: true,
+    }
+}
+
+#[test]
 fn resolved_css_values_drops_a_property_with_an_unresolved_cycle() {
     let selected = vec![
         SelectedDeclaration {

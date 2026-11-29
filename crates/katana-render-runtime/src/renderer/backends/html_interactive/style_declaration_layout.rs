@@ -69,6 +69,7 @@ impl CssStyle {
             && opacity.is_finite()
         {
             self.opacity = opacity.clamp(0.0, 1.0);
+            self.explicit_opacity = true;
         }
     }
 
@@ -251,6 +252,52 @@ mod tests {
 
         assert_eq!(style.line_height, original_line_height);
         assert_eq!(style.line_height_factor, original_line_height_factor);
+    }
+
+    #[test]
+    fn invalid_color_preserves_the_previous_valid_color() {
+        let mut style = CssStyle::browser_default();
+
+        style.apply("color", "#123456");
+        style.apply("color", "invalid");
+
+        assert_eq!(style.color, "#123456");
+        assert!(style.explicit_color);
+
+        style.apply("color", "transparent");
+        assert_eq!(style.color, "transparent");
+
+        style.apply("color", "currentColor");
+        assert_eq!(style.color, "currentColor");
+    }
+
+    #[test]
+    fn inherited_color_values_keep_the_parent_used_color_explicit() {
+        let mut parent = CssStyle::browser_default();
+        parent.color = "#cc0000".to_string();
+        for value in ["inherit", "unset", "currentColor"] {
+            let style = CssStyle::from_element(
+                "a",
+                &[("style".to_string(), format!("color:{value}"))],
+                &parent,
+            );
+            assert_eq!(style.color, "#cc0000", "{value}");
+            assert!(style.explicit_color, "{value}");
+        }
+    }
+
+    #[test]
+    fn initial_color_is_explicit_black_instead_of_the_parent_color() {
+        let mut parent = CssStyle::browser_default();
+        parent.color = "#cc0000".to_string();
+        let style = CssStyle::from_element(
+            "a",
+            &[("style".to_string(), "color:initial".to_string())],
+            &parent,
+        );
+
+        assert_eq!(style.color, "#000000");
+        assert!(style.explicit_color);
     }
 
     #[test]

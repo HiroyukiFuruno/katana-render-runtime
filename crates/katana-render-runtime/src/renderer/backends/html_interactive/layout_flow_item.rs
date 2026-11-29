@@ -1,4 +1,6 @@
 use super::super::html_document::HtmlDocumentNode;
+use super::control_style::apply_disabled_select_opacity;
+use super::document::attribute;
 use super::layout::HtmlLayoutRenderer;
 use super::layout_flow::ListItemMarker;
 use super::style::CssStyle;
@@ -105,6 +107,12 @@ impl HtmlLayoutRenderer {
         style.assign_outer_width(layout.width);
         if let Some(height) = assigned_height {
             style.assign_margin_box_height(height);
+        }
+        if element.tag == "select" {
+            apply_disabled_select_opacity(
+                &mut style,
+                attribute(element.attributes, "disabled").is_some(),
+            );
         }
         style
     }

@@ -6,3 +6,5 @@ mod style_box_declaration_geometry;
 mod style_box_declaration_overflow;
 #[path = "style_box_declaration_tests.rs"]
 mod style_box_declaration_tests;
+#[path = "style_box_padding_declaration.rs"]
+mod style_box_padding_declaration;

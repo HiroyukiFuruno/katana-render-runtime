@@ -8,7 +8,7 @@ impl HtmlLayoutRenderer {
         &mut self,
         element: ElementRenderContext<'_>,
     ) -> Option<usize> {
-        if element.tag == "button" {
+        if element.tag == "button" || disabled_form_control(element) {
             return None;
         }
         let clickable = self.clickable_nodes.contains(&element.node_id)
@@ -67,4 +67,9 @@ impl HtmlLayoutRenderer {
             self.anchor_positions.entry(anchor.to_string()).or_insert(y);
         }
     }
+}
+
+fn disabled_form_control(element: ElementRenderContext<'_>) -> bool {
+    matches!(element.tag, "input" | "select" | "textarea")
+        && attribute(element.attributes, "disabled").is_some()
 }

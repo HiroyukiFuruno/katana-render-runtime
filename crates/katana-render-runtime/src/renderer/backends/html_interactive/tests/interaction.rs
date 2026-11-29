@@ -7,6 +7,8 @@ use crate::renderer::backends::html_browser::{
     HtmlBrowserError, HtmlBrowserInput, HtmlBrowserOrigin, HtmlBrowserSource, HtmlBrowserViewport,
 };
 
+#[path = "interaction_disabled_select.rs"]
+mod disabled_select;
 #[path = "interaction_svg_current_color.rs"]
 mod svg_current_color;
 

@@ -5,7 +5,8 @@ use std::collections::HashMap;
 pub(super) const INTERACTIVE_USER_AGENT_STYLES: &str = r#"body { margin: 8px; }
 a, abbr, b, bdi, bdo, cite, code, data, del, dfn, em, i, ins, kbd, label, mark, q, s, samp, small, span, strong, sub, sup, time, u, var { display: inline; }
 a { color: #0000ee; text-decoration: underline; }
-button, input, textarea, select { font-family: Arial; font-size: 13.333333px; font-weight: 400; color: #000000; line-height: normal; }
+button, input, textarea { font-family: Arial; font-size: 13.333333px; font-weight: 400; color: #000000; line-height: normal; }
+select { font-family: Arial; font-size: 13.333333px; font-weight: 400; line-height: normal; }
 button { background: #efefef; border: 2px solid #767676; border-radius: 2px; padding: 1px 6px; text-align: center; }
 input, textarea { background: #ffffff; border: 2px solid #767676; border-radius: 2px; padding: 1px 2px; }
 b, strong { font-weight: 700; }

@@ -26,8 +26,13 @@ mod formatting_context;
 mod property_case_tests;
 #[path = "style_rotation.rs"]
 mod rotation;
+#[path = "style_select_background.rs"]
+mod select_background;
 #[path = "style_border_declaration.rs"]
 mod style_border_declaration;
+#[cfg(test)]
+#[path = "style_border_inheritance_tests.rs"]
+mod style_border_inheritance_tests;
 #[path = "style_box.rs"]
 mod style_box;
 #[path = "style_box_declaration.rs"]
@@ -65,6 +70,7 @@ mod types;
 mod value;
 
 pub(super) use clear::CssClear;
+pub(super) use select_background::CssSelectBackground;
 pub(super) use taffy_bridge_types::{
     BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, CssTaffyBoxOverrides, CssTaffyLengthAuto,
 };

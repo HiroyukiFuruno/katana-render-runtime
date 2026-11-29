@@ -3,22 +3,15 @@ impl CssStyle {
     pub(super) fn apply_element_declarations(
         &mut self,
         source: &str,
-        inherited_font_size: f32,
-        inherited_vertical_align: super::CssVerticalAlign,
-        inherited_clear: super::CssClear,
+        inherited: &CssStyle,
         tag: Option<&str>,
     ) {
         let declarations = super::super::style_declaration_cache::get_or_parse(source);
-        self.apply_font_declarations(&declarations, inherited_font_size);
+        self.apply_font_declarations(&declarations, inherited.font_size);
         if let Some(tag) = tag {
             self.refresh_tag_margins(tag);
         }
-        self.apply_non_font_declarations(
-            &declarations,
-            inherited_vertical_align,
-            self.text_spacing_trim,
-            inherited_clear,
-        );
+        self.apply_non_font_declarations(&declarations, inherited);
     }
 
     fn apply_font_declarations(
@@ -38,19 +31,11 @@ impl CssStyle {
     fn apply_non_font_declarations(
         &mut self,
         declarations: &[crate::renderer::backends::html_css_rule::CssDeclaration],
-        inherited_vertical_align: super::CssVerticalAlign,
-        inherited_text_spacing_trim: super::CssTextSpacingTrim,
-        inherited_clear: super::CssClear,
+        inherited: &CssStyle,
     ) {
         let mut line_heights = Vec::new();
         for declaration in declarations {
-            self.apply_non_font_declaration(
-                declaration,
-                inherited_vertical_align,
-                inherited_text_spacing_trim,
-                inherited_clear,
-                &mut line_heights,
-            );
+            self.apply_non_font_declaration(declaration, inherited, &mut line_heights);
         }
         self.resolve_inherited_line_height();
         for line_height in line_heights {
@@ -67,17 +52,11 @@ impl CssStyle {
     fn apply_non_font_declaration<'a>(
         &mut self,
         declaration: &'a crate::renderer::backends::html_css_rule::CssDeclaration,
-        inherited_vertical_align: super::CssVerticalAlign,
-        inherited_text_spacing_trim: super::CssTextSpacingTrim,
-        inherited_clear: super::CssClear,
+        inherited: &CssStyle,
         line_heights: &mut Vec<&'a str>,
     ) {
         if declaration.name.eq_ignore_ascii_case("line-height") {
             line_heights.push(declaration.value.as_str());
-            return;
-        }
-        if declaration.name.eq_ignore_ascii_case("vertical-align") {
-            self.apply_vertical_align(&declaration.value, inherited_vertical_align);
             return;
         }
         if declaration.name.eq_ignore_ascii_case("font-size")
@@ -85,14 +64,52 @@ impl CssStyle {
         {
             return;
         }
-        if self.apply_inherited_text_spacing(declaration, inherited_text_spacing_trim) {
-            return;
-        }
-        if declaration.name.eq_ignore_ascii_case("clear") {
-            self.apply_clear(&declaration.value, inherited_clear);
+        if self.apply_inherited_non_font_declaration(declaration, inherited) {
             return;
         }
         self.apply(&declaration.name, &declaration.value);
+    }
+
+    fn apply_inherited_non_font_declaration(
+        &mut self,
+        declaration: &crate::renderer::backends::html_css_rule::CssDeclaration,
+        inherited: &CssStyle,
+    ) -> bool {
+        if self.apply_inherited_color(&declaration.name, &declaration.value, inherited) {
+            return true;
+        }
+        if declaration.name.eq_ignore_ascii_case("vertical-align") {
+            self.apply_vertical_align(&declaration.value, inherited.vertical_align);
+            return true;
+        }
+        if self.apply_inherited_text_spacing(declaration, inherited.text_spacing_trim) {
+            return true;
+        }
+        if declaration.name.eq_ignore_ascii_case("clear") {
+            self.apply_clear(&declaration.value, inherited.clear);
+            return true;
+        }
+        self.apply_inherited_border_declaration(&declaration.name, &declaration.value, inherited)
+    }
+
+    fn apply_inherited_color(&mut self, name: &str, value: &str, inherited: &CssStyle) -> bool {
+        if !name.eq_ignore_ascii_case("color") {
+            return false;
+        }
+        let value = value.trim();
+        if value.eq_ignore_ascii_case("initial") {
+            self.apply_color(value);
+            return true;
+        }
+        if matches!(
+            value.to_ascii_lowercase().as_str(),
+            "inherit" | "unset" | "currentcolor"
+        ) {
+            self.color = inherited.color.clone();
+            self.explicit_color = true;
+            return true;
+        }
+        false
     }
 
     fn apply_inherited_text_spacing(

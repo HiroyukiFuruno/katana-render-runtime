@@ -39,8 +39,17 @@ pub(super) fn first_text_x(svg: &str) -> Option<f32> {
     svg.lines()
         .find(|line| line.contains("<text"))
         .and_then(|line| {
-            let start = line.find(TEXT_X_ATTRIBUTE_PREFIX)? + TEXT_X_ATTRIBUTE_PREFIX.len();
-            let suffix = line[start..].find('"')?;
-            line[start..start + suffix].parse::<f32>().ok()
+            let text = &line[line.find("<text")?..];
+            let start = text.find(TEXT_X_ATTRIBUTE_PREFIX)? + TEXT_X_ATTRIBUTE_PREFIX.len();
+            let suffix = text[start..].find('"')?;
+            text[start..start + suffix].parse::<f32>().ok()
         })
+}
+
+#[test]
+fn first_text_x_ignores_box_coordinates_before_the_text_node() {
+    assert_eq!(
+        first_text_x(r#"<rect x="0"/><text x="5">value</text>"#),
+        Some(5.0)
+    );
 }

@@ -1,4 +1,6 @@
 use super::super::html_document::HtmlDocumentNode;
+use super::control_style::apply_disabled_select_opacity;
+use super::document::attribute;
 use super::layout::HtmlLayoutRenderer;
 use super::layout_flow::ListItemMarker;
 use super::style::{CssPosition, CssStyle};
@@ -80,6 +82,12 @@ impl HtmlLayoutRenderer {
             style.resolve_padding_against_inline_size(layout.percentage_padding_inline_size);
         }
         style.resolve_margin_against_inline_size(layout.percentage_padding_inline_size);
+        if element.tag == "select" {
+            apply_disabled_select_opacity(
+                &mut style,
+                attribute(element.attributes, "disabled").is_some(),
+            );
+        }
         self.enter_collapsible_margins(element, layout.style, &mut style, layout.width);
         let scope = self.begin_element_paint_scope(element.node_id, &style);
         let bottom = self.render_positioned_or_flow_element(element, layout, &mut style);
