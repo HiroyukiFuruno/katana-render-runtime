@@ -27,6 +27,15 @@ html, body { margin: 0; }
 <div id=float-parent class=subject><div class=child></div></div>
 <div id=float-after class=after></div>"#;
 
+const POSITIONED_FLOAT_HEIGHT_DOCUMENT: &str = r#"<style>
+html, body { margin: 0; }
+.parent { left: 0; width: 100px; }
+#absolute-parent { position: absolute; top: 0; }
+#fixed-parent { position: fixed; top: 60px; }
+.child { float: left; width: 20px; height: 40px; }
+</style><div id=absolute-parent class=parent><div id=absolute-child class=child></div></div>
+<div id=fixed-parent class=parent><div id=fixed-child class=child></div></div>"#;
+
 #[test]
 fn overflow_hidden_auto_height_contains_float() -> Result<(), String> {
     let mut session = start(BFC_FLOAT_HEIGHT_DOCUMENT)?;
@@ -111,6 +120,26 @@ fn bfc_float_height_survives_percentage_width_resize() -> Result<(), String> {
     assert_resized_geometry(&mut session, RESIZED_PERCENT_WIDTH)
 }
 
+#[test]
+fn absolute_and_fixed_auto_heights_contain_float_only_children() -> Result<(), String> {
+    let mut session = start(POSITIONED_FLOAT_HEIGHT_DOCUMENT)?;
+
+    /* WHY: Chrome makes positioned elements BFCs, so their auto height contains floated children. */
+    let results = [
+        assert_positioned_geometry(&mut session, "absolute-parent", "absolute-child", 0.0),
+        assert_positioned_geometry(&mut session, "fixed-parent", "fixed-child", 60.0),
+    ];
+    let failures = results
+        .into_iter()
+        .filter_map(Result::err)
+        .collect::<Vec<_>>();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("; "))
+    }
+}
+
 fn isolated_document(parent_style: &str) -> String {
     format!(
         "<style>html,body{{margin:0}}#parent{{width:100px;{parent_style}}}\
@@ -168,6 +197,31 @@ fn assert_resized_geometry(
             "resize: expected parent width={expected_width}, height={FLOAT_HEIGHT}, after y={FLOAT_HEIGHT}; \
              got parent width={}, height={}, after y={}",
             parent.width, parent.height, after.y
+        ))
+    }
+}
+
+fn assert_positioned_geometry(
+    session: &mut HtmlInteractiveSession,
+    parent_id: &str,
+    child_id: &str,
+    expected_y: f32,
+) -> Result<(), String> {
+    let parent = element_box(session, parent_id)?;
+    let child = element_box(session, child_id)?;
+    if close(parent.y, expected_y)
+        && close(parent.width, 100.0)
+        && close(parent.height, FLOAT_HEIGHT)
+        && close(child.y, expected_y)
+        && close(child.height, FLOAT_HEIGHT)
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "{parent_id}: expected (y={expected_y}, width=100, height={FLOAT_HEIGHT}); got \
+             (y={}, width={}, height={}); {child_id}: expected (y={expected_y}, height={FLOAT_HEIGHT}); \
+             got (y={}, height={})",
+            parent.y, parent.width, parent.height, child.y, child.height
         ))
     }
 }
