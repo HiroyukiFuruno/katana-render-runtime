@@ -6,7 +6,9 @@ use super::super::state::InlineFlowState;
 #[path = "layout_inline_margin_state.rs"]
 mod state;
 
-use state::{block_margins, collapsed_margin, collapsed_margin_overlap, parent_allows_collapse};
+#[cfg(test)]
+use state::collapsed_margin;
+use state::{block_margins, collapsed_margin_overlap, parent_allows_collapse};
 
 struct MarginRenderContext<'a> {
     nodes: &'a [HtmlDocumentNode],

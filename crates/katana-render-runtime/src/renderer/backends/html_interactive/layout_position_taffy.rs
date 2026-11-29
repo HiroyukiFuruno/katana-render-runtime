@@ -6,6 +6,7 @@ use taffy::prelude::{AvailableSpace, BoxSizing, Dimension, Display, Style, Taffy
 use taffy::style_helpers::length;
 use taffy::tree::NodeId;
 
+#[cfg(test)]
 pub(super) fn positioned_leaf(
     style: Style,
     containing: ContainingBlock,

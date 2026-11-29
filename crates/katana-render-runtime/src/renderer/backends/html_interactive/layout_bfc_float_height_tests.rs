@@ -1,6 +1,6 @@
 use crate::renderer::backends::html_browser::{HtmlBrowserSource, HtmlBrowserViewport};
-use crate::renderer::backends::html_interactive::tests::support::element_box;
 use crate::renderer::backends::html_interactive::HtmlInteractiveSession;
+use crate::renderer::backends::html_interactive::tests::support::element_box;
 
 const VIEWPORT_WIDTH: u32 = 320;
 const VIEWPORT_HEIGHT: u32 = 240;

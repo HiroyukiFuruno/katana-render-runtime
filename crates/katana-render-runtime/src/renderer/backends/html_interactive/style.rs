@@ -19,6 +19,8 @@ mod declaration_element;
 mod dimension_declaration;
 #[path = "style_font_context.rs"]
 mod font_context;
+#[path = "style_formatting_context.rs"]
+mod formatting_context;
 #[cfg(test)]
 #[path = "style_property_case_tests.rs"]
 mod property_case_tests;
@@ -28,8 +30,6 @@ mod rotation;
 mod style_border_declaration;
 #[path = "style_box.rs"]
 mod style_box;
-#[path = "style_formatting_context.rs"]
-mod formatting_context;
 #[path = "style_box_declaration.rs"]
 mod style_box_declaration;
 #[path = "style_box_margin_resolution.rs"]

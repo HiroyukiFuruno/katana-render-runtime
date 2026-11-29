@@ -1,7 +1,7 @@
 use super::super::html_document::HtmlDocumentNode;
 use super::constants::MIN_LAYOUT_WIDTH;
 use super::layout_grid_measure::grid_track_widths;
-use super::style::{CssBoxSizing, CssLength, CssPosition, CssStyle};
+use super::style::{CssBoxSizing, CssPosition, CssStyle};
 use taffy::geometry::{Rect, Size};
 use taffy::prelude::{Display, Style};
 use taffy::style_helpers::{auto, length};
@@ -14,7 +14,7 @@ mod intrinsic;
 mod leaf_size;
 
 pub(super) use intrinsic::{
-    intrinsic_text_width, is_layout_item, longest_unbreakable_width, min_content_text_width,
+    intrinsic_text_width, longest_unbreakable_width, min_content_text_width,
 };
 use leaf_size::{
     initial_leaf_flex_basis, initial_leaf_height, initial_leaf_minimum_height,
@@ -183,10 +183,11 @@ mod html_flex_cross_size;
 #[cfg(test)]
 mod tests {
     use super::super::style::{CssGridTrack, CssGridTrackBreadth};
-    use super::intrinsic::intrinsic_layout_width;
-    use super::{CssLength, CssStyle, Display, intrinsic_text_width, is_layout_item};
+    use super::intrinsic::{intrinsic_layout_width, is_layout_item};
+    use super::{CssStyle, Display, intrinsic_text_width};
     use super::{find_tag, item_style, measured_widths};
     use crate::renderer::backends::html_document::{HtmlDocument, HtmlDocumentNode};
+    use crate::renderer::backends::html_interactive::style::CssLength;
     use std::collections::HashMap;
 
     #[test]
