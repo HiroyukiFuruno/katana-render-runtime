@@ -1,4 +1,5 @@
 use super::super::HtmlInteractiveSession;
+use super::super::tests::support::element_box;
 use crate::renderer::backends::html_browser::{
     HtmlBrowserInput, HtmlBrowserSource, HtmlBrowserViewport,
 };
@@ -159,21 +160,6 @@ fn start(html: &str) -> Result<HtmlInteractiveSession, String> {
 
 fn target_box(session: &mut HtmlInteractiveSession) -> Result<ElementBox, String> {
     element_box(session, "target")
-}
-
-fn element_box(session: &mut HtmlInteractiveSession, id: &str) -> Result<ElementBox, String> {
-    let node_id = session
-        .runtime
-        .node_for_element_id(id)
-        .ok_or_else(|| format!("missing {id} node"))?
-        .0;
-    session
-        .layout()
-        .map_err(|error| error.to_string())?
-        .element_boxes
-        .into_iter()
-        .find(|element| element.node_id == node_id)
-        .ok_or_else(|| format!("missing {id} box"))
 }
 
 fn assert_element_geometry(

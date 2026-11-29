@@ -11,7 +11,7 @@ mod layout_diagnostic;
 mod nested_rotated_scroll_tests;
 mod rendering;
 mod scroll_policy;
-mod support;
+pub(super) mod support;
 mod toc_diagnostic;
 
 const INVALID_VIEWPORT_TEST_HEIGHT: u32 = 120;

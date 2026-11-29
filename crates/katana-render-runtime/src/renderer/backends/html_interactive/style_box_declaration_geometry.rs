@@ -91,6 +91,7 @@ impl CssStyle {
                 .iter()
                 .any(|value| matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_))))
             {
+                self.apply_bridge_margin_sides(values);
                 self.taffy_box_overrides.margin = values.map(Some);
             }
             return;
@@ -140,8 +141,30 @@ impl CssStyle {
             self.taffy_box_overrides.margin[side] = None;
         } else if let Some(value) = self.bridge_margin_value(value) {
             if matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_))) {
+                self.apply_bridge_margin_side(side, value);
                 self.taffy_box_overrides.margin[side] = Some(value);
             }
+        }
+    }
+
+    fn apply_bridge_margin_sides(&mut self, values: [CssTaffyLengthAuto; BOX_EDGE_COUNT]) {
+        for (side, value) in values.into_iter().enumerate() {
+            self.apply_bridge_margin_side(side, value);
+        }
+    }
+
+    fn apply_bridge_margin_side(&mut self, side: usize, value: CssTaffyLengthAuto) {
+        let (length, auto) = match value {
+            CssTaffyLengthAuto::Auto => (0.0, true),
+            CssTaffyLengthAuto::Length(CssLength::Px(length)) => (length, false),
+            CssTaffyLengthAuto::Length(CssLength::Percent(_)) => (0.0, false),
+        };
+        match side {
+            TOP => (self.margin_top, self.margin_top_auto) = (length, auto),
+            RIGHT => (self.margin_right, self.margin_right_auto) = (length, auto),
+            BOTTOM => (self.margin_bottom, self.margin_bottom_auto) = (length, auto),
+            LEFT => (self.margin_left, self.margin_left_auto) = (length, auto),
+            _ => unreachable!("margin side index is fixed"),
         }
     }
 

@@ -28,6 +28,8 @@ mod style_border_declaration;
 mod style_box;
 #[path = "style_box_declaration.rs"]
 mod style_box_declaration;
+#[path = "style_box_margin_resolution.rs"]
+mod style_box_margin_resolution;
 #[path = "style_box_padding_resolution.rs"]
 mod style_box_padding_resolution;
 #[path = "style_flex_declaration.rs"]

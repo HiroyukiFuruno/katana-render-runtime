@@ -24,7 +24,7 @@ fn sibling_collapse_includes_a_containers_leading_descendant() -> Result<(), Str
         attributes: Vec::new(),
         children: vec![child],
     };
-    let margins = super::block_margins(&container, &CssStyle::browser_default())
+    let margins = super::block_margins(&container, &CssStyle::browser_default(), CONTENT_WIDTH)
         .ok_or("container block margins missing")?;
     assert_eq!(margins.top, 8.0);
     assert_eq!(collapsed_margin_overlap(8.0, margins.top), 8.0);
@@ -64,7 +64,7 @@ fn inline_block_margins_do_not_join_block_margin_collapse() {
         )],
         children: vec![HtmlDocumentNode::Text("badge".to_string())],
     };
-    assert!(super::block_margins(&node, &CssStyle::browser_default()).is_none());
+    assert!(super::block_margins(&node, &CssStyle::browser_default(), CONTENT_WIDTH).is_none());
 }
 
 #[test]
@@ -82,6 +82,7 @@ fn remembers_block_margin_after_one_style_resolution() {
         false,
         &mut previous_bottom,
         &mut previous_collapsible,
+        CONTENT_WIDTH,
     );
 
     assert_eq!(diagnostic.finish().style_calls, 1);
@@ -118,6 +119,7 @@ fn remembered_state_for_node(
         false,
         &mut bottom,
         &mut collapsible,
+        CONTENT_WIDTH,
     );
     (bottom, collapsible)
 }
@@ -157,7 +159,7 @@ fn author_zero_margin_and_flex_grid_do_not_receive_block_collapse() -> Result<()
         )],
         children: Vec::new(),
     };
-    assert!(super::block_margins(&flex, &inherited).is_some());
+    assert!(super::block_margins(&flex, &inherited, CONTENT_WIDTH).is_some());
     assert!(!super::parent_allows_collapse(&CssStyle {
         display: taffy::prelude::Display::Flex,
         ..inherited.clone()
@@ -168,7 +170,7 @@ fn author_zero_margin_and_flex_grid_do_not_receive_block_collapse() -> Result<()
         attributes: vec![("style".to_string(), "margin:0".to_string())],
         children: Vec::new(),
     };
-    let margins = super::block_margins(&author_zero, &inherited)
+    let margins = super::block_margins(&author_zero, &inherited, CONTENT_WIDTH)
         .ok_or("author zero block margins missing")?;
     assert_eq!((margins.top, margins.bottom), (0.0, 0.0));
     Ok(())

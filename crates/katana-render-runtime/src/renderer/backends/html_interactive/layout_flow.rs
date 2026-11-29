@@ -163,6 +163,10 @@ fn flow_item_nodes<'a>(items: &'a [FlowItem<'a>]) -> Vec<&'a HtmlDocumentNode> {
 }
 
 #[cfg(test)]
+#[path = "layout_flow_mixed_margin_tests.rs"]
+mod mixed_margin_tests;
+
+#[cfg(test)]
 mod tests {
     use super::super::layout::HtmlLayoutRenderer;
     use super::super::style::CssStyle;

@@ -1,15 +1,12 @@
 use super::super::super::super::html_document::HtmlDocumentNode;
 use super::super::super::layout::HtmlLayoutRenderer;
-use super::super::super::style::{CssFloat, CssPosition, CssStyle};
+use super::super::super::style::CssStyle;
 use super::super::super::types::DetailsContext;
 use super::super::state::InlineFlowState;
-use taffy::prelude::Display;
+#[path = "layout_inline_margin_state.rs"]
+mod state;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct BlockMargins {
-    pub(super) top: f32,
-    pub(super) bottom: f32,
-}
+use state::{block_margins, collapsed_margin, collapsed_margin_overlap, parent_allows_collapse};
 
 struct MarginRenderContext<'a> {
     nodes: &'a [HtmlDocumentNode],
@@ -19,51 +16,6 @@ struct MarginRenderContext<'a> {
     inline: &'a mut InlineFlowState,
     previous_block_bottom_margin: &'a mut f32,
     previous_block_collapsible: &'a mut bool,
-}
-
-pub(super) fn block_margins(node: &HtmlDocumentNode, inherited: &CssStyle) -> Option<BlockMargins> {
-    let HtmlDocumentNode::Element {
-        tag,
-        attributes,
-        children,
-        ..
-    } = node
-    else {
-        return None;
-    };
-    let style = CssStyle::from_element(tag, attributes, inherited);
-    block_margins_for_style(children, &style)
-}
-
-fn block_margins_for_style(
-    children: &[HtmlDocumentNode],
-    style: &CssStyle,
-) -> Option<BlockMargins> {
-    (matches!(
-        style.display,
-        Display::Block | Display::FlowRoot | Display::Flex | Display::Grid
-    ) && !style.inline_block
-        && style.position != CssPosition::Absolute
-        && style.position != CssPosition::Fixed
-        && style.float == CssFloat::None)
-        .then_some(BlockMargins {
-            top: super::super::super::layout_block_margin::collapsed_margin(
-                style.margin_top,
-                super::super::super::layout_block_margin::leading_child_margin(children, style),
-            ),
-            bottom: super::super::super::layout_block_margin::collapsed_margin(
-                style.margin_bottom,
-                super::super::super::layout_block_margin::trailing_child_margin(children, style),
-            ),
-        })
-}
-
-pub(super) fn collapsed_margin_overlap(previous_bottom: f32, current_top: f32) -> f32 {
-    previous_bottom + current_top - collapsed_margin(previous_bottom, current_top)
-}
-
-pub(super) fn parent_allows_collapse(style: &CssStyle) -> bool {
-    matches!(style.display, Display::Block | Display::FlowRoot)
 }
 
 impl HtmlLayoutRenderer {
@@ -123,6 +75,7 @@ fn render_margin_node(renderer: &mut HtmlLayoutRenderer, context: &mut MarginRen
         had_inline_content,
         context.previous_block_bottom_margin,
         context.previous_block_collapsible,
+        context.inline.width,
     );
 }
 
@@ -148,7 +101,7 @@ fn adjust_margin_start(
     if !had_inline_content
         && previous_block_collapsible
         && parent_allows_collapse(inherited)
-        && let Some(current) = block_margins(&nodes[index], inherited)
+        && let Some(current) = block_margins(&nodes[index], inherited, inline.width)
     {
         inline.y -= collapsed_margin_overlap(previous_block_bottom_margin, current.top);
     }
@@ -161,38 +114,19 @@ fn remember_margin_state(
     had_inline_content: bool,
     previous_block_bottom_margin: &mut f32,
     previous_block_collapsible: &mut bool,
+    inline_size: f32,
 ) {
     if matches!(&nodes[index], HtmlDocumentNode::Text(text) if text.chars().all(super::super::super::layout_text::is_css_whitespace))
     {
         return;
     }
-    if let HtmlDocumentNode::Element {
-        tag,
-        attributes,
-        children,
-        ..
-    } = &nodes[index]
+    if !had_inline_content
+        && let Some(current) = block_margins(&nodes[index], inherited, inline_size)
     {
-        let style = CssStyle::from_element(tag, attributes, inherited);
-        if style.display == Display::None {
-            return;
-        }
-        if !had_inline_content && let Some(current) = block_margins_for_style(children, &style) {
-            (*previous_block_bottom_margin, *previous_block_collapsible) = (current.bottom, true);
-            return;
-        }
+        (*previous_block_bottom_margin, *previous_block_collapsible) = (current.bottom, true);
+        return;
     }
     (*previous_block_bottom_margin, *previous_block_collapsible) = (0.0, false);
-}
-
-fn collapsed_margin(previous_bottom: f32, current_top: f32) -> f32 {
-    if previous_bottom >= 0.0 && current_top >= 0.0 {
-        previous_bottom.max(current_top)
-    } else if previous_bottom <= 0.0 && current_top <= 0.0 {
-        previous_bottom.min(current_top)
-    } else {
-        previous_bottom + current_top
-    }
 }
 
 #[cfg(test)]
