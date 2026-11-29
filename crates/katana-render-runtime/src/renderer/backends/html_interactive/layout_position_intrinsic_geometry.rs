@@ -29,8 +29,7 @@ pub(super) fn supports_intrinsic_positioning(style: &CssStyle) -> bool {
 }
 
 pub(super) fn stretches_block_axis(style: &CssStyle) -> bool {
-    explicit_inset(style, TOP, style.inset_top)
-        && explicit_inset(style, BOTTOM, style.inset_bottom)
+    explicit_inset(style, TOP, style.inset_top) && explicit_inset(style, BOTTOM, style.inset_bottom)
 }
 
 fn explicit_inset(style: &CssStyle, index: usize, fallback: Option<f32>) -> bool {

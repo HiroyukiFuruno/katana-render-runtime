@@ -40,7 +40,8 @@ html, body { margin: 0; }
 </style><div id=target></div>"#;
 
 #[test]
-fn auto_parent_resolves_absolute_percentage_height_against_final_padding_box() -> Result<(), String> {
+fn auto_parent_resolves_absolute_percentage_height_against_final_padding_box() -> Result<(), String>
+{
     let mut session = start(AUTO_PARENT_PERCENT_HEIGHT_DOCUMENT)?;
     let target = target_box(&mut session)?;
 
@@ -54,7 +55,8 @@ fn auto_parent_resolves_absolute_percentage_height_against_final_padding_box() -
 }
 
 #[test]
-fn auto_parent_applies_percentage_minimum_and_maximum_after_final_padding_box() -> Result<(), String> {
+fn auto_parent_applies_percentage_minimum_and_maximum_after_final_padding_box() -> Result<(), String>
+{
     let mut session = start(AUTO_PARENT_PERCENT_LIMIT_DOCUMENT)?;
     let target = target_box(&mut session)?;
 
@@ -68,7 +70,8 @@ fn auto_parent_applies_percentage_minimum_and_maximum_after_final_padding_box() 
 }
 
 #[test]
-fn transformed_fixed_right_edge_uses_border_adjusted_padding_box_after_scroll() -> Result<(), String> {
+fn transformed_fixed_right_edge_uses_border_adjusted_padding_box_after_scroll() -> Result<(), String>
+{
     let mut session = start(TRANSFORMED_FIXED_BORDER_PADDING_DOCUMENT)?;
     let target = target_box(&mut session)?;
 

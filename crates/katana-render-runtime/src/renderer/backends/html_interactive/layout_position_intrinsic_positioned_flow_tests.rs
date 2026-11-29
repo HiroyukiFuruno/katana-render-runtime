@@ -1,0 +1,97 @@
+use super::*;
+
+const STATIC_POSITION_FLEX: (f32, f32, f32, f32) = (90.0, 40.0, 20.0, 20.0);
+const STATIC_POSITION_GRID: (f32, f32, f32, f32) = (0.0, 140.0, 20.0, 20.0);
+const POSITIONED_LIST_ABSOLUTE: (f32, f32, f32, f32) = (180.0, 80.0, 20.0, 20.0);
+const POSITIONED_LIST_FIXED: (f32, f32, f32, f32) = (180.0, 180.0, 20.0, 20.0);
+const POSITIONED_LIST_SHRINK_TO_FIT_X: f32 = 134.671_875;
+const POSITIONED_LIST_SHRINK_TO_FIT_WIDTH: f32 = 65.328_125;
+const POSITIONED_LIST_SHRINK_TO_FIT_RIGHT: f32 = 200.0;
+const POSITIONED_LIST_SHRINK_TO_FIT_BOTTOM: f32 = 100.0;
+const LIST_MARKER_RED: [u8; RGBA_CHANNEL_COUNT] = [255, 0, 0, 255];
+
+fn static_position_document() -> &'static str {
+    r#"<style>
+html, body { margin: 0; }
+.flex, .grid { position: relative; width: 200px; height: 100px; }
+.flex { display: flex; justify-content: center; align-items: center; }
+.grid { display: grid; align-items: center; }
+.target { position: absolute; width: 20px; height: 20px; background: #123456; }
+</style><div class=flex><div class=target id=static-flex></div></div><div class=grid><div class=target id=static-grid></div></div>"#
+}
+
+fn positioned_ordered_list_document() -> &'static str {
+    r#"<style>
+html, body { margin: 0; }
+ol { display: flex; position: relative; width: 200px; height: 100px; margin: 0; padding: 0; }
+ol.fixed { transform: translateX(0); }
+li { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; background: #123456; color: #f00; }
+</style><ol><li id=list-absolute></li></ol><ol class=fixed><li id=list-fixed></li></ol>"#
+}
+
+fn positioned_ordered_list_shrink_to_fit_document() -> &'static str {
+    r#"<style>
+html, body { margin: 0; }
+ol { display: flex; position: relative; width: 200px; height: 100px; margin: 0; padding: 0; }
+li { position: absolute; right: 0; bottom: 0; background: #123456; color: #f00; }
+</style><ol><li id=list-shrink>long word</li></ol>"#
+}
+
+fn assert_frame_contains_color(
+    session: &HtmlInteractiveSession,
+    expected: [u8; RGBA_CHANNEL_COUNT],
+) -> Result<(), String> {
+    let frame = session.latest_frame().ok_or("missing frame")?;
+    frame
+        .pixels
+        .chunks_exact(RGBA_CHANNEL_COUNT)
+        .any(|pixel| pixel == expected)
+        .then_some(())
+        .ok_or_else(|| format!("missing pixel color {expected:?}"))
+}
+
+#[test]
+fn flex_absolute_auto_insets_use_the_taffy_static_position() -> Result<(), String> {
+    let mut session = start(static_position_document())?;
+    assert_element_geometry(&mut session, "static-flex", STATIC_POSITION_FLEX)
+}
+
+#[test]
+fn grid_absolute_auto_insets_use_the_taffy_static_position() -> Result<(), String> {
+    let mut session = start(static_position_document())?;
+    assert_element_geometry(&mut session, "static-grid", STATIC_POSITION_GRID)
+}
+
+#[test]
+fn positioned_ordered_list_items_keep_markers_with_absolute_and_fixed_insets() -> Result<(), String>
+{
+    let mut session = start(positioned_ordered_list_document())?;
+    assert_element_geometry(&mut session, "list-absolute", POSITIONED_LIST_ABSOLUTE)?;
+    assert_element_geometry(&mut session, "list-fixed", POSITIONED_LIST_FIXED)?;
+    assert_frame_contains_color(&session, LIST_MARKER_RED)
+}
+
+#[test]
+fn positioned_ordered_list_item_preserves_intrinsic_shrink_to_fit_width() -> Result<(), String> {
+    let mut session = start(positioned_ordered_list_shrink_to_fit_document())?;
+    let item = element_box(&mut session, "list-shrink")?;
+
+    /* WHY: Chromeのright:0;width:auto list itemは幅65.328125、右端200、下端100になる。 */
+    assert_close(item.x, POSITIONED_LIST_SHRINK_TO_FIT_X, "shrink-to-fit x");
+    assert_close(
+        item.width,
+        POSITIONED_LIST_SHRINK_TO_FIT_WIDTH,
+        "shrink-to-fit width",
+    );
+    assert_close(
+        item.x + item.width,
+        POSITIONED_LIST_SHRINK_TO_FIT_RIGHT,
+        "shrink-to-fit right",
+    );
+    assert_close(
+        item.y + item.height,
+        POSITIONED_LIST_SHRINK_TO_FIT_BOTTOM,
+        "shrink-to-fit bottom",
+    );
+    assert_frame_contains_color(&session, LIST_MARKER_RED)
+}

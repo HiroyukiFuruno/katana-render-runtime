@@ -185,10 +185,7 @@ fn bridge_does_not_inherit_box_percentage_overrides() {
 fn bridge_preserves_block_percentage_sizes() {
     let taffy = bridge(style("height:50%;min-height:25%;max-height:75%"));
 
-    assert_eq!(
-        taffy.size.height.expand(),
-        ExpandedDimension::Percent(0.5)
-    );
+    assert_eq!(taffy.size.height.expand(), ExpandedDimension::Percent(0.5));
     assert_eq!(
         taffy.min_size.height.expand(),
         ExpandedLengthPercentageAuto::Percent(0.25)

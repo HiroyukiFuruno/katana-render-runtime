@@ -59,6 +59,11 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
     ) -> f32 {
         let mut style = self.element_style(element, layout.style);
+        if let Some(padding) = layout.resolved_padding {
+            style.apply_resolved_padding(padding);
+        } else {
+            style.resolve_padding_against_inline_size(layout.percentage_padding_inline_size);
+        }
         self.enter_collapsible_margins(element, layout.style, &mut style);
         let scope = self.begin_element_paint_scope(element.node_id, &style);
         let bottom = self.render_positioned_or_flow_element(element, layout, &mut style);

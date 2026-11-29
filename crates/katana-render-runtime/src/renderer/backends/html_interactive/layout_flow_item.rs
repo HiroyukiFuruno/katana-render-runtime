@@ -96,6 +96,11 @@ impl HtmlLayoutRenderer {
         assigned_height: Option<f32>,
     ) -> CssStyle {
         let mut style = CssStyle::from_element(element.tag, element.attributes, layout.style);
+        if let Some(padding) = layout.resolved_padding {
+            style.apply_resolved_padding(padding);
+        } else {
+            style.resolve_padding_against_inline_size(layout.percentage_padding_inline_size);
+        }
         style.resolve_text_line_height(element.children);
         style.assign_outer_width(layout.width);
         if let Some(height) = assigned_height {

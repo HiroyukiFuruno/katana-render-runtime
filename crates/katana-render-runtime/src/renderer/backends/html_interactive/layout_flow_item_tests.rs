@@ -15,7 +15,7 @@ const TEST_VIEWPORT: HtmlBrowserViewport = HtmlBrowserViewport {
 #[test]
 fn a_failed_flow_measurement_does_not_cache_a_height() -> Result<(), String> {
     let renderer = test_renderer();
-    let key = FlowMeasurementKey::new(LIST_ITEM_NODE_ID, 144.0, true);
+    let key = FlowMeasurementKey::new(LIST_ITEM_NODE_ID, 144.0, true, None);
     let error = "nested layout failed".to_owned();
     assert_eq!(
         renderer.cache_measured_flow_height(Some(key), Err(error.clone())),
@@ -32,6 +32,35 @@ fn a_failed_flow_measurement_does_not_cache_a_height() -> Result<(), String> {
         Some(height)
     );
     Ok(())
+}
+
+#[test]
+fn used_padding_partitions_same_width_flow_measurements() {
+    let renderer = test_renderer();
+    let narrow = FlowMeasurementKey::new(
+        LIST_ITEM_NODE_ID,
+        100.0,
+        false,
+        Some([15.0, 15.0, 15.0, 15.0]),
+    );
+    let wide = FlowMeasurementKey::new(
+        LIST_ITEM_NODE_ID,
+        100.0,
+        false,
+        Some([30.0, 30.0, 30.0, 30.0]),
+    );
+
+    renderer.flow_measurements.borrow_mut().insert(narrow, 50.0);
+    renderer.flow_measurements.borrow_mut().insert(wide, 80.0);
+
+    assert_eq!(
+        renderer.flow_measurements.borrow_mut().get(narrow),
+        Some(50.0)
+    );
+    assert_eq!(
+        renderer.flow_measurements.borrow_mut().get(wide),
+        Some(80.0)
+    );
 }
 
 #[test]

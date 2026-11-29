@@ -14,6 +14,10 @@ const BACKGROUND_WHITE: [u8; RGBA_CHANNEL_COUNT] = [255; RGBA_CHANNEL_COUNT];
 mod limit_tests;
 #[path = "layout_position_intrinsic_percent_height_tests.rs"]
 mod percent_height_tests;
+#[path = "layout_position_intrinsic_percent_padding_tests.rs"]
+mod percent_padding_tests;
+#[path = "layout_position_intrinsic_positioned_flow_tests.rs"]
+mod positioned_flow_tests;
 
 #[test]
 fn positioned_auto_width_uses_chrome_measured_width_x_and_bottom() -> Result<(), String> {
@@ -114,7 +118,6 @@ fn transformed_fixed_opposing_insets_stretch_after_scroll() -> Result<(), String
     assert_target_after_scroll(&mut session, &target)
 }
 
-
 #[test]
 fn transformed_fixed_percent_edges_keep_the_taffy_position_after_scroll() -> Result<(), String> {
     let mut session = start(PERCENT_TRANSFORMED_FIXED_DOCUMENT)?;
@@ -129,9 +132,21 @@ fn transformed_fixed_percent_edges_keep_the_taffy_position_after_scroll() -> Res
     assert_target_after_scroll(&mut session, &target)
 }
 
-fn assert_target_after_scroll(session: &mut HtmlInteractiveSession, target: &ElementBox) -> Result<(), String> {
-    session.dispatch_input(HtmlBrowserInput::Scroll { delta_x: 0.0, delta_y: 100.0 }).map_err(|error| error.to_string())?;
-    assert_target_pixel(session, target.x + 1.0, target.y - 100.0 + target.height - 2.0)
+fn assert_target_after_scroll(
+    session: &mut HtmlInteractiveSession,
+    target: &ElementBox,
+) -> Result<(), String> {
+    session
+        .dispatch_input(HtmlBrowserInput::Scroll {
+            delta_x: 0.0,
+            delta_y: 100.0,
+        })
+        .map_err(|error| error.to_string())?;
+    assert_target_pixel(
+        session,
+        target.x + 1.0,
+        target.y - 100.0 + target.height - 2.0,
+    )
 }
 
 fn start(html: &str) -> Result<HtmlInteractiveSession, String> {
@@ -143,18 +158,35 @@ fn start(html: &str) -> Result<HtmlInteractiveSession, String> {
 }
 
 fn target_box(session: &mut HtmlInteractiveSession) -> Result<ElementBox, String> {
-    let target_id = session
+    element_box(session, "target")
+}
+
+fn element_box(session: &mut HtmlInteractiveSession, id: &str) -> Result<ElementBox, String> {
+    let node_id = session
         .runtime
-        .node_for_element_id("target")
-        .ok_or("missing target node")?
+        .node_for_element_id(id)
+        .ok_or_else(|| format!("missing {id} node"))?
         .0;
     session
         .layout()
         .map_err(|error| error.to_string())?
         .element_boxes
         .into_iter()
-        .find(|element| element.node_id == target_id)
-        .ok_or_else(|| "missing target box".to_string())
+        .find(|element| element.node_id == node_id)
+        .ok_or_else(|| format!("missing {id} box"))
+}
+
+fn assert_element_geometry(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+    expected: (f32, f32, f32, f32),
+) -> Result<(), String> {
+    let element = element_box(session, id)?;
+    assert_close(element.x, expected.0, &format!("{id} x"));
+    assert_close(element.y, expected.1, &format!("{id} y"));
+    assert_close(element.width, expected.2, &format!("{id} width"));
+    assert_close(element.height, expected.3, &format!("{id} height"));
+    Ok(())
 }
 
 fn assert_target_pixel(session: &HtmlInteractiveSession, x: f32, y: f32) -> Result<(), String> {

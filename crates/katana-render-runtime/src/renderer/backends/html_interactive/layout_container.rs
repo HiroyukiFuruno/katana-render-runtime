@@ -7,6 +7,8 @@ use std::rc::Rc;
 
 #[path = "layout_container_children.rs"]
 mod children;
+#[path = "layout_container_containing_block.rs"]
+mod containing_block;
 #[path = "layout_container_measurement.rs"]
 mod measurement;
 #[path = "layout_container_paint.rs"]

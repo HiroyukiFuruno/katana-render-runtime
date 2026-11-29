@@ -50,10 +50,8 @@ pub(super) fn positioned_leaf_layout_with_outer_height(
     intrinsic: PositionedIntrinsicWidths,
     outer_height: f32,
 ) -> Option<PositionedLeafLayout> {
-    let edge_height = initial.padding.top
-        + initial.padding.bottom
-        + initial.border.top
-        + initial.border.bottom;
+    let edge_height =
+        initial.padding.top + initial.padding.bottom + initial.border.top + initial.border.bottom;
     let height = match style.box_sizing {
         BoxSizing::BorderBox => outer_height,
         BoxSizing::ContentBox => (outer_height - edge_height).max(0.0),

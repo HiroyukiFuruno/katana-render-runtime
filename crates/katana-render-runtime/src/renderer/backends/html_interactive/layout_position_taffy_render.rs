@@ -1,4 +1,5 @@
 use super::super::layout::HtmlLayoutRenderer;
+use super::super::layout_flow::ListItemMarker;
 use super::super::style::CssStyle;
 use super::super::types::{ElementRenderContext, LayoutContext};
 use super::intrinsic::{self, PositionedIntrinsicWidths};
@@ -14,19 +15,41 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         style: &CssStyle,
     ) -> Option<f32> {
+        self.render_intrinsic_positioned_element_with_marker(element, layout, style, None)
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn render_intrinsic_positioned_list_item(
+        &mut self,
+        element: ElementRenderContext<'_>,
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+        marker: ListItemMarker,
+    ) -> Option<f32> {
+        self.render_intrinsic_positioned_element_with_marker(element, layout, style, Some(marker))
+    }
+
+    fn render_intrinsic_positioned_element_with_marker(
+        &mut self,
+        element: ElementRenderContext<'_>,
+        layout: LayoutContext<'_>,
+        style: &CssStyle,
+        marker: Option<ListItemMarker>,
+    ) -> Option<f32> {
         let projected = self.positioned_intrinsic_layout(element, layout, style)?;
         let used = used_border_box_from_taffy(projected);
-        self.render_styled_element(
-            element,
-            LayoutContext::new(
-                projected.x,
-                projected.y,
-                projected.width,
-                style,
-                layout.details,
-            )
-            .with_used_border_box(&used),
-        );
+        let element_layout = LayoutContext::new(
+            projected.x,
+            projected.y,
+            projected.width,
+            style,
+            layout.details,
+        )
+        .with_used_border_box(&used);
+        if let Some(marker) = marker {
+            self.render_styled_list_item_element(element, element_layout, marker);
+        } else {
+            self.render_styled_element(element, element_layout);
+        }
         Some(layout.y)
     }
 
@@ -42,12 +65,18 @@ impl HtmlLayoutRenderer {
         (style.height.is_some()
             || style.taffy_box_overrides.block_size[0].is_some()
             || stretches_block_axis(style))
-            .then_some(first)
-            .or_else(|| {
-                self.positioned_auto_height_layout(
-                    element, layout, style, taffy_style, intrinsic, containing, first,
-                )
-            })
+        .then_some(first)
+        .or_else(|| {
+            self.positioned_auto_height_layout(
+                element,
+                layout,
+                style,
+                taffy_style,
+                intrinsic,
+                containing,
+                first,
+            )
+        })
     }
 
     fn positioned_auto_height_layout(
@@ -69,7 +98,11 @@ impl HtmlLayoutRenderer {
         );
         let height = measured;
         taffy::positioned_leaf_layout_with_outer_height(
-            taffy_style, first, containing, intrinsic, height,
+            taffy_style,
+            first,
+            containing,
+            intrinsic,
+            height,
         )
     }
 }

@@ -5,11 +5,14 @@ pub(super) const ELEMENT_BOX_CORNER_COUNT: usize = 4;
 
 #[path = "types_geometry.rs"]
 mod geometry;
+#[path = "types_layout_context.rs"]
+mod layout_context;
 #[path = "types_layout_result.rs"]
 mod layout_result;
 #[path = "types_positioning.rs"]
 mod positioning;
 pub(super) use geometry::{InlineFragment, UsedBorderBox};
+pub(super) use layout_context::LayoutContext;
 pub(super) use layout_result::LayoutResult;
 pub(super) use positioning::ElementPositioningContext;
 
@@ -19,40 +22,6 @@ pub(super) struct ElementRenderContext<'a> {
     pub(super) tag: &'a str,
     pub(super) attributes: &'a [(String, String)],
     pub(super) children: &'a [HtmlDocumentNode],
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct LayoutContext<'a> {
-    pub(super) x: f32,
-    pub(super) y: f32,
-    pub(super) width: f32,
-    pub(super) used_border_box: Option<&'a UsedBorderBox>,
-    pub(super) style: &'a CssStyle,
-    pub(super) details: DetailsContext,
-}
-
-impl<'a> LayoutContext<'a> {
-    pub(super) fn new(
-        x: f32,
-        y: f32,
-        width: f32,
-        style: &'a CssStyle,
-        details: DetailsContext,
-    ) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            used_border_box: None,
-            style,
-            details,
-        }
-    }
-
-    pub(super) fn with_used_border_box(mut self, used_border_box: &'a UsedBorderBox) -> Self {
-        self.used_border_box = Some(used_border_box);
-        self
-    }
 }
 
 #[derive(Clone, Copy)]

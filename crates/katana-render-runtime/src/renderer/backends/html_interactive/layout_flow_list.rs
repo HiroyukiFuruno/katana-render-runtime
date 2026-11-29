@@ -4,7 +4,8 @@ use super::super::layout::HtmlLayoutRenderer;
 use super::super::layout_flow_measure::{item_style, leaf_style_for_flow, measured_widths};
 use super::super::style::CssStyle;
 use super::super::types::{DetailsContext, LayoutContext};
-use super::compute::{is_visible_layout_item, layout_error};
+use super::compute::layout_error;
+use super::partition::FlowItem;
 use taffy::prelude::TaffyTree;
 
 #[path = "layout_flow_remeasure.rs"]
@@ -28,13 +29,7 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         list_mode: bool,
     ) -> Result<f32, String> {
-        self.measure_flow_node_height_with_list_mode(
-            item,
-            width,
-            layout.style,
-            layout.details,
-            list_mode,
-        )
+        self.measure_flow_node_height_with_layout(item, width, layout, list_mode)
     }
 
     pub(super) fn build_flow_nodes(
@@ -88,31 +83,44 @@ impl HtmlLayoutRenderer {
         &mut self,
         tree: &TaffyTree<()>,
         nodes: &[taffy::tree::NodeId],
-        items: &[&HtmlDocumentNode],
+        items: &[FlowItem<'_>],
         layout_context: LayoutContext<'_>,
-        ordered_list: Option<bool>,
     ) -> f32 {
         let (x, y) = (layout_context.x, layout_context.y);
         let mut bottom = y;
-        for (index, (node, item)) in nodes.iter().zip(items).enumerate() {
+        for (node, item) in nodes.iter().zip(items) {
             let layout = tree.unrounded_layout(*node);
-            let marker = ListItemMarker::for_index(ordered_list, index);
             let item_bottom = self.render_flow_node_with_list_marker(
-                item,
-                LayoutContext::new(
-                    x + layout.location.x,
-                    y + layout.location.y,
-                    layout.size.width.max(MIN_LAYOUT_WIDTH),
-                    layout_context.style,
-                    layout_context.details,
-                ),
+                item.node,
+                flow_item_layout_context(x, y, layout_context, layout),
                 Some(layout.size.height),
-                marker.filter(|_| is_direct_list_item(item)),
+                item.marker,
             );
             bottom = bottom.max(item_bottom);
         }
         bottom
     }
+}
+
+fn flow_item_layout_context<'a>(
+    x: f32,
+    y: f32,
+    layout_context: LayoutContext<'a>,
+    layout: &taffy::tree::Layout,
+) -> LayoutContext<'a> {
+    LayoutContext::new(
+        x + layout.location.x,
+        y + layout.location.y,
+        layout.size.width.max(MIN_LAYOUT_WIDTH),
+        layout_context.style,
+        layout_context.details,
+    )
+    .with_resolved_padding([
+        layout.padding.top,
+        layout.padding.right,
+        layout.padding.bottom,
+        layout.padding.left,
+    ])
 }
 
 #[derive(Clone, Copy)]
@@ -128,20 +136,4 @@ impl ListItemMarker {
             index: zero_based_index + 1,
         })
     }
-}
-
-pub(super) fn flow_items<'a>(
-    children: &'a [HtmlDocumentNode],
-    inherited: &CssStyle,
-    list_mode: bool,
-) -> Vec<&'a HtmlDocumentNode> {
-    children
-        .iter()
-        .filter(|child| !list_mode || is_direct_list_item(child))
-        .filter(|child| is_visible_layout_item(child, inherited))
-        .collect()
-}
-
-pub(super) fn is_direct_list_item(node: &HtmlDocumentNode) -> bool {
-    matches!(node, HtmlDocumentNode::Element { tag, .. } if tag == "li")
 }

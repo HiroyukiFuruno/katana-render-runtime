@@ -1,8 +1,8 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
+use super::super::layout::ContainingBlock;
 use super::super::layout_inline::InlineMeasurement;
 use super::super::style::CssStyle;
-use super::super::layout::ContainingBlock;
 use super::super::types::{LayoutContext, UsedBorderBox};
 
 pub(super) struct ContainerGeometry {

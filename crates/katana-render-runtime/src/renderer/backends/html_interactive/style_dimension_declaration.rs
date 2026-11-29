@@ -164,9 +164,7 @@ impl CssStyle {
 
     fn block_length(&self, value: &str) -> Option<f32> {
         if let Some(CssLength::Percent(percent)) = self.block_percentage(value) {
-            return self
-                .percentage_height_basis
-                .map(|basis| basis * percent);
+            return self.percentage_height_basis.map(|basis| basis * percent);
         }
         self.box_length(value, false)
     }
@@ -333,7 +331,10 @@ mod tests {
         style.apply_dimensions("max-height", "50%");
         style.apply_dimensions("max-height", "auto");
         assert_eq!(style.max_height, Some(100.0));
-        assert_eq!(style.taffy_box_overrides.block_size[2], Some(CssLength::Percent(0.5)));
+        assert_eq!(
+            style.taffy_box_overrides.block_size[2],
+            Some(CssLength::Percent(0.5))
+        );
     }
 
     #[test]
@@ -341,15 +342,24 @@ mod tests {
         let mut style = CssStyle::browser_default();
         style.apply_dimensions("height", "50%");
         style.apply_dimensions("height", "invalid");
-        assert_eq!(style.taffy_box_overrides.block_size[0], Some(CssLength::Percent(0.5)));
+        assert_eq!(
+            style.taffy_box_overrides.block_size[0],
+            Some(CssLength::Percent(0.5))
+        );
 
         style.apply_dimensions("min-height", "25%");
         style.apply_dimensions("min-height", "invalid");
-        assert_eq!(style.taffy_box_overrides.block_size[1], Some(CssLength::Percent(0.25)));
+        assert_eq!(
+            style.taffy_box_overrides.block_size[1],
+            Some(CssLength::Percent(0.25))
+        );
 
         style.apply_dimensions("max-height", "75%");
         style.apply_dimensions("max-height", "invalid");
-        assert_eq!(style.taffy_box_overrides.block_size[2], Some(CssLength::Percent(0.75)));
+        assert_eq!(
+            style.taffy_box_overrides.block_size[2],
+            Some(CssLength::Percent(0.75))
+        );
     }
 
     #[test]
@@ -359,6 +369,9 @@ mod tests {
         style.apply_dimensions("max-height", "50%");
 
         assert_eq!(style.max_height, None);
-        assert_eq!(style.taffy_box_overrides.block_size[2], Some(CssLength::Percent(0.5)));
+        assert_eq!(
+            style.taffy_box_overrides.block_size[2],
+            Some(CssLength::Percent(0.5))
+        );
     }
 }

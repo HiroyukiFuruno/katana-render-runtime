@@ -1,7 +1,7 @@
 use super::super::html_document::HtmlDocumentNode;
 use super::constants::MIN_LAYOUT_WIDTH;
 use super::layout_grid_measure::grid_track_widths;
-use super::style::{CssLength, CssStyle};
+use super::style::{CssBoxSizing, CssLength, CssPosition, CssStyle};
 use taffy::geometry::{Rect, Size};
 use taffy::prelude::{Display, Style};
 use taffy::style_helpers::{auto, length};
@@ -10,36 +10,53 @@ use taffy::style_helpers::{auto, length};
 mod cross_size;
 #[path = "layout_intrinsic.rs"]
 mod intrinsic;
+#[path = "layout_flow_leaf_size.rs"]
+mod leaf_size;
 
 pub(super) use intrinsic::{
     intrinsic_text_width, is_layout_item, longest_unbreakable_width, min_content_text_width,
+};
+use leaf_size::{
+    initial_leaf_flex_basis, initial_leaf_height, initial_leaf_minimum_height,
+    initial_leaf_minimum_width, initial_leaf_width, leaf_minimum_height,
+    resolved_leaf_content_height,
 };
 
 pub(super) fn leaf_style(style: CssStyle, width: f32, height: f32, available_width: f32) -> Style {
     Style {
         display: Display::Block,
+        position: flow_position(style.position),
+        box_sizing: flow_box_sizing(style.box_sizing),
         size: Size {
-            width: length(width),
-            height: length(height),
+            width: initial_leaf_width(&style, width),
+            height: initial_leaf_height(&style, height),
         },
-        padding: leaf_padding(&style),
+        padding: style.taffy_padding(),
         border: leaf_border(&style),
         min_size: Size {
-            width: style
-                .minimum_outer_width(available_width)
-                .map_or_else(auto, length),
-            height: length(leaf_minimum_height(&style, height)),
+            width: initial_leaf_minimum_width(&style, available_width),
+            height: initial_leaf_minimum_height(&style, height),
         },
         flex_grow: style.flex_grow,
         flex_shrink: style.flex_shrink,
-        flex_basis: match style.flex_basis {
-            Some(CssLength::Px(value)) => length(style.flex_basis_outer_width(value)),
-            Some(CssLength::Percent(value)) => {
-                length(style.flex_basis_outer_width(available_width * value))
-            }
-            None => auto(),
-        },
+        flex_basis: initial_leaf_flex_basis(&style, available_width),
         ..Style::default()
+    }
+}
+
+fn flow_position(position: CssPosition) -> taffy::style::Position {
+    match position {
+        CssPosition::Absolute | CssPosition::Fixed => taffy::style::Position::Absolute,
+        CssPosition::Static | CssPosition::Relative | CssPosition::Sticky => {
+            taffy::style::Position::Relative
+        }
+    }
+}
+
+fn flow_box_sizing(box_sizing: CssBoxSizing) -> taffy::style::BoxSizing {
+    match box_sizing {
+        CssBoxSizing::ContentBox => taffy::style::BoxSizing::ContentBox,
+        CssBoxSizing::BorderBox => taffy::style::BoxSizing::BorderBox,
     }
 }
 
@@ -67,15 +84,6 @@ pub(super) fn leaf_style_for_flow(
     leaf
 }
 
-fn leaf_padding(style: &CssStyle) -> Rect<taffy::style::LengthPercentage> {
-    Rect {
-        left: length(style.padding_left),
-        right: length(style.padding_right),
-        top: length(style.padding_top),
-        bottom: length(style.padding_bottom),
-    }
-}
-
 fn leaf_border(style: &CssStyle) -> Rect<taffy::style::LengthPercentage> {
     Rect {
         left: length(style.border_left_width()),
@@ -86,17 +94,11 @@ fn leaf_border(style: &CssStyle) -> Rect<taffy::style::LengthPercentage> {
 }
 
 pub(super) fn assign_leaf_height(style: &mut Style, css_style: &CssStyle, height: f32) {
-    style.size.height = length(height);
-    style.min_size.height = length(leaf_minimum_height(css_style, height));
-}
-
-fn leaf_minimum_height(style: &CssStyle, measured_height: f32) -> f32 {
-    if style.automatic_min_height {
-        measured_height
-    } else {
-        style.minimum_outer_height() + style.margin_top + style.margin_bottom
-    }
-    .max(0.0)
+    style.size.height = length(resolved_leaf_content_height(css_style, height));
+    style.min_size.height = length(resolved_leaf_content_height(
+        css_style,
+        leaf_minimum_height(css_style, height),
+    ));
 }
 
 pub(super) fn item_style(
@@ -403,17 +405,75 @@ mod tests {
         style.padding_left = 8.0;
         style.padding_right = 8.0;
         let leaf = super::leaf_style(style, 80.0, 20.0, 200.0);
-        assert_eq!(leaf.flex_basis, taffy::style_helpers::length(16.0_f32));
+        assert_eq!(leaf.flex_basis, taffy::style_helpers::percent(0.0_f32));
+
+        let mut percentage = CssStyle::browser_default();
+        percentage.flex_basis = Some(CssLength::Percent(0.25));
+        let leaf = super::leaf_style(percentage, 80.0, 20.0, 200.0);
+        assert_eq!(leaf.flex_basis, taffy::style_helpers::percent(0.25_f32));
 
         let mut pixels = CssStyle::browser_default();
         pixels.flex_basis = Some(CssLength::Px(24.0));
         pixels.border_width = 1.0;
         pixels.apply("border-style", "solid");
         let leaf = super::leaf_style(pixels, 80.0, 20.0, 200.0);
-        assert_eq!(leaf.flex_basis, taffy::style_helpers::length(26.0_f32));
+        assert_eq!(leaf.flex_basis, taffy::style_helpers::length(24.0_f32));
 
         let leaf = super::leaf_style(CssStyle::browser_default(), 80.0, 20.0, 200.0);
         assert_eq!(leaf.flex_basis, taffy::style_helpers::auto());
+    }
+
+    #[test]
+    fn content_box_leaf_does_not_readd_padding_to_initial_or_remeasured_sizes() {
+        let mut css = CssStyle::browser_default();
+        css.box_sizing = super::CssBoxSizing::ContentBox;
+        css.width = Some(CssLength::Px(100.0));
+        css.height = Some(20.0);
+        css.padding_top = 10.0;
+        css.padding_right = 10.0;
+        css.padding_bottom = 10.0;
+        css.padding_left = 10.0;
+
+        let mut leaf = super::leaf_style(css.clone(), 120.0, 40.0, 300.0);
+        assert_eq!(leaf.size.width, taffy::style_helpers::length(100.0_f32));
+        assert_eq!(leaf.size.height, taffy::style_helpers::length(20.0_f32));
+
+        super::assign_leaf_height(&mut leaf, &css, 40.0);
+        assert_eq!(leaf.size.height, taffy::style_helpers::length(20.0_f32));
+        assert_eq!(leaf.min_size.height, taffy::style_helpers::length(20.0_f32));
+    }
+
+    #[test]
+    fn content_box_leaf_defers_auto_sizes_with_percentage_padding_to_taffy() {
+        let mut css = CssStyle::browser_default();
+        css.box_sizing = super::CssBoxSizing::ContentBox;
+        css.taffy_box_overrides.padding = [Some(CssLength::Percent(0.1)); 4];
+
+        let mut leaf = super::leaf_style(css.clone(), 160.0, 80.0, 300.0);
+        assert_eq!(leaf.size.width, taffy::style_helpers::auto());
+        assert_eq!(leaf.size.height, taffy::style_helpers::auto());
+
+        css.padding_top = 30.0;
+        css.padding_right = 30.0;
+        css.padding_bottom = 30.0;
+        css.padding_left = 30.0;
+        super::assign_leaf_height(&mut leaf, &css, 80.0);
+        assert_eq!(leaf.size.height, taffy::style_helpers::length(20.0_f32));
+        assert_eq!(leaf.min_size.height, taffy::style_helpers::length(20.0_f32));
+    }
+
+    #[test]
+    fn border_box_leaf_keeps_measured_outer_sizes() {
+        let mut css = CssStyle::browser_default();
+        css.box_sizing = super::CssBoxSizing::BorderBox;
+        css.padding_top = 10.0;
+        css.padding_right = 10.0;
+        css.padding_bottom = 10.0;
+        css.padding_left = 10.0;
+
+        let leaf = super::leaf_style(css, 100.0, 20.0, 300.0);
+        assert_eq!(leaf.size.width, taffy::style_helpers::length(100.0_f32));
+        assert_eq!(leaf.size.height, taffy::style_helpers::length(20.0_f32));
     }
 
     #[test]

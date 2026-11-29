@@ -69,6 +69,48 @@ fn expected_box_declarations() -> Vec<(&'static str, &'static str)> {
 }
 
 #[test]
+fn invalid_padding_declarations_do_not_enter_the_cascade() {
+    let declarations =
+        parse_declarations("padding: 12px; padding: invalid; padding-left: invalid;");
+    let actual = declarations
+        .iter()
+        .map(|declaration| (declaration.name.as_str(), declaration.value.as_str()))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        actual,
+        vec![
+            ("padding-top", "12px"),
+            ("padding-right", "12px"),
+            ("padding-bottom", "12px"),
+            ("padding-left", "12px"),
+        ]
+    );
+}
+
+#[test]
+fn padding_exponent_values_are_valid_cascade_candidates() {
+    let declarations =
+        parse_declarations("padding: 1e2px 1e2%; padding-top: 1e2%; padding-right: 1e2px;");
+    let actual = declarations
+        .iter()
+        .map(|declaration| (declaration.name.as_str(), declaration.value.as_str()))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        actual,
+        vec![
+            ("padding-top", "1e2px"),
+            ("padding-right", "1e2%"),
+            ("padding-bottom", "1e2px"),
+            ("padding-left", "1e2%"),
+            ("padding-top", "1e2%"),
+            ("padding-right", "1e2px"),
+        ]
+    );
+}
+
+#[test]
 fn structured_parser_keeps_delimiters_in_strings_functions_and_important() {
     let rules = parse_rules(
         r#".card { --label: "a;b:c}"; color: var(--label); background: rgb(1, 2, 3) !important; }"#,

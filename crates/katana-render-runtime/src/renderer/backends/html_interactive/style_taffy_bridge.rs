@@ -8,9 +8,7 @@ const BOTTOM: usize = 2;
 const LEFT: usize = 3;
 
 impl CssStyle {
-    pub(in crate::renderer::backends::html_interactive) fn taffy_positioning_style(
-        &self,
-    ) -> Style {
+    pub(in crate::renderer::backends::html_interactive) fn taffy_positioning_style(&self) -> Style {
         Style {
             display: self.display,
             position: position(self.position),
@@ -87,7 +85,9 @@ impl CssStyle {
         }
     }
 
-    fn taffy_padding(&self) -> Rect<LengthPercentage> {
+    pub(in crate::renderer::backends::html_interactive) fn taffy_padding(
+        &self,
+    ) -> Rect<LengthPercentage> {
         Rect {
             top: padding(self.taffy_box_overrides.padding[TOP], self.padding_top),
             right: padding(self.taffy_box_overrides.padding[RIGHT], self.padding_right),
