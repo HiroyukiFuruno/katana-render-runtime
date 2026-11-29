@@ -192,6 +192,12 @@ mod tests {
     }
 
     #[test]
+    fn single_border_color_rejects_invalid_color_functions() {
+        assert_eq!(single_border_color("hwb(bogus)"), None);
+        assert_eq!(single_border_color("rgb(bogus)"), None);
+    }
+
+    #[test]
     fn auto_line_break_does_not_split_slash_before_letters() {
         for text in ["https://alpha.example/path", "23/Jan/2024", "/src/main.rs"] {
             let ends = super::css_auto_linebreak_ends(text);

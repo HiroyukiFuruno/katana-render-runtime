@@ -1,3 +1,5 @@
+#[path = "session_render_layout_projection.rs"]
+mod projection;
 #[path = "session_render_layout_projection_metrics.rs"]
 mod projection_metrics;
 
@@ -21,15 +23,21 @@ impl HtmlInteractiveSession {
     ) -> Result<LayoutResult, HtmlBrowserError> {
         let total_started = self.trace.start();
         let started = self.trace.start();
-        let nodes = self.project_nodes()?;
+        let projection = self.project_nodes()?;
+        let nodes = &projection.nodes;
         (self.tab_order, self.pointer_focusable_nodes) =
-            super::input_focus::focus_candidates(&nodes);
+            super::input_focus::focus_candidates(nodes);
         #[cfg(all(test, target_os = "macos"))]
-        font_work::projection(&nodes, self, generation);
-        self.invalidate_flow_measurements_if_projection_changed(&nodes);
-        finish_projection_trace(&self.trace, generation, started, &nodes);
+        font_work::projection(nodes, self, generation);
+        self.invalidate_flow_measurements_if_projection_changed(nodes);
+        finish_projection_trace(&self.trace, generation, started, nodes);
         let clickable_nodes = self.clickable_nodes(generation)?;
-        let rendered = self.render_layout_svg(generation, &nodes, &clickable_nodes)?;
+        let rendered = self.render_layout_svg(
+            generation,
+            nodes,
+            &projection.input_author_frame_sources,
+            &clickable_nodes,
+        )?;
         finish_layout_total_trace(
             &self.trace,
             generation,
@@ -52,6 +60,7 @@ impl HtmlInteractiveSession {
         &mut self,
         generation: u64,
         nodes: &[HtmlDocumentNode],
+        input_author_frame_sources: &std::collections::HashMap<u64, String>,
         clickable_nodes: &HashSet<u64>,
     ) -> Result<LayoutResult, HtmlBrowserError> {
         self.refresh_input_values(nodes)?;
@@ -60,7 +69,8 @@ impl HtmlInteractiveSession {
         let mut text_diagnostic = TextMeasurementDiagnosticScope::enter(self.trace.enabled());
         let mut svg_diagnostic =
             SvgRasterizeOps::begin_html_measurement_diagnostic(self.trace.enabled());
-        let rendered = self.render_svg_content(nodes, clickable_nodes)?;
+        let rendered =
+            self.render_svg_content(nodes, input_author_frame_sources, clickable_nodes)?;
         let flow_after = self.flow_stats();
         let text_stats = text_diagnostic.finish();
         let svg_stats = svg_diagnostic.finish();
@@ -94,6 +104,7 @@ impl HtmlInteractiveSession {
     fn render_svg_content(
         &self,
         nodes: &[HtmlDocumentNode],
+        input_author_frame_sources: &std::collections::HashMap<u64, String>,
         clickable_nodes: &HashSet<u64>,
     ) -> Result<LayoutResult, HtmlBrowserError> {
         #[cfg(windows)]
@@ -107,35 +118,18 @@ impl HtmlInteractiveSession {
                 }
                 SvgRasterizeOps::enable_windows_font_snapshots();
             }
-            HtmlLayoutRenderer::render_with_clickable_nodes_and_cache(
+            HtmlLayoutRenderer::render_with_clickable_nodes_and_cache_and_input_frame_sources(
                 nodes,
                 self.viewport,
                 (self.scroll_geometry.scroll_x, self.scroll_geometry.scroll_y),
                 &self.input_values,
                 self.focused_input,
                 clickable_nodes,
+                input_author_frame_sources,
                 std::rc::Rc::clone(&self.flow_measurements),
             )
         })
         .map_err(runtime_failure)
-    }
-
-    pub(super) fn project_nodes(&self) -> Result<Vec<HtmlDocumentNode>, HtmlBrowserError> {
-        let focused_nodes = self.focused_node.into_iter().collect::<HashSet<_>>();
-        let focus_visible_nodes = self
-            .focus_visible
-            .then_some(self.focused_node)
-            .flatten()
-            .into_iter()
-            .collect::<HashSet<_>>();
-        self.runtime
-            .interactive_nodes_at_width_with_focus(
-                self.viewport.logical_width(),
-                &self.hovered_nodes,
-                &focused_nodes,
-                &focus_visible_nodes,
-            )
-            .map_err(runtime_failure)
     }
 
     fn clickable_nodes(&self, generation: u64) -> Result<HashSet<u64>, HtmlBrowserError> {

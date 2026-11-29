@@ -116,13 +116,16 @@ impl CssStyle {
     }
 
     fn apply_border_radius(&mut self, value: &str) {
-        self.border_radius = CssLength::parse(
+        let Some(radius) = CssLength::parse(
             value,
             self.font_size,
             self.viewport_width,
             self.viewport_height,
-        )
-        .unwrap_or(self.border_radius);
+        ) else {
+            return;
+        };
+        self.border_radius = radius;
+        self.explicit_border_radius = true;
     }
 
     fn apply_border_widths(&mut self, value: &str) {

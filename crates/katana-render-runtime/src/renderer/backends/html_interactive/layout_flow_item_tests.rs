@@ -1,11 +1,12 @@
 use super::super::layout_measurement_cache::FlowMeasurementKey;
 use super::super::types::DetailsContext;
 use super::HtmlLayoutRenderer;
-use super::{CssStyle, HtmlDocumentNode};
+use super::{CssStyle, ElementRenderContext, HtmlDocumentNode, LayoutContext};
 use crate::renderer::backends::html_browser::HtmlBrowserViewport;
 use std::collections::HashMap;
 
 const LIST_ITEM_NODE_ID: u64 = 3;
+const INPUT_NODE_ID: u64 = 4;
 const TEST_VIEWPORT: HtmlBrowserViewport = HtmlBrowserViewport {
     width: 320,
     height: 240,
@@ -102,6 +103,30 @@ fn list_item_container_measurement_uses_a_distinct_cache_entry() -> Result<(), S
         "list mode reused ordinary measurement"
     );
     Ok(())
+}
+
+#[test]
+fn flow_style_uses_input_author_frame_sidecar() {
+    let mut renderer = test_renderer();
+    renderer
+        .input_author_frame_sources
+        .insert(INPUT_NODE_ID, "border-radius:13px".to_string());
+    let inherited = CssStyle::browser_default();
+    let attributes: [(String, String); 0] = [];
+    let children: [HtmlDocumentNode; 0] = [];
+    let element = ElementRenderContext {
+        node_id: INPUT_NODE_ID,
+        tag: "input",
+        attributes: &attributes,
+        children: &children,
+    };
+    let layout = LayoutContext::new(0.0, 0.0, 144.0, &inherited, DetailsContext::NONE);
+
+    assert!(
+        renderer
+            .prepare_flow_style(element, layout, None)
+            .input_author_frame_override
+    );
 }
 
 fn list_item_node() -> HtmlDocumentNode {

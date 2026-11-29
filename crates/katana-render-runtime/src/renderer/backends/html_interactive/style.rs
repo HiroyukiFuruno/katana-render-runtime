@@ -4,6 +4,8 @@ use std::borrow::Cow;
 
 #[path = "style_construction.rs"]
 mod construction;
+#[path = "style_input_frame_author.rs"]
+mod input_frame_author;
 
 #[path = "style_border_radius.rs"]
 mod border_radius;

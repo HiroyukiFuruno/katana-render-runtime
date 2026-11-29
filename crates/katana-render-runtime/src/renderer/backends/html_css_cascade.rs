@@ -12,7 +12,7 @@ pub(in crate::renderer::backends) use variables::{
     resolved_css_values, resolved_css_values_and_variable_overrides,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct SelectedDeclaration {
     pub(super) name: String,
     pub(super) value: String,

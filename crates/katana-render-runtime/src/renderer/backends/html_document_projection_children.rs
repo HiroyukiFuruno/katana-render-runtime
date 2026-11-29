@@ -49,10 +49,12 @@ impl InteractiveElementProjection<'_> {
     pub(super) fn attributes_and_ancestors(
         &self,
         interaction: ElementInteraction,
-    ) -> (HtmlAttributes, Vec<CssAncestor>) {
-        let attributes = self
+    ) -> (HtmlAttributes, Vec<CssAncestor>, Option<String>) {
+        let (attributes, input_author_frame_source) = self
             .css
-            .apply_with_ancestors_at_state_with_type(self.rule_match_state(interaction));
+            .apply_with_ancestors_at_state_with_type_and_input_frame_source(
+                self.rule_match_state(interaction),
+            );
         let mut child_ancestors = self.ancestors.to_vec();
         child_ancestors.push(CssAncestor::new_with_interaction_state(
             &self.tag,
@@ -62,7 +64,7 @@ impl InteractiveElementProjection<'_> {
             self.sibling_type_count,
             self.css_interaction_state(interaction),
         ));
-        (attributes, child_ancestors)
+        (attributes, child_ancestors, input_author_frame_source)
     }
 
     fn rule_match_state(&self, interaction: ElementInteraction) -> CssRuleMatchState<'_> {

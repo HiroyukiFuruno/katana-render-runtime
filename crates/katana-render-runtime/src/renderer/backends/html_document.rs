@@ -11,6 +11,7 @@ mod attributes;
 mod mutation;
 #[path = "html_document_projection.rs"]
 mod projection;
+pub(in crate::renderer::backends) use projection::InteractiveDocumentProjection;
 use projection::attributes;
 #[path = "html_document_form.rs"]
 mod form;

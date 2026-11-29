@@ -21,6 +21,7 @@ pub(super) struct HtmlLayoutRenderer {
     pub(super) element_boxes: Vec<ElementBox>,
     pub(super) anchor_positions: HashMap<String, f32>,
     pub(super) input_values: HashMap<u64, String>,
+    pub(super) input_author_frame_sources: HashMap<u64, String>,
     pub(super) focused_input: Option<u64>,
     pub(super) layout_error: Option<String>,
     pub(super) viewport_height: f32,

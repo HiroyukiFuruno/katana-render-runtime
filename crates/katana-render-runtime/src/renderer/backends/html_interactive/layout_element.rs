@@ -22,6 +22,8 @@ mod element_box;
 mod hit;
 #[path = "layout_element_margin.rs"]
 mod margin;
+#[path = "layout_element_style.rs"]
+mod style;
 #[path = "layout_element_styled.rs"]
 mod styled;
 
@@ -141,13 +143,6 @@ impl HtmlLayoutRenderer {
             self.ownership.inline_fragment_owners.push(node_id);
         }
         records_inline_fragments
-    }
-
-    fn element_style(&self, element: ElementRenderContext<'_>, inherited: &CssStyle) -> CssStyle {
-        let mut style = CssStyle::from_element(element.tag, element.attributes, inherited);
-        style.resolve_min_content_width(element.children);
-        style.resolve_text_line_height(element.children);
-        style
     }
 
     fn finish_element_paint(

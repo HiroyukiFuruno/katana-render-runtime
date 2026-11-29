@@ -97,7 +97,7 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         assigned_height: Option<f32>,
     ) -> CssStyle {
-        let mut style = CssStyle::from_element(element.tag, element.attributes, layout.style);
+        let mut style = self.element_style(element, layout.style);
         if let Some(padding) = layout.resolved_padding {
             style.apply_resolved_padding(padding);
         } else {

@@ -108,16 +108,16 @@ impl HtmlLayoutRenderer {
         index: usize,
         element: ElementRenderContext<'_>,
     ) -> Option<(f32, f32, f32, f32)> {
-        self.select_border_box(index, element)
+        self.control_border_box(index, element)
             .or_else(|| self.button_border_box(element))
     }
 
-    fn select_border_box(
+    fn control_border_box(
         &self,
         index: usize,
         element: ElementRenderContext<'_>,
     ) -> Option<(f32, f32, f32, f32)> {
-        (element.tag == "select").then(|| {
+        matches!(element.tag, "input" | "select").then(|| {
             let element_box = &self.element_boxes[index];
             (
                 element_box.x,

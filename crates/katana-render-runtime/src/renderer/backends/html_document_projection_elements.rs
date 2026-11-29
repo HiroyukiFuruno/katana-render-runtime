@@ -38,7 +38,10 @@ impl InteractiveElementProjection<'_> {
             .get(&(Rc::as_ptr(self.node) as usize))
             .copied()?;
         let interaction = self.interaction_state(node_id);
-        let (attributes, child_ancestors) = self.attributes_and_ancestors(interaction);
+        let (attributes, child_ancestors, input_author_frame_source) =
+            self.attributes_and_ancestors(interaction);
+        self.css
+            .record_input_author_frame_source(node_id, input_author_frame_source);
         if self.tag == "svg" {
             return Some(self.project_embedded_svg(
                 document,

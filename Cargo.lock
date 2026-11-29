@@ -512,6 +512,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cssparser-color"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc0e59e8bcc238f0f9b9f29f4d649e5c192dbf277999d0c23d1a312af3fb7a3e"
+dependencies = [
+ "cssparser 0.38.0",
+]
+
+[[package]]
 name = "cssparser-macros"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1399,6 +1408,7 @@ dependencies = [
  "core-graphics",
  "core-text",
  "cssparser 0.38.0",
+ "cssparser-color",
  "data-url",
  "env_logger",
  "flate2",

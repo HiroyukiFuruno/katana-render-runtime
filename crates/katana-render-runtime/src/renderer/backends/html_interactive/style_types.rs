@@ -5,6 +5,9 @@ use taffy::style::{AlignItems, Display, FlexDirection, FlexWrap, JustifyContent}
 #[path = "style_border_style.rs"]
 mod border_style;
 pub(in crate::renderer::backends::html_interactive) use border_style::CssBorderStyle;
+#[path = "style_float.rs"]
+mod float;
+pub(in crate::renderer::backends::html_interactive) use float::CssFloat;
 #[path = "style_value_types.rs"]
 mod value_types;
 pub(in crate::renderer::backends::html_interactive) use value_types::{
@@ -70,14 +73,6 @@ pub(in crate::renderer::backends::html_interactive) enum CssPosition {
     Absolute,
     Fixed,
     Sticky,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(in crate::renderer::backends::html_interactive) enum CssFloat {
-    #[default]
-    None,
-    Left,
-    Right,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -153,6 +148,7 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) float: CssFloat,
     pub(in crate::renderer::backends::html_interactive) clear: super::CssClear,
     pub(in crate::renderer::backends::html_interactive) appearance_none: bool,
+    pub(in crate::renderer::backends::html_interactive) input_author_frame_override: bool,
     pub(in crate::renderer::backends::html_interactive) rotation_degrees: f32,
     pub(in crate::renderer::backends::html_interactive) has_transform: bool,
     pub(in crate::renderer::backends::html_interactive) z_index: Option<i32>,
@@ -190,6 +186,7 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) explicit_padding: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_padding_left: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_border: bool,
+    pub(in crate::renderer::backends::html_interactive) explicit_border_radius: bool,
     pub(in crate::renderer::backends::html_interactive) border_shorthand_explicit: bool,
     pub(in crate::renderer::backends::html_interactive) border_style_explicit: bool,
     pub(in crate::renderer::backends::html_interactive) border_width_explicit: bool,
