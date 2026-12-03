@@ -68,18 +68,6 @@ fn unique_descriptor<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {
     matches.next().is_none().then_some(descriptor)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::unique_descriptor;
-
-    #[test]
-    fn descriptor_selection_rejects_absent_and_ambiguous_matches() {
-        assert_eq!(unique_descriptor([].into_iter()), None::<u8>);
-        assert_eq!(unique_descriptor([7].into_iter()), Some(7));
-        assert_eq!(unique_descriptor([7, 8].into_iter()), None);
-    }
-}
-
 fn descriptor_name(descriptor: &CTFontDescriptor) -> Option<String> {
     /* SAFETY: 公開名属性を取得し、CFStringへ型検査する。 */
     let name = unsafe { descriptor.attribute(kCTFontNameAttribute) }?;
@@ -94,4 +82,16 @@ fn matches_physical_font(font: &CTFont, path: &Path, name: &str) -> Option<bool>
         .downcast::<CFURL>()
         .ok()?;
     Some(postscript.to_string() == name && url.to_file_path()?.canonicalize().ok()? == path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unique_descriptor;
+
+    #[test]
+    fn descriptor_selection_rejects_absent_and_ambiguous_matches() {
+        assert_eq!(unique_descriptor([].into_iter()), None::<u8>);
+        assert_eq!(unique_descriptor([7].into_iter()), Some(7));
+        assert_eq!(unique_descriptor([7, 8].into_iter()), None);
+    }
 }

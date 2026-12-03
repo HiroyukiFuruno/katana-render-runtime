@@ -192,7 +192,7 @@ mod tests {
     type BoxShorthandCase<'a> = (&'a [i32], Option<[i32; 4]>);
 
     #[test]
-    fn percentage_padding_and_margin_keep_taffy_overrides() {
+    fn percentage_padding_keeps_taffy_overrides() {
         let mut style = CssStyle::browser_default();
         assert!(style.apply_padding("10% 20%"));
         assert_eq!(
@@ -205,6 +205,11 @@ mod tests {
             Some(CssLength::Percent(0.25))
         );
         assert!(!style.apply_padding_side(BoxSide::Bottom, "invalid"));
+    }
+
+    #[test]
+    fn percentage_margin_keeps_taffy_overrides() {
+        let mut style = CssStyle::browser_default();
         style.apply_margin_property("margin", "auto 10%");
         assert!(style.margin_top_auto);
         assert_eq!(
