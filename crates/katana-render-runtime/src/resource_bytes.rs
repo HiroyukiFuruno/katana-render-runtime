@@ -8,6 +8,9 @@ use std::{
     time::SystemTime,
 };
 
+#[cfg(target_os = "macos")]
+mod font_snapshot;
+
 const CACHE_BYTES: u64 = 16 * 1024 * 1024;
 const ENTRY_OVERHEAD: usize = 512;
 static CACHE: OnceLock<Cache<PathBuf, Arc<ResourceSnapshot>>> = OnceLock::new();

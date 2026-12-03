@@ -115,7 +115,7 @@ impl HtmlGlyphRasterizer<'_> {
         id: usvg::fontdb::ID,
         path: &Path,
     ) -> Result<Arc<ResourceSnapshot>, String> {
-        let snapshot = ResourceBytes::snapshot(path)
+        let snapshot = ResourceBytes::font_snapshot(path)
             .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
         let Some(same_bytes) = self
             .database
