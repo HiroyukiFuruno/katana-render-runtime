@@ -35,6 +35,8 @@ const SIMPLE_SVG_FONT_METRIC_CALLS: usize = 10;
 const ACTIVATION_SVG_FONT_METRIC_CALLS: usize = 16;
 const SIMPLE_ACTOR_LABELS: [&str; 2] = ["User", "KatanA"];
 const ACTIVATION_ACTOR_LABELS: [&str; 2] = ["Alice", "John"];
+#[path = "js_runtime_scripts_issue_132_geometry_tests.rs"]
+mod issue_132;
 
 struct SequenceFixtureExpectation {
     path: &'static str,
