@@ -7,6 +7,15 @@ use std::path::Path;
 const FONT_SIZE: f32 = 16.0;
 
 #[test]
+fn native_ttc_rejects_invalid_index_name_and_bytes() {
+    let path = Path::new("/nonexistent/krr-font.ttc");
+    let bytes = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES;
+    assert!(native_ttc::typeface(path, 0, ".HiraKakuInterface-W3", bytes).is_none());
+    assert!(native_ttc::typeface(path, 1, "HiraginoSans-W3", bytes).is_none());
+    assert!(native_ttc::typeface(path, 1, ".HiraKakuInterface-W3", b"invalid").is_none());
+}
+
+#[test]
 fn native_hiragino_ttc_probe_compares_registered_and_repacked_faces() -> Result<(), String> {
     let root = Path::new("/System/Library/Fonts");
     let mut database = Database::new();
