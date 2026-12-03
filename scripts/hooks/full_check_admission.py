@@ -8,6 +8,8 @@ from collections.abc import Iterable, Mapping
 import hashlib
 import json
 import os
+import re
+from datetime import datetime
 from pathlib import Path
 import subprocess
 import sys
@@ -22,6 +24,8 @@ SOURCE_STATIC_COMMAND = (
     "--on-failure", "continue", "--no-actions",
 )
 TRUSTED_BOT = "chatgpt-codex-connector[bot]"
+TRUSTED_BOT_ID = 199175422
+TRUSTED_BOT_NODE_ID = "BOT_kgDOC98s_g"
 
 
 def git_head(root: Path) -> str:
@@ -345,6 +349,83 @@ def _unresolved_thread_count(pages: Iterable[object]) -> int:
     return unresolved
 
 
+
+def _complete_thread_pages(pages: list[object]) -> bool:
+    if not pages:
+        return False
+    seen: set[str] = set()
+    for index, page in enumerate(pages):
+        if not isinstance(page, Mapping):
+            return False
+        data = page.get("data")
+        repo = data.get("repository") if isinstance(data, Mapping) else None
+        pull = repo.get("pullRequest") if isinstance(repo, Mapping) else None
+        threads = pull.get("reviewThreads") if isinstance(pull, Mapping) else None
+        info = threads.get("pageInfo") if isinstance(threads, Mapping) else None
+        if not isinstance(info, Mapping) or type(info.get("hasNextPage")) is not bool:
+            return False
+        if info["hasNextPage"] != (index < len(pages) - 1):
+            return False
+        cursor = info.get("endCursor")
+        if info["hasNextPage"]:
+            if not isinstance(cursor, str) or not cursor or cursor in seen:
+                return False
+            seen.add(cursor)
+    return True
+
+
+def _trusted_formal_review_for_head(
+    reviews: list[object], comments: list[object], pull: Mapping[str, object], head: str,
+) -> bool:
+    author = pull.get("user")
+    body = pull.get("body")
+    if not isinstance(author, dict) or not isinstance(author.get("login"), str) or not isinstance(body, str):
+        return False
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    marker = f"<!-- krr-review phase=final head={head} body-sha256={digest} -->"
+    markers = [
+        item for item in comments
+        if isinstance(item, dict) and isinstance(item.get("user"), dict)
+        and item["user"].get("login") == author["login"]
+        and item["user"].get("type") == "User"
+        and isinstance(item.get("body"), str)
+        and "<!-- krr-review phase=final " in item["body"]
+    ]
+    try:
+        ordered = sorted(
+            ((datetime.fromisoformat(str(item.get("created_at")).replace("Z", "+00:00")), item)
+             for item in markers), key=lambda pair: pair[0],
+        )
+        final_time, latest_marker = ordered[-1]
+    except (ValueError, TypeError, IndexError):
+        return False
+    if marker not in latest_marker["body"]:
+        return False
+    for review in reviews:
+        if not isinstance(review, dict) or not isinstance(review.get("user"), dict):
+            continue
+        author = review["user"]
+        if (
+            author.get("login") != TRUSTED_BOT or author.get("type") != "Bot"
+            or author.get("id") != TRUSTED_BOT_ID or author.get("node_id") != TRUSTED_BOT_NODE_ID
+            or review.get("commit_id") != head or review.get("state") != "COMMENTED"
+        ):
+            continue
+        text = review.get("body")
+        submitted = review.get("submitted_at")
+        if not isinstance(text, str) or not isinstance(submitted, str):
+            continue
+        matches = re.findall(r"(?m)^\*\*Reviewed commit:\*\* `([0-9a-f]{7,40})`\s*$", text)
+        if len(matches) != 1 or not head.startswith(matches[0]) or "<!-- codex-review-receipt:v1 -->" not in text:
+            continue
+        try:
+            if datetime.fromisoformat(submitted.replace("Z", "+00:00")) > final_time:
+                return True
+        except (ValueError, TypeError):
+            continue
+    return False
+
+
 def formal_changes_requested(reviews: Iterable[object]) -> int:
     """Count each reviewer's unresolved change request across the whole PR history."""
     latest: dict[str, tuple[tuple[str, str], str]] = {}
@@ -410,8 +491,12 @@ def verify_ready_pr_review(root: Path, event_path: Path, repository: str) -> Map
         default=None,
     )
     review_complete = bool(latest and review_receipt_matches(str(latest["body"]), head))
+    if not _complete_thread_pages(threads):
+        raise ReviewError("GitHub review thread pagination is incomplete")
     unresolved = _unresolved_thread_count(threads)
     changes_requested = formal_changes_requested(formal_reviews)
+    if not review_complete and unresolved == 0 and changes_requested == 0:
+        review_complete = _trusted_formal_review_for_head(formal_reviews, comments, pull, head)
     return {
         "review_complete": review_complete,
         "unresolved_threads": unresolved,

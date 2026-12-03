@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 from contextlib import redirect_stderr, redirect_stdout
 import io
@@ -324,7 +325,7 @@ class FullCheckAdmissionTest(unittest.TestCase):
         event = self.root / "event.json"
         event.write_text(json.dumps({"number": 23, "pull_request": {"draft": False, "head": {"sha": HEAD}}}), encoding="utf-8")
         comments = [{"user": {"login": admission.TRUSTED_BOT, "type": "Bot"}, "body": '<!-- codex-review-state:v1 {"code_review":{"commit_sha":"' + HEAD + '","has_unresolved_findings":false,"status":"completed"}} -->'}]
-        threads = {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [{"isResolved": False}]}}}}}
+        threads = {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [{"isResolved": False}], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}}
         with (
             mock.patch.object(admission, "git_head", return_value=HEAD),
             mock.patch.object(admission, "_gh_json", side_effect=[comments, [], [threads]]),
@@ -343,7 +344,7 @@ class FullCheckAdmissionTest(unittest.TestCase):
             {"id": 2, "updated_at": "2026-01-02T00:00:00Z", "user": {"login": admission.TRUSTED_BOT, "type": "Bot"}, "body": newer},
         ]
         threads: dict[str, object] = {
-            "data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": []}}}}
+            "data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
         }
         with (
             mock.patch.object(admission, "git_head", return_value=HEAD),
@@ -351,6 +352,48 @@ class FullCheckAdmissionTest(unittest.TestCase):
         ):
             flags = admission.verify_ready_pr_review(self.root, event, "owner/repository")
         self.assertFalse(flags["review_complete"])
+
+    def test_stale_findings_require_current_formal_review_and_complete_resolved_graph(self) -> None:
+        event = self.root / "event.json"
+        pull = {"draft": False, "head": {"sha": HEAD}, "body": "body", "user": {"login": "owner"}}
+        event.write_text(json.dumps({"number": 23, "pull_request": pull}), encoding="utf-8")
+        body = '<!-- codex-review-state:v1 {"code_review":{"commit_sha":"' + HEAD + '","has_unresolved_findings":true,"status":"completed"}} -->'
+        marker = f'<!-- krr-review phase=final head={HEAD} body-sha256={hashlib.sha256(b"body").hexdigest()} -->'
+        comments = [
+            {"user": {"login": admission.TRUSTED_BOT, "type": "Bot"}, "body": body},
+            {"user": {"login": "owner", "type": "User"}, "body": marker, "created_at": "2026-01-01T00:00:00Z"},
+        ]
+        formal = {"commit_id": HEAD, "state": "COMMENTED", "user": {
+            "login": admission.TRUSTED_BOT, "type": "Bot",
+            "id": admission.TRUSTED_BOT_ID, "node_id": admission.TRUSTED_BOT_NODE_ID,
+        },
+                  "body": f"<!-- codex-review-receipt:v1 -->\n**Reviewed commit:** `{HEAD[:10]}`", "submitted_at": "2026-01-01T00:01:00Z"}
+        def graph(resolved: bool, next_page: bool = False) -> dict[str, object]:
+            return {"data": {"repository": {"pullRequest": {"reviewThreads": {
+                "nodes": [{"isResolved": resolved}],
+                "pageInfo": {"hasNextPage": next_page, "endCursor": "cursor"},
+            }}}}}
+        cases = [
+            ([formal], [graph(True)], True),
+            ([formal], [graph(False)], False),
+            ([], [graph(True)], False),
+            ([{**formal, "commit_id": "c" * 40}], [graph(True)], False),
+            ([{**formal, "body": "unrelated"}], [graph(True)], False),
+            ([{**formal, "submitted_at": "2025-01-01T00:00:00Z"}], [graph(True)], False),
+            ([{**formal, "user": {"login": "other", "type": "Bot"}}], [graph(True)], False),
+        ]
+        for reviews, threads, expected in cases:
+            with self.subTest(reviews=reviews, threads=threads), mock.patch.object(
+                admission, "_gh_json", side_effect=[comments, reviews, threads]
+            ):
+                flags = admission.verify_ready_pr_review(self.root, event, "owner/repository")
+                self.assertEqual(flags["review_complete"], expected)
+        with mock.patch.object(admission, "_gh_json", side_effect=[comments, [formal], [graph(True, True)]]):
+            with self.assertRaisesRegex(ReviewError, "pagination"):
+                admission.verify_ready_pr_review(self.root, event, "owner/repository")
+        comments[0]["body"] = body.replace('"status":"completed"', '"status":"running"')
+        with mock.patch.object(admission, "_gh_json", side_effect=[comments, [formal], [graph(True)]]):
+            self.assertTrue(admission.verify_ready_pr_review(self.root, event, "owner/repository")["review_complete"])
 
     def test_formal_changes_requested_uses_latest_decision_across_pr_history(self) -> None:
         reviews = [
@@ -377,7 +420,7 @@ class FullCheckAdmissionTest(unittest.TestCase):
         comments = [{"user": {"login": admission.TRUSTED_BOT, "type": "Bot"}, "body": completed}]
         reviews = [{"id": 1, "submitted_at": "2026-01-01T00:00:00Z", "commit_id": HEAD, "state": "CHANGES_REQUESTED", "user": {"login": "reviewer"}}]
         threads: dict[str, object] = {
-            "data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": []}}}}
+            "data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
         }
         with (
             mock.patch.object(admission, "git_head", return_value=HEAD),

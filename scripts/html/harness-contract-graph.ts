@@ -4763,7 +4763,7 @@ function ciStaticCommands(
   if (
     source === undefined ||
     createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex") !==
-      "8f4ccaf43eab3d0ea526277cf66cdd3ca72363c577906006ae20d22801db873f"
+      "c41bec4d73e743cd8cba5f8c738a8bd07148ccac8054864ab2a0cd39aa0454a5"
   )
     throw new Error("CI admission wrapper binding differs");
   const equivalent = new Map([
