@@ -105,28 +105,25 @@ fn assert_long_sticky_extent(
     );
     let root = element_box(&mut session, "sticky")?;
     assert_eq!(root.y, expected_root_y, "{display} sticky paint position");
-    assert_box_matches_target(&root, &hit_target(&mut session, "sticky")?, display, "root");
-    let child = element_box(&mut session, "sticky-child")?;
-    assert_box_matches_target(
-        &child,
-        &hit_target(&mut session, "sticky-child")?,
-        display,
-        "child",
-    );
-    click(&mut session, "sticky")?;
-    assert!(
-        session
-            .runtime
-            .node_for_element_id("sticky-root-clicked")
-            .is_some()
-    );
-    click(&mut session, "sticky-child")?;
-    assert!(
-        session
-            .runtime
-            .node_for_element_id("sticky-child-clicked")
-            .is_some()
-    );
+    assert_long_sticky_hit_targets(&mut session, display)
+}
+
+fn assert_long_sticky_hit_targets(
+    session: &mut HtmlInteractiveSession,
+    display: &str,
+) -> Result<(), String> {
+    let expected = [
+        ("sticky", "sticky-root-clicked", "root"),
+        ("sticky-child", "sticky-child-clicked", "child"),
+    ];
+    for (id, _, name) in expected {
+        let bounds = element_box(session, id)?;
+        assert_box_matches_target(&bounds, &hit_target(session, id)?, display, name);
+    }
+    for (id, clicked, _) in expected {
+        click(session, id)?;
+        assert!(session.runtime.node_for_element_id(clicked).is_some());
+    }
     Ok(())
 }
 
