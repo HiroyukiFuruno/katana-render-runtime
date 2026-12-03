@@ -40,6 +40,9 @@ struct DiagnosticSelection {
     family: Option<String>,
 }
 
+#[cfg(not(target_os = "macos"))]
+struct DiagnosticCapture;
+
 fn diagnostic_selection() -> TestResult<DiagnosticSelection> {
     Ok(DiagnosticSelection {
         text: diagnostic_selected_text()?,
@@ -69,7 +72,7 @@ fn diagnostic_report_with_capture(
     session: &HtmlInteractiveSession,
     snapshot: String,
     viewport: HtmlBrowserViewport,
-    _: &(),
+    _: &DiagnosticCapture,
 ) -> serde_json::Value {
     diagnostic_report(session, snapshot, viewport, None, None)
 }
@@ -103,23 +106,9 @@ fn diagnostic_capture_from_selection(
 }
 
 #[cfg(not(target_os = "macos"))]
-fn diagnostic_capture_from_selection(selection: DiagnosticSelection) {
-    diagnostic_capture(
-        selection.text.as_deref(),
-        selection.id.as_deref(),
-        selection.family.as_deref(),
-    );
-}
-
-#[cfg(not(target_os = "macos"))]
-fn diagnostic_capture(
-    selected_text: Option<&str>,
-    selected_svg_text_id: Option<&str>,
-    selected_svg_font_family: Option<&str>,
-) {
-    let _ = selected_text;
-    let _ = selected_svg_text_id;
-    let _ = selected_svg_font_family;
+fn diagnostic_capture_from_selection(selection: DiagnosticSelection) -> DiagnosticCapture {
+    let _ = (selection.text, selection.id, selection.family);
+    DiagnosticCapture
 }
 
 #[cfg(target_os = "macos")]

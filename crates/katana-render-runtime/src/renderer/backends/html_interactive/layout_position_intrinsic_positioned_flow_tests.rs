@@ -44,8 +44,9 @@ fn assert_frame_contains_color(
     let frame = session.latest_frame().ok_or("missing frame")?;
     frame
         .pixels
-        .chunks_exact(RGBA_CHANNEL_COUNT)
-        .any(|pixel| pixel == expected)
+        .as_chunks::<RGBA_CHANNEL_COUNT>()
+        .0
+        .contains(&expected)
         .then_some(())
         .ok_or_else(|| format!("missing pixel color {expected:?}"))
 }
