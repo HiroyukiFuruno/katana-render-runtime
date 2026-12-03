@@ -160,7 +160,7 @@ fn shaped_runs_advance(
 }
 
 #[path = "svg_rasterize_text_shaping_font_runs.rs"]
-mod font_runs;
+pub(super) mod font_runs;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_text_native_html_runs.rs"]
 mod native_html_runs;

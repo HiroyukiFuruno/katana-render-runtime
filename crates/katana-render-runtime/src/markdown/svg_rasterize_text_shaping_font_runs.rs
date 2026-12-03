@@ -2,6 +2,7 @@ use super::{
     FontShape, cached_shaped_run_with_trim, html_font_db_for_measured_text, matching_font_face,
     resolved_font_runs, usvg,
 };
+use crate::markdown::svg_rasterize::font::platform::{PlatformFontStrategy, font_platform};
 
 pub(super) fn advance_runs(
     database: &std::sync::Arc<usvg::fontdb::Database>,
@@ -27,9 +28,7 @@ pub(in crate::markdown::svg_rasterize) fn html_text_font_runs(
     font_weight: u16,
     italic: bool,
 ) -> Option<Vec<(String, String)>> {
-    let database = html_font_db_for_measured_text(font_family, text, font_weight, italic);
-    let base = matching_font_face(&database, font_family, font_weight, italic)?;
-    let runs = resolved_font_runs(&database, base, font_family, text, font_weight, italic);
+    let (database, runs) = resolve_html_runs(text, font_family, font_weight, italic)?;
     runs.into_iter()
         .map(|(face_id, run)| {
             let face = database.face(face_id)?;
@@ -37,4 +36,36 @@ pub(in crate::markdown::svg_rasterize) fn html_text_font_runs(
             Some((family, run))
         })
         .collect()
+}
+
+pub(in crate::markdown::svg_rasterize) fn html_text_paint_runs(
+    text: &str,
+    font_family: &str,
+    font_weight: u16,
+    italic: bool,
+) -> Option<Vec<crate::markdown::svg_rasterize::HtmlPaintFontRun>> {
+    let (database, runs) = resolve_html_runs(text, font_family, font_weight, italic)?;
+    runs.into_iter()
+        .map(|(id, run)| {
+            let family = font_platform().paint_family(database.face(id)?)?;
+            Some(crate::markdown::svg_rasterize::HtmlPaintFontRun::plain(
+                family, run,
+            ))
+        })
+        .collect()
+}
+
+fn resolve_html_runs(
+    text: &str,
+    family: &str,
+    weight: u16,
+    italic: bool,
+) -> Option<(
+    std::sync::Arc<usvg::fontdb::Database>,
+    Vec<(usvg::fontdb::ID, String)>,
+)> {
+    let database = html_font_db_for_measured_text(family, text, weight, italic);
+    let base = matching_font_face(&database, family, weight, italic)?;
+    let runs = resolved_font_runs(&database, base, family, text, weight, italic);
+    Some((database, runs))
 }

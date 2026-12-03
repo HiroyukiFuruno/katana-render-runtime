@@ -1,10 +1,13 @@
-use resvg::usvg::fontdb::{Database, Family, ID};
+use resvg::usvg::fontdb::{Database, FaceInfo, Family, ID};
 #[cfg(not(target_os = "macos"))]
 use resvg::usvg::fontdb::{Query, Style, Weight};
 use std::{collections::BTreeSet, ops::ControlFlow, path::PathBuf};
 
 #[path = "svg_rasterize_html_font_platform_fontconfig.rs"]
 mod fontconfig;
+#[cfg(target_os = "macos")]
+#[path = "svg_rasterize_text_native_html_paint_family.rs"]
+mod paint_family;
 use fontconfig::FontconfigFonts;
 
 /* WHY: CoreTextを先に使う場合も、JDKの書体照会に必要なAppKitを起動時に読み込む。 */
@@ -16,6 +19,10 @@ unsafe extern "C" {}
 pub(in crate::markdown::svg_rasterize) const INTERFACE_BOLD_WEIGHT: u16 = 700;
 
 pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
+    fn paint_family(&self, face: &FaceInfo) -> Option<String> {
+        Some(face.families.first()?.0.clone())
+    }
+
     fn installed_paths(&self, families: &BTreeSet<&str>) -> BTreeSet<PathBuf>;
 
     fn with_temporary_font_objects<T>(&self, operation: impl FnOnce() -> T) -> T {
@@ -120,6 +127,11 @@ struct NativeFonts;
 
 #[cfg(any(windows, target_os = "macos", target_os = "ios"))]
 impl PlatformFontStrategy for NativeFonts {
+    #[cfg(target_os = "macos")]
+    fn paint_family(&self, face: &FaceInfo) -> Option<String> {
+        paint_family::paint_family(face)
+    }
+
     fn installed_paths(&self, families: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
         let paths = self.with_temporary_font_objects(|| super::native_system_font_paths(families));
         if paths.is_empty() {

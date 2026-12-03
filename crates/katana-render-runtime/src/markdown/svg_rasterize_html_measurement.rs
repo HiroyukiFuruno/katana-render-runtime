@@ -35,11 +35,12 @@ impl SvgRasterizeOps {
         if let Some(plan) = text_shaping::NativeHtmlRunPlan::build(text, style) {
             return plan.paint_runs();
         }
-        Self::html_text_font_runs(text, style.family, style.weight, style.italic).map(|runs| {
-            runs.into_iter()
-                .map(|(family, text)| HtmlPaintFontRun::plain(family, text))
-                .collect()
-        })
+        text_shaping::font_runs::html_text_paint_runs(
+            text,
+            style.family,
+            style.weight,
+            style.italic,
+        )
     }
 
     #[cfg(target_os = "macos")]
