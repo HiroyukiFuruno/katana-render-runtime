@@ -940,6 +940,7 @@ describe("fixed native artifact and Python collector bindings", () => {
         "tsconfig.json",
         "scripts/html/harness-contract-policy.json",
         "scripts/hooks/run_parallel_checks.py",
+        "scripts/hooks/full_check_admission.py",
         "scripts/html/harness-contract-cli.ts",
         ".github/workflows/test-and-build.yml",
         ".moon/workspace.yml",
@@ -5292,6 +5293,7 @@ test("Playwright Test boundary returns only owned runner inputs", () => {
     "!execute-local:scripts/html/playwright.config.ts",
     "!execute-local:scripts/html/feature-catalog_test.ts",
     "!execute-local:scripts/html/chrome_badge_metrics_test.ts",
+    "!execute-local:scripts/html/writing_mode_geometry_browser_test.ts",
     "!execute-local:scripts/html/reference-capture_browser_test.ts",
   ]);
 });
@@ -5312,6 +5314,7 @@ test("root Just recipe registers the exact Playwright runner inputs", () => {
       "scripts/html/playwright.config.ts",
       "scripts/html/feature-catalog_test.ts",
       "scripts/html/chrome_badge_metrics_test.ts",
+      "scripts/html/writing_mode_geometry_browser_test.ts",
       "scripts/html/reference-capture_browser_test.ts",
     ]),
   );

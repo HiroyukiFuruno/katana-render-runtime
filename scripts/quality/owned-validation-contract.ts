@@ -157,6 +157,7 @@ const PLAYWRIGHT_MACOS_PRODUCER_TEST =
 const PLAYWRIGHT_TESTS = [
   HTML_FEATURE_CATALOG_TEST,
   "scripts/html/chrome_badge_metrics_test.ts",
+  "scripts/html/writing_mode_geometry_browser_test.ts",
   "scripts/html/reference-capture_browser_test.ts",
   PLAYWRIGHT_GEOMETRY_TEST,
 ];
@@ -204,6 +205,7 @@ export default defineConfig({
   testMatch: [
     "html/feature-catalog_test.ts",
     "html/chrome_badge_metrics_test.ts",
+    "html/writing_mode_geometry_browser_test.ts",
     "html/reference-capture_browser_test.ts",
     "mermaid/reference_svg_geometry_browser_test.ts",
   ],
@@ -2449,7 +2451,7 @@ function playwrightMacosWorkflowRegistered(context: ContractContext): boolean {
         "      - name: Install JavaScript dependencies\n        if: matrix.os != 'windows-latest'",
       ) &&
       workflow.includes(
-        "      - name: Install just\n        uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just\n\n      - name: Install Chrome for the macOS official producer browser test",
+        "      - name: Install just\n        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # just\n\n      - name: Install Chrome for the macOS official producer browser test",
       ) &&
       workflow.includes(
         "      - name: Install Chrome for the macOS official producer browser test\n        if: matrix.platform == 'mac-arm64'\n        run: bunx playwright install chrome chromium",
