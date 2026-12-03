@@ -1,5 +1,6 @@
 use super::super::super::HtmlInteractiveSession;
 use super::super::super::types::ElementBox;
+use super::{box_for, test_error};
 use crate::renderer::backends::html_browser::HtmlBrowserFrame;
 
 const NATIVE_FRAME_FILL: &str = r##"fill="#767676"/>"##;
@@ -8,6 +9,7 @@ const DYNAMIC_BORDER_FRAME: &str =
     r##"rx="9.5" ry="9.5" fill="none" stroke="#767676" stroke-width="2""##;
 const INNER_BORDER_INSET: f32 = 1.0;
 const MAX_DIAGNOSTIC_RECT_FRAGMENTS: usize = 4;
+const FOCUS_RECT_DIAGNOSTIC_DISTANCE: f32 = 5.0;
 pub(super) const NATIVE_FRAME_SAMPLE_OFFSET: u32 = 9;
 
 pub(super) fn native_frame_diagnostic(
@@ -128,4 +130,66 @@ fn control_svg_fragments(svg: &str, element: &ElementBox) -> String {
         .map(|rect| format!("<rect{rect}/>"))
         .collect::<Vec<_>>()
         .join("|")
+}
+
+pub(super) fn assert_focus_outline(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+) -> Result<(), String> {
+    let input = box_for(session, id)?;
+    let frame = session
+        .latest_frame()
+        .ok_or("missing focused input frame")?;
+    let scroll_y = frame.scroll_y;
+    let layout = session.layout().map_err(test_error)?;
+    let outlines = rectangles(&layout.svg)
+        .filter(|rect| rect.contains("fill=\"none\" stroke=\"#005fcc\"") && !rect.contains("rx="))
+        .collect::<Vec<_>>();
+    assert!(
+        outlines
+            .iter()
+            .any(|rect| matches_focus_outline(rect, &input, scroll_y)),
+        "{id} focus outline: {outlines:?}; nearby strokes: {:?}",
+        nearby_strokes(&layout.svg, &input, scroll_y)
+    );
+    Ok(())
+}
+
+fn rectangles(svg: &str) -> impl Iterator<Item = &str> {
+    svg.split("<rect ")
+        .skip(1)
+        .filter_map(|part| part.split_once("/>").map(|(rect, _)| rect))
+}
+
+fn nearby_strokes<'a>(svg: &'a str, input: &ElementBox, scroll_y: f32) -> Vec<&'a str> {
+    rectangles(svg)
+        .filter(|rect| {
+            rect.contains("stroke=")
+                && svg_number(rect, "x")
+                    .is_some_and(|x| (x - input.x).abs() <= FOCUS_RECT_DIAGNOSTIC_DISTANCE)
+                && svg_number(rect, "y").is_some_and(|y| {
+                    (y - (input.y - scroll_y)).abs() <= FOCUS_RECT_DIAGNOSTIC_DISTANCE
+                })
+        })
+        .collect()
+}
+
+fn matches_focus_outline(rect: &str, input: &ElementBox, scroll_y: f32) -> bool {
+    let Some(width) = svg_number(rect, "stroke-width") else {
+        return false;
+    };
+    width > 0.0
+        && svg_number(rect, "x") == Some(input.x - width / 2.0)
+        && svg_number(rect, "y") == Some(input.y - scroll_y - width / 2.0)
+        && svg_number(rect, "width") == Some(input.width + width)
+        && svg_number(rect, "height") == Some(input.height + width)
+}
+
+fn svg_number(rect: &str, name: &str) -> Option<f32> {
+    rect.split_once(&format!("{name}=\""))?
+        .1
+        .split_once('"')?
+        .0
+        .parse()
+        .ok()
 }

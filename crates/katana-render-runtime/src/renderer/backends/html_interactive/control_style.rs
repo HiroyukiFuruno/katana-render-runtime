@@ -1,7 +1,7 @@
 use super::super::html_document::HtmlDocumentNode;
 use super::constants::{BUTTON_UA_BORDER_WIDTH, BUTTON_UA_HORIZONTAL_PADDING};
 use super::document::{attribute, node_text};
-use super::style::{CssBorderStyle, CssStyle};
+use super::style::{CssBorderStyle, CssOutline, CssStyle};
 use super::text_metrics::text_width;
 use crate::markdown::svg_rasterize::SvgRasterizeOps;
 
@@ -80,15 +80,7 @@ mod select_tests;
 
 pub(super) fn input_style(style: &CssStyle, focused: bool) -> CssStyle {
     let mut style = style.clone();
-    if focused
-        && let Some(outline) = &mut style.outline
-        && !outline.style_explicit
-    {
-        outline.style = CssBorderStyle::Solid;
-        if !outline.color_explicit {
-            outline.color = Some("#0969da".to_string());
-        }
-    }
+    apply_input_focus_outline(&mut style, focused);
     style.background = Some(
         style
             .background
@@ -107,6 +99,27 @@ pub(super) fn input_style(style: &CssStyle, focused: bool) -> CssStyle {
         style.border_width = 2.0;
     }
     style
+}
+
+fn apply_input_focus_outline(style: &mut CssStyle, focused: bool) {
+    if focused && style.input_author_frame_override && style.outline.is_none() {
+        style.outline = Some(CssOutline {
+            width: 1.0,
+            style: CssBorderStyle::Solid,
+            style_explicit: true,
+            color: Some("#005fcc".to_string()),
+            color_explicit: true,
+        });
+    }
+    if focused
+        && let Some(outline) = &mut style.outline
+        && !outline.style_explicit
+    {
+        outline.style = CssBorderStyle::Solid;
+        if !outline.color_explicit {
+            outline.color = Some("#0969da".to_string());
+        }
+    }
 }
 
 pub(super) fn visible_details_children(

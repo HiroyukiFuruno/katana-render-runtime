@@ -10,8 +10,8 @@ use crate::renderer::backends::html_browser::{
 mod diagnostics;
 
 use diagnostics::{
-    assert_dynamic_input_frame, dynamic_input_diagnostic, frame_visibility_diagnostic,
-    native_frame_diagnostic, visible_sample_y,
+    assert_dynamic_input_frame, assert_focus_outline, dynamic_input_diagnostic,
+    frame_visibility_diagnostic, native_frame_diagnostic, visible_sample_y,
 };
 
 const VIEWPORT_WIDTH: u32 = 160;
@@ -20,7 +20,6 @@ const RESIZED_VIEWPORT_WIDTH: u32 = 240;
 const DEVICE_SCALE_FACTOR: f32 = 1.0;
 const RGBA_CHANNELS: usize = 4;
 const NATIVE_BORDER: [u8; RGBA_CHANNELS] = [118, 118, 118, 255];
-const FOCUSED_BORDER: [u8; RGBA_CHANNELS] = [9, 105, 218, 255];
 const NATIVE_FILL: [u8; RGBA_CHANNELS] = [255, 255, 255, 255];
 const SCROLL_TO_LAST_INPUT: f32 = 120.0;
 const CONTROL_CENTER_DIVISOR: f32 = 2.0;
@@ -68,7 +67,10 @@ fn author_radius_pixels_are_preserved_before_and_after_focus() -> Result<(), Str
     for id in ["radius-12", "radius-50"] {
         assert_author_radius_pixels(&mut session, id, NATIVE_BORDER)?;
         focus_input(&mut session, id)?;
-        assert_author_radius_pixels(&mut session, id, FOCUSED_BORDER)?;
+        let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
+        assert_eq!(session.focused_input, Some(node_id), "{id} focus target");
+        assert_author_radius_pixels(&mut session, id, NATIVE_BORDER)?;
+        assert_focus_outline(&mut session, id)?;
     }
     Ok(())
 }
@@ -200,7 +202,17 @@ fn assert_author_radius_pixels(
     );
     assert!(
         layout.svg.contains(&expected),
-        "{id} generic radius: {expected}"
+        "{id} generic radius: {expected}; rectangles: {:?}",
+        layout
+            .svg
+            .match_indices("<rect ")
+            .filter_map(|(start, _)| {
+                let rect = &layout.svg[start..];
+                rect.find("/>")
+                    .map(|end| &rect[..end + 2])
+                    .filter(|rect| rect.contains(&format!("rx=\"{radius}\"")))
+            })
+            .collect::<Vec<_>>()
     );
     Ok(())
 }
