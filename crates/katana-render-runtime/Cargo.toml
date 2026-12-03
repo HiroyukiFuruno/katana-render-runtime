@@ -23,14 +23,14 @@ include = [
     "src/markdown/mermaid_renderer/js_runtime_native_width_bbox_trace.js",
     "tests/fixtures/svg/baseline-mixed-fallback.svg",
     "tests/fixtures/svg/baseline-pixel-snap.svg",
-    "vendor/drawio/32.7.4/drawio.min.js.sha256",
-    "vendor/drawio/32.7.4/LICENSE",
+    "vendor/drawio/32.8.0/drawio.min.js.sha256",
+    "vendor/drawio/32.8.0/LICENSE",
     "vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.br",
     "vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.sha256",
     "vendor/mermaid/12.3.0-krr.pr6823.1/LICENSE",
     "vendor/mermaid-zenuml/1.0.1/mermaid-zenuml.min.js.sha256",
     "vendor/plantuml/1.2026.10/plantuml.jar.sha256",
-    "vendor/zenuml-core/4.14.0/zenuml.js.sha256",
+    "vendor/zenuml-core/4.15.2/zenuml.js.sha256",
     "src/markdown/generated/zenuml-runtime-assets.bin.br",
     "src/markdown/drawio_renderer/generated/drawio-resources.bin.br",
 ]
@@ -104,7 +104,7 @@ tracing = { workspace = true }
 ureq = { workspace = true }
 url = { version = "2.5", features = ["serde"] }
 paste = "1.0"
-temporal_capi = { version = "0.2.3", features = ["zoneinfo64"] }
+temporal_capi = { version = "0.2.6", features = ["zoneinfo64"] }
 xmltree = { workspace = true }
 percent-encoding = { workspace = true }
 taffy = { workspace = true }
@@ -124,14 +124,14 @@ nix = { version = "0.32.0", default-features = false, features = ["resource"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
 # 公開済みCPU SDKの最小構成に合わせ、ローカルSkia改変や独自SDKへ依存しない。
-skia-safe = { version = "=0.156.0", default-features = false, features = ["binary-cache", "pdf"] }
+skia-safe = { version = "=0.158.0", default-features = false, features = ["binary-cache", "pdf"] }
 
 [target.'cfg(windows)'.dependencies]
-fontique = { version = "=0.13.0", default-features = false, features = ["system"] }
+fontique = { version = "=0.14.0", default-features = false, features = ["system"] }
 same-file = "=1.0.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-fontique = { version = "=0.13.0", default-features = false, features = ["std"] }
+fontique = { version = "=0.14.0", default-features = false, features = ["std"] }
 objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFString", "CFURL"] }
 objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGPath"] }
@@ -142,7 +142,7 @@ write-fonts = { version = "0.56", default-features = false, features = ["read"] 
 
 [build-dependencies]
 fslock = "0.2"
-gzip-header = "1.0.0"
+gzip-header = "1.1.0"
 home = "0"
 miniz_oxide = "0.9.1"
 sha2 = { workspace = true }
@@ -152,7 +152,7 @@ brotli-decompressor = { workspace = true }
 [dev-dependencies]
 env_logger = { version = "=0.11.12", default-features = false }
 imageproc = { version = "0.27.0", default-features = false }
-rstest = { version = "0.28.0", default-features = false }
+rstest = { version = "0.29.1", default-features = false }
 tempfile = { workspace = true }
 xml = "=1.4.0"
 

@@ -807,6 +807,28 @@ target-build = "=3.0.0"
         with patch.object(freshness, "cargo_registry_latest", return_value="1.9.0"):
             self.assertTrue(freshness.rust_alternate_registries_are_fresh(self.root, dependencies))
 
+    def test_benchmark_baseline_registry_pin_is_retained_only_with_original_checksum(self) -> None:
+        harness = self.root / "scripts/html/performance-harness"
+        harness.mkdir(parents=True)
+        (harness / "Cargo.toml").write_text(
+            '[dependencies]\n'
+            'baseline = { package = "katana-render-runtime", version = "=0.4.23", '
+            'registry = "crates-io", optional = true }\n',
+            encoding="utf-8",
+        )
+        parent = (
+            'version = 4\n[[package]]\nname = "katana-render-runtime"\nversion = "0.4.23"\n'
+            'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+            f'checksum = "{"a" * 64}"\n'
+        ).encode()
+        lock = harness / "Cargo.lock"
+        lock.write_bytes(parent)
+        with patch.object(freshness, "load_pinned_parent_lock", return_value=parent):
+            self.assertEqual(freshness.rust_alternate_registry_dependencies(self.root), [])
+            lock.write_bytes(parent.replace(b"a" * 64, b"b" * 64))
+            with self.assertRaisesRegex(ValueError, "baseline package differs"):
+                freshness.rust_alternate_registry_dependencies(self.root)
+
     def test_alternate_registry_compound_requirement_uses_its_upper_bound(self) -> None:
         (self.root / "Cargo.toml").write_text(
             "[workspace]\nmembers = [\"crates/renderer\"]\n[workspace.dependencies]\n"
@@ -1238,6 +1260,7 @@ target-build = "=3.0.0"
         (self.root / "package.json").write_bytes(current[0])
         (self.root / "bun.lock").write_bytes(current[1])
         with (patch.object(freshness, "V0424_FROZEN_BUN_CURRENT", current_hashes),
+              patch.object(freshness, "verify_moon_version_pins"),
               patch.object(freshness.subprocess, "run") as resolver):
             resolver.return_value.returncode = 0
             self.assertTrue(freshness.js_lock_is_latest_compatible(self.root))
@@ -1246,12 +1269,28 @@ target-build = "=3.0.0"
                 self.assertFalse(freshness._is_verified_frozen_js_resolution(self.root, changed))
             manifest.write_text('[workspace.package]\nversion = "0.4.25"\n', encoding="utf-8")
             self.assertTrue(freshness.js_lock_is_latest_compatible(self.root))
-            self.assertEqual(resolver.call_args.args[0], ["bun", "update", "--latest"])
+            self.assertEqual(resolver.call_args.args[0], ["bun", "update", "--latest", "!@moonrepo/*"])
             resolver.reset_mock()
             (self.root / "bun.lock").write_bytes(b"different lock")
             manifest.unlink()
             self.assertTrue(freshness.js_lock_is_latest_compatible(self.root))
-            self.assertEqual(resolver.call_args.args[0], ["bun", "update", "--latest"])
+            self.assertEqual(resolver.call_args.args[0], ["bun", "update", "--latest", "!@moonrepo/*"])
+
+    def test_pinned_moon_packages_require_matching_workspace_constraint(self) -> None:
+        manifest = b'{"devDependencies":{"@moonrepo/cli":"2.6.5"}}'
+        moon = self.root / ".moon"
+        moon.mkdir()
+        workspace = moon / "workspace.yml"
+        workspace.write_text("versionConstraint: '=2.6.5'\n", encoding="utf-8")
+        packages = [
+            freshness.Package("JavaScript", "@moonrepo/cli", "2.6.5"),
+            freshness.Package("JavaScript", "@moonrepo/core-macos-arm64", "2.6.5"),
+        ]
+        with patch.object(freshness, "js_packages", return_value=packages):
+            freshness.verify_moon_version_pins(self.root, manifest)
+            workspace.write_text("versionConstraint: '=2.6.8'\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Moon versions differ"):
+                freshness.verify_moon_version_pins(self.root, manifest)
 
     def test_cargo_update_dry_run_distinguishes_zero_singular_and_plural_updates(self) -> None:
         cases = {
@@ -1277,7 +1316,13 @@ target-build = "=3.0.0"
              "    Updating crc32fast v1.5.3 -> v1.5.5\n"
              "    Updating flate2 v1.1.10 -> v1.1.11"): True,
             "Locking 1 package to latest compatible version\n"
-            "    Updating crc32fast v1.5.3 -> v1.5.6": False,
+            "    Updating crc32fast v1.5.3 -> v1.5.6": True,
+            "Locking 1 package to latest compatible version\n"
+            "    Updating crc32fast v1.5.3 -> v1.5.7": False,
+            "Locking 1 package to latest compatible version\n"
+            "    Updating image-webp v0.2.4 -> v0.2.5": True,
+            "Locking 1 package to latest compatible version\n"
+            "    Updating image-webp v0.2.4 -> v0.2.6": False,
             "Locking 1 package to latest compatible version\n"
             "    Updating flate2 v1.1.10 -> v1.1.12": False,
             ("Locking 2 packages to latest compatible versions\n"
@@ -1364,7 +1409,8 @@ target-build = "=3.0.0"
         registry = "registry+https://github.com/rust-lang/crates.io-index"
         parent = (
             'version = 4\n[[package]]\nname = "krr-html-performance-harness"\n'
-            'version = "0.1.0"\ndependencies = ["utf8_iter", "crc32fast", "flate2", "smallvec"]\n'
+            'version = "0.1.0"\n'
+            'dependencies = ["utf8_iter", "crc32fast", "flate2", "smallvec", "image-webp"]\n'
             f'[[package]]\nname = "utf8_iter"\nversion = "1.0.4"\nsource = "{registry}"\n'
             f'checksum = "{"a" * 64}"\n'
             f'[[package]]\nname = "crc32fast"\nversion = "1.5.3"\nsource = "{registry}"\n'
@@ -1373,6 +1419,8 @@ target-build = "=3.0.0"
             f'checksum = "{"d" * 64}"\n'
             f'[[package]]\nname = "smallvec"\nversion = "1.16.4"\nsource = "{registry}"\n'
             f'checksum = "{"e" * 64}"\n'
+            f'[[package]]\nname = "image-webp"\nversion = "0.2.4"\nsource = "{registry}"\n'
+            f'checksum = "{"7" * 64}"\n'
         ).encode()
         root_lock = self.root / "Cargo.lock"
         harness_lock = self.root / "scripts/html/performance-harness/Cargo.lock"
@@ -1382,7 +1430,9 @@ target-build = "=3.0.0"
             for lock in (root_lock, harness_lock):
                 lock.write_bytes(parent)
             freshness.verify_current_utf8_iter_retention(self.root)
-            for package, checksum in (("crc32fast", b"b"), ("flate2", b"d"), ("smallvec", b"e")):
+            for package, checksum in (
+                ("crc32fast", b"b"), ("flate2", b"d"), ("smallvec", b"e"), ("image-webp", b"7"),
+            ):
                 changed = parent.replace(checksum * 64, b"c" * 64)
                 for lock in (root_lock, harness_lock):
                     with self.subTest(package=package, lock=lock):
@@ -1521,6 +1571,28 @@ target-build = "=3.0.0"
         self.assertEqual(len(packages), 1)
         self.assertEqual(packages[0].current, "12.2.0")
         self.assertEqual(packages[0].name, "mermaid|https://example.test/runtime")
+
+    def test_mermaid_sankey_hold_requires_verified_package_and_reviewed_upstream(self) -> None:
+        catalog = self.root / "scripts/runtime-assets/runtime-asset-common.ts"
+        catalog.write_text(
+            self.runtime_catalog_source(
+                "12.3.0-krr.pr6823.1",
+                'source: { kind: "patched-upstream", upstreamVersion: "12.3.0", immutableUrl: "https://example.test/patched", provenancePath: "scripts/runtime-assets/mermaid.provenance.json" }',
+            ).replace("https://example.test/runtime", "https://registry.npmjs.org/mermaid/latest"),
+            encoding="utf-8",
+        )
+        path = Path("vendor/mermaid.min.js")
+        retained = self.root / path
+        retained.parent.mkdir()
+        retained.write_bytes(b"verified bundle")
+        digest = hashlib.sha256(retained.read_bytes()).hexdigest()
+        with patch.object(freshness, "MERMAID_SANKEY_PATCH_INPUTS", {path: digest}):
+            package, = freshness.runtime_assets(self.root)
+            self.assertFalse(freshness.is_stale(package, "12.4.1"))
+            self.assertTrue(freshness.is_stale(package, "12.4.2"))
+            retained.write_bytes(b"changed bundle")
+            changed, = freshness.runtime_assets(self.root)
+            self.assertTrue(freshness.is_stale(changed, "12.4.1"))
 
     def test_runtime_asset_catalog_is_parsed_without_execution(self) -> None:
         catalog = self.root / "scripts/runtime-assets/runtime-asset-common.ts"

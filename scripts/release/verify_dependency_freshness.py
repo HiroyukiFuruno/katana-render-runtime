@@ -37,6 +37,7 @@ try:
     from html_performance_harness_dependency_closure import (
         RETAINED_UTF8_ITER_VERSION,
         _harness_closure,
+        _raw_packages,
         load_pinned_parent_lock,
         verify_harness_closure,
         verify_utf8_iter_retention,
@@ -66,7 +67,9 @@ UTF8_ITER_RETENTION_CHANGES = {
 }
 SINGLE_PACKAGE_RETENTION_CHANGES = {
     ("Updating", "crc32fast", "1.5.3", "1.5.5"),
+    ("Updating", "crc32fast", "1.5.3", "1.5.6"),
     ("Updating", "flate2", "1.1.10", "1.1.11"),
+    ("Updating", "image-webp", "0.2.4", "0.2.5"),
     ("Updating", "smallvec", "1.16.4", "1.16.5"),
     ("Updating", "smallvec", "1.16.4", "1.16.6"),
 }
@@ -103,6 +106,14 @@ V0424_FROZEN_RUNTIME_CURRENT = {
     Path("crates/katana-render-runtime/vendor/mathjax/4.1.3/tex-svg.js.sha256"): "d124370804cea655570d714ff771e3466555ed0903b6823744baf2c45175eaf7",
     # PlantUML本体はこのチェックサムを照合して取得する。
     Path("crates/katana-render-runtime/vendor/plantuml/1.2026.10/plantuml.jar.sha256"): "69f3f9bd9e171f1fa2d6ae39c9e354f87a36b836d9aee161b4b29a14ff495eb3",
+}
+MERMAID_SANKEY_PATCH_INPUTS = {
+    Path("crates/katana-render-runtime/vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js"):
+        "2c1ab92dfbd9149c5eec9c1f9c18999063b1721ad7868163ea3f4fe4e9231eaf",
+    Path("crates/katana-render-runtime/vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.br"):
+        "04fb90054bedc238f3dd62e02d0612d9e0ab7dfee68304e4eb3530fe54a556a1",
+    Path("scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.provenance.json"):
+        "9f20ef4829baa1b7100db20a489adb412b938ff5def6d8e944263561021b7b83",
 }
 LOCK_CHANGE_RE = re.compile(
     r"^\s+(Adding|Updating|Removing|Downgrading) ([A-Za-z0-9_-]+) v([^\s]+)"
@@ -190,6 +201,7 @@ class Package:
     cargo_requirement: str | None = None
     skia_hold_candidate: bool = False
     ast_lint_hold_candidate: bool = False
+    mermaid_sankey_hold_candidate: bool = False
 
 
 @dataclass(frozen=True)
@@ -834,6 +846,10 @@ def rust_manifest_dependencies(root: Path, coupled_skrifa_manifest: Path | None 
                                             "features": ["resource"]}
                         and _verified_harness_nix_retention(root)):
                     continue
+                if (manifest == root / KRR_SKRIFA_MANIFEST and scope == "dependencies"
+                        and declared_name == "image-webp" and declaration == "0.2.4"):
+                    verify_current_utf8_iter_retention(root)
+                    continue
                 if (
                     coupled_manifest is not None
                     and manifest.resolve() == coupled_manifest
@@ -890,6 +906,17 @@ def rust_manifest_dependencies(root: Path, coupled_skrifa_manifest: Path | None 
     return sorted(dependencies_by_version.values(), key=lambda package: (package.name, Version.parse(package.current)))
 
 
+def verify_retained_harness_baseline(root: Path) -> None:
+    lock = root / "scripts/html/performance-harness/Cargo.lock"
+    if lock.is_symlink() or not lock.is_file():
+        raise ValueError("HTML performance harness Cargo.lock is unavailable")
+    identity = ("katana-render-runtime", "0.4.23", "registry+https://github.com/rust-lang/crates.io-index")
+    expected = _raw_packages(load_pinned_parent_lock(root)).get(identity)
+    actual = _raw_packages(lock.read_bytes()).get(identity)
+    if expected is None or actual is None or expected[0] != actual[0]:
+        raise ValueError("HTML performance harness baseline package differs from the immutable parent")
+
+
 def rust_alternate_registry_dependencies(root: Path) -> list[AlternateRegistryDependency]:
     """Return direct requirements resolved through named Cargo registries."""
     dependencies: dict[tuple[str, str, str, int | None, str | None, str | None], AlternateRegistryDependency] = {}
@@ -913,6 +940,12 @@ def rust_alternate_registry_dependencies(root: Path) -> list[AlternateRegistryDe
                     continue
                 registry = declaration.get("registry")
                 if registry is None:
+                    continue
+                if (manifest == root / "scripts/html/performance-harness/Cargo.toml"
+                        and declarations is payload.get("dependencies") and declared_name == "baseline"
+                        and declaration == {"package": "katana-render-runtime", "version": "=0.4.23",
+                                            "registry": "crates-io", "optional": True}):
+                    verify_retained_harness_baseline(root)
                     continue
                 if not isinstance(registry, str) or not registry:
                     raise ValueError(f"invalid Rust dependency registry in {manifest}: {declared_name}")
@@ -1091,12 +1124,13 @@ def js_lock_is_latest_compatible(root: Path) -> bool:
     if _is_verified_frozen_js_resolution(root, current):
         print("Verified JavaScript dependencies retained for the frozen v0.4.24 candidate.")
         return True
+    verify_moon_version_pins(root, current[0])
     with tempfile.TemporaryDirectory() as temporary_directory:
         candidate = Path(temporary_directory)
         for source in (package, lock):
             shutil.copy2(source, candidate / source.name)
         completed = subprocess.run(
-            ["bun", "update", "--latest"], cwd=candidate, check=False,
+            ["bun", "update", "--latest", "!@moonrepo/*"], cwd=candidate, check=False,
             capture_output=True, text=True,
             timeout=120,
         )
@@ -1104,6 +1138,18 @@ def js_lock_is_latest_compatible(root: Path) -> bool:
             raise ValueError(f"bun update failed: {completed.stderr.strip()}")
         proposed = ((candidate / package.name).read_bytes(), (candidate / lock.name).read_bytes())
         return current == proposed
+
+
+def verify_moon_version_pins(root: Path, manifest: bytes) -> None:
+    moon_packages = [package for package in js_packages(root) if package.name.startswith("@moonrepo/")]
+    if not moon_packages:
+        return
+    version = json.loads(manifest).get("devDependencies", {}).get("@moonrepo/cli")
+    workspace = (root / ".moon/workspace.yml").read_text(encoding="utf-8")
+    constraints = re.findall(r"(?m)^versionConstraint:\s*['\"]=([^'\"]+)['\"]\s*$", workspace)
+    if (not isinstance(version, str) or constraints != [version]
+            or any(package.current != version for package in moon_packages)):
+        raise ValueError("Moon versions differ between package.json, bun.lock and workspace.yml")
 
 
 def runtime_assets(root: Path) -> list[Package]:
@@ -1154,7 +1200,15 @@ def runtime_assets(root: Path) -> list[Package]:
         if kind in seen_kinds:
             raise ValueError("runtime asset catalog AST CLI returned duplicate asset kinds")
         seen_kinds.add(kind)
-        assets.append(Package("Runtime asset", f"{kind}|{latest_url}", version))
+        patched_sankey = (
+            kind == "mermaid" and version == "12.3.0"
+            and latest_url == "https://registry.npmjs.org/mermaid/latest"
+            and _has_exact_frozen_inputs(root, MERMAID_SANKEY_PATCH_INPUTS)
+        )
+        assets.append(Package(
+            "Runtime asset", f"{kind}|{latest_url}", version,
+            mermaid_sankey_hold_candidate=patched_sankey,
+        ))
     return assets
 
 
@@ -1236,6 +1290,9 @@ def is_stale(package: Package, resolved_version: str) -> bool:
         return False
     # 0.5.4と0.5.5は同じ160件の長さ診断で現行のASTゲートに失敗した。
     if package.ast_lint_hold_candidate and resolved_version in {"0.5.4", "0.5.5"}:
+        return False
+    # Mermaid 12.4.1に#6823のUnicode Sankey lexer修正が含まれないため、検証済みのpatch版を保持する。
+    if package.mermaid_sankey_hold_candidate and resolved_version == "12.4.1":
         return False
     current = Version.parse(package.current)
     resolved = Version.parse(resolved_version)
