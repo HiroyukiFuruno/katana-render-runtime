@@ -44,3 +44,13 @@ fn explicit_break_survives_nowrap_and_discards_pending_space() -> Result<(), Str
     assert!((p[1].1 - p[0].1).abs() < 1.0, "{p:?}");
     Ok(())
 }
+
+#[test]
+fn sideways_word_spacing_uses_the_font_advance() -> Result<(), String> {
+    let style = "text-orientation:sideways";
+    let adjacent = positions("<span id=a>AB</span><span id=b>C</span>", style)?;
+    let spaced = positions("<span id=a>A B </span><span id=b>C</span>", style)?;
+    assert_eq!(spaced[0].0, spaced[1].0, "{spaced:?}");
+    assert!(spaced[1].1 - spaced[0].1 > adjacent[1].1 - adjacent[0].1);
+    Ok(())
+}

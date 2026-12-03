@@ -41,6 +41,20 @@ fn valid_declarations_are_preserved_for_typed_computed_style() {
 }
 
 #[test]
+fn functional_padding_values_remain_cascade_candidates() {
+    for value in [
+        "var(--gap)",
+        "min(1px,2px)",
+        "max(1px,2px)",
+        "clamp(1px,2px,3px)",
+    ] {
+        let declarations = parse_declarations(&format!("padding-top:{value}"));
+        assert_eq!(declarations.len(), 1, "{value}");
+        assert_eq!(declarations[0].value, value);
+    }
+}
+
+#[test]
 fn parse_box_shorthand_is_expanded_into_longhands() {
     let declarations = parse_declarations(
         "padding: 4px 5px 6px 7px; margin: 10px 20px; margin-top: 30px; padding: 1px 2px 3px 4px 5px;",

@@ -72,6 +72,16 @@ fn is_supported_color_function(value: &str) -> bool {
 mod tests {
     use super::CssStyle;
 
+    #[test]
+    fn input_color_guard_distinguishes_css_wide_keywords_and_functions() {
+        for keyword in ["inherit", "INITIAL", "unset", "revert", "revert-layer"] {
+            assert!(super::is_css_wide_keyword(keyword));
+        }
+        assert!(!super::is_supported_color_function("invalid"));
+        assert!(super::is_supported_color_function("rgb(invalid)"));
+        assert!(!super::is_supported_color_function("unknown(invalid)"));
+    }
+
     fn input_style(source: &str) -> CssStyle {
         let mut style = CssStyle::browser_default();
         style.apply_input_frame_author_override(Some(source));

@@ -15,6 +15,14 @@ fn focus_visible_outline_longhands_keep_focus_ring_and_explicit_none() -> TestRe
             "outline-width:5px",
             Some("stroke=\"#0969da\" stroke-width=\"5\""),
         ),
+        (
+            "outline:2px dashed #2878c8",
+            Some("stroke-width=\"2\" stroke-dasharray=\"6 6\""),
+        ),
+        (
+            "outline:2px dotted #2878c8",
+            Some("stroke-width=\"2\" stroke-dasharray=\"2 2\""),
+        ),
         ("outline-style:none", None),
         ("outline:none", None),
     ] {

@@ -23,3 +23,32 @@ fn resolved_margin(value: Option<CssTaffyLengthAuto>, fallback: f32, inline_size
         Some(CssTaffyLengthAuto::Auto) | None => fallback,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssLength, CssTaffyLengthAuto, resolved_margin};
+
+    #[test]
+    fn margin_overrides_resolve_pixels_percent_and_auto() {
+        assert_eq!(
+            resolved_margin(
+                Some(CssTaffyLengthAuto::Length(CssLength::Px(8.0))),
+                3.0,
+                200.0
+            ),
+            8.0
+        );
+        assert_eq!(
+            resolved_margin(
+                Some(CssTaffyLengthAuto::Length(CssLength::Percent(0.1))),
+                3.0,
+                200.0
+            ),
+            20.0
+        );
+        assert_eq!(
+            resolved_margin(Some(CssTaffyLengthAuto::Auto), 3.0, 200.0),
+            3.0
+        );
+    }
+}

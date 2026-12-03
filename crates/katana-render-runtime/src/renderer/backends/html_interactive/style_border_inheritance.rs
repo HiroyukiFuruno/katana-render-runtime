@@ -94,3 +94,33 @@ impl CssStyle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssBorderStyle, CssStyle};
+
+    #[test]
+    fn inherited_sides_resolve_edge_overrides_and_current_color() {
+        let mut parent = CssStyle::browser_default();
+        parent.border_width = 3.0;
+        parent.border_style = CssBorderStyle::Solid;
+        parent.border = None;
+        parent.color = "#123456".to_string();
+        parent.border_right_width = Some(7.0);
+        parent.border_bottom_style = Some(CssBorderStyle::Dashed);
+        parent.border_left_color = Some("#abcdef".to_string());
+        let mut child = CssStyle::browser_default();
+        for side in ["top", "right", "bottom", "left"] {
+            assert!(child.apply_inherited_border_declaration(
+                &format!("border-{side}"),
+                "inherit",
+                &parent
+            ));
+        }
+        assert_eq!(child.border_top_width, Some(3.0));
+        assert_eq!(child.border_right_width, Some(7.0));
+        assert_eq!(child.border_bottom_style, Some(CssBorderStyle::Dashed));
+        assert_eq!(child.border_top_color.as_deref(), Some("#123456"));
+        assert_eq!(child.border_left_color.as_deref(), Some("#abcdef"));
+    }
+}

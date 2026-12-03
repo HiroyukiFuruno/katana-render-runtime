@@ -202,17 +202,7 @@ fn assert_author_radius_pixels(
     );
     assert!(
         layout.svg.contains(&expected),
-        "{id} generic radius: {expected}; rectangles: {:?}",
-        layout
-            .svg
-            .match_indices("<rect ")
-            .filter_map(|(start, _)| {
-                let rect = &layout.svg[start..];
-                rect.find("/>")
-                    .map(|end| &rect[..end + 2])
-                    .filter(|rect| rect.contains(&format!("rx=\"{radius}\"")))
-            })
-            .collect::<Vec<_>>()
+        "{id} generic radius: {expected}"
     );
     Ok(())
 }

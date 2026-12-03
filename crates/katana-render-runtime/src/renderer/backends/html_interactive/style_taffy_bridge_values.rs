@@ -43,3 +43,26 @@ impl CssStyle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssLength, CssStyle, CssTaffyLengthAuto};
+
+    #[test]
+    fn bridge_margin_preserves_auto_and_signed_lengths() {
+        let style = CssStyle::browser_default();
+        assert_eq!(
+            style.bridge_margin_value("AUTO"),
+            Some(CssTaffyLengthAuto::Auto)
+        );
+        assert_eq!(
+            style.bridge_margin_value("-25%"),
+            Some(CssTaffyLengthAuto::Length(CssLength::Percent(-0.25)))
+        );
+        assert_eq!(
+            style.bridge_margin_value("-2px"),
+            Some(CssTaffyLengthAuto::Length(CssLength::Px(-2.0)))
+        );
+        assert_eq!(style.bridge_margin_value("bad"), None);
+    }
+}

@@ -4,6 +4,11 @@ const UA_BORDER_WIDTH: f32 = 1.0;
 const PARENT_COLOR: &str = "#cc0000";
 
 #[test]
+fn select_honors_author_border_width_longhand() {
+    assert_eq!(styled_select("border-width:4px").border_width, 4.0);
+}
+
+#[test]
 fn select_keeps_untouched_ua_edges_for_a_single_side_width() {
     let style = styled_select("border-top-width:4px");
 

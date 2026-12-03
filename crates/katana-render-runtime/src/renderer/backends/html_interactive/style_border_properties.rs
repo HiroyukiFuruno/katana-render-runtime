@@ -196,6 +196,19 @@ fn border_colors(value: &str) -> Option<[String; BORDER_EDGE_COUNT]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn border_color_shorthand_expands_two_and_three_sides() {
+        let two = super::border_colors("red blue");
+        let three = super::border_colors("red blue green");
+        assert_eq!(
+            two,
+            Some(["red", "blue", "red", "blue"].map(str::to_string))
+        );
+        assert_eq!(
+            three,
+            Some(["red", "blue", "green", "blue"].map(str::to_string))
+        );
+    }
     use super::super::CssStyle;
     use crate::renderer::backends::html_interactive::style::CssBorderStyle;
 

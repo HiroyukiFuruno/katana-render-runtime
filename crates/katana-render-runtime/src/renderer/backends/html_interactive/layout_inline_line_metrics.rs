@@ -81,4 +81,26 @@ mod tests {
         metrics.add_text("visible text", &CssStyle::browser_default());
         assert!(metrics.height().is_some_and(|height| height > 0.0));
     }
+
+    #[test]
+    fn normal_strut_uses_parent_font_metrics_when_child_text_is_smaller() {
+        let parent = CssStyle {
+            font_size: 24.0,
+            normal_line_height: true,
+            ..CssStyle::browser_default()
+        };
+        let mut metrics = InlineLineMetrics::default();
+        metrics.add_strut(&parent);
+        let parent_height = metrics.height();
+        assert!(parent_height.is_some_and(|height| height >= parent.font_size));
+
+        let child = CssStyle {
+            font_size: 8.0,
+            line_height: 10.0,
+            normal_line_height: false,
+            ..CssStyle::browser_default()
+        };
+        metrics.add_text("small", &child);
+        assert_eq!(metrics.height(), parent_height);
+    }
 }

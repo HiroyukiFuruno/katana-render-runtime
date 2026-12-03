@@ -264,6 +264,37 @@ mod tests {
     }
 
     #[test]
+    fn sticky_render_keeps_auto_and_explicit_height_in_flow() {
+        let parent = parent_style();
+        for extra_style in ["", ";height:180px"] {
+            let node = HtmlDocumentNode::Element {
+                node_id: 1,
+                tag: "div".into(),
+                attributes: vec![(
+                    "style".into(),
+                    format!("position:sticky;top:0;width:100px{extra_style}"),
+                )],
+                children: vec![HtmlDocumentNode::Element {
+                    node_id: 2,
+                    tag: "div".into(),
+                    attributes: vec![("style".into(), "height:180px".into())],
+                    children: Vec::new(),
+                }],
+            };
+            let mut renderer = renderer(600.0);
+            renderer.push_containing_block(containing_block(900.0));
+            let layout = LayoutContext::new(0.0, 0.0, 200.0, &parent, DetailsContext::NONE);
+            assert_eq!(
+                renderer.render_node_with_layout_context(&node, layout),
+                180.0
+            );
+            assert!(renderer.element_boxes.iter().any(|element| {
+                element.node_id == 1 && element.y == 600.0 && element.height == 180.0
+            }));
+        }
+    }
+
+    #[test]
     fn auto_height_sticky_measures_balanced_multicolumn_content() {
         let parent = parent_style();
         let style = CssStyle::from_attributes(

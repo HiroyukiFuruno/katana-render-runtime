@@ -189,8 +189,36 @@ mod tests {
     use super::MarginValue;
     use super::expand_box_values;
     use super::expand_margin_values;
+    use super::{CssLength, CssStyle, CssTaffyLengthAuto};
 
     type BoxShorthandCase<'a> = (&'a [i32], Option<[i32; 4]>);
+
+    #[test]
+    fn percentage_padding_and_margin_keep_taffy_overrides() {
+        let mut style = CssStyle::browser_default();
+        assert!(style.apply_padding("10% 20%"));
+        assert_eq!(
+            style.taffy_box_overrides.padding[0],
+            Some(CssLength::Percent(0.1))
+        );
+        assert!(style.apply_padding_side(1, "25%"));
+        assert_eq!(
+            style.taffy_box_overrides.padding[1],
+            Some(CssLength::Percent(0.25))
+        );
+        assert!(!style.apply_padding_side(2, "invalid"));
+        style.apply_margin_property("margin", "auto 10%");
+        assert!(style.margin_top_auto);
+        assert_eq!(
+            style.taffy_box_overrides.margin[1],
+            Some(CssTaffyLengthAuto::Length(CssLength::Percent(0.1)))
+        );
+        style.apply_margin_property("margin-left", "25%");
+        assert_eq!(
+            style.taffy_box_overrides.margin[3],
+            Some(CssTaffyLengthAuto::Length(CssLength::Percent(0.25)))
+        );
+    }
 
     #[test]
     fn box_shorthand_expands_zero_through_five_values() {

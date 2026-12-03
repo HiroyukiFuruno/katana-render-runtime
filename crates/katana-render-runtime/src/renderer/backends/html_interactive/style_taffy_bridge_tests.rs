@@ -1,8 +1,13 @@
+use super::{
+    CssLength, CssPosition, CssTaffyLengthAuto, block_dimension, block_length_percentage_auto,
+    dimension, margin, padding, position,
+};
 use crate::renderer::backends::html_interactive::style::CssStyle;
 use taffy::style::{
     BoxSizing, ExpandedDimension, ExpandedLengthPercentage, ExpandedLengthPercentageAuto, Position,
     Style,
 };
+use taffy::style::{Dimension, LengthPercentage, LengthPercentageAuto};
 
 fn style(source: &str) -> CssStyle {
     CssStyle::from_attributes(
@@ -207,5 +212,28 @@ fn bridge_preserves_px_block_min_and_max_sizes() {
     assert_eq!(
         taffy.max_size.height.expand(),
         ExpandedLengthPercentageAuto::Length(80.0)
+    );
+}
+
+#[test]
+fn taffy_bridge_preserves_positions_and_explicit_lengths() {
+    assert_eq!(position(CssPosition::Relative), Position::Relative);
+    assert_eq!(position(CssPosition::Sticky), Position::Sticky);
+    assert_eq!(dimension(None, true), Dimension::min_content());
+    assert_eq!(
+        block_dimension(Some(CssLength::Px(12.0)), None),
+        Dimension::length(12.0)
+    );
+    assert_eq!(
+        block_length_percentage_auto(Some(CssLength::Px(12.0)), None),
+        LengthPercentageAuto::length(12.0)
+    );
+    assert_eq!(
+        margin(Some(CssTaffyLengthAuto::Auto), 5.0, false),
+        LengthPercentageAuto::auto()
+    );
+    assert_eq!(
+        padding(Some(CssLength::Px(7.0)), 5.0),
+        LengthPercentage::length(7.0)
     );
 }

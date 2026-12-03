@@ -47,3 +47,18 @@ fn resolved_padding(value: Option<CssLength>, fallback: f32, inline_size: f32) -
         None => fallback,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssLength, resolved_padding};
+
+    #[test]
+    fn padding_overrides_resolve_pixels_percent_and_fallback() {
+        assert_eq!(resolved_padding(Some(CssLength::Px(8.0)), 3.0, 200.0), 8.0);
+        assert_eq!(
+            resolved_padding(Some(CssLength::Percent(0.1)), 3.0, 200.0),
+            20.0
+        );
+        assert_eq!(resolved_padding(None, 3.0, 200.0), 3.0);
+    }
+}

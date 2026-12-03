@@ -34,6 +34,14 @@ fn sideways_text_rotates_whole_shaped_run_and_tracks_scroll() {
     assert!(renderer.svg.contains("id=\"krr-html-text-1\""));
 }
 
+#[test]
+fn empty_vertical_run_does_not_emit_a_text_node() {
+    let mut renderer = renderer();
+    let initial = renderer.svg.clone();
+    renderer.paint_vertical_text("", CENTER_X, TOP_Y, &CssStyle::browser_default(), true);
+    assert_eq!(renderer.svg, initial);
+}
+
 fn renderer() -> HtmlLayoutRenderer {
     let viewport = HtmlBrowserViewport {
         width: VIEWPORT_WIDTH,

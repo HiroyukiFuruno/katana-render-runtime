@@ -31,3 +31,31 @@ pub(super) fn oriented_runs(text: &str, orientation: CssTextOrientation) -> Vec<
     runs.push((&text[start..], rotated));
     runs
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssTextOrientation, oriented_runs};
+
+    #[test]
+    fn vertical_orientation_preserves_combining_marks_and_mixed_scripts() {
+        let text = "A\u{0301}B漢字C";
+        assert_eq!(
+            oriented_runs(text, CssTextOrientation::Mixed),
+            vec![
+                ("A\u{0301}B", true),
+                ("漢", false),
+                ("字", false),
+                ("C", true)
+            ]
+        );
+        assert_eq!(
+            oriented_runs(text, CssTextOrientation::Sideways),
+            vec![(text, true)]
+        );
+        assert_eq!(
+            oriented_runs("A\u{0301}漢", CssTextOrientation::Upright),
+            vec![("A\u{0301}", false), ("漢", false)]
+        );
+        assert!(oriented_runs("", CssTextOrientation::Mixed).is_empty());
+    }
+}
