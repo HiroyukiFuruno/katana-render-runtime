@@ -5,6 +5,7 @@ use super::super::types::{ElementRenderContext, LayoutContext};
 use super::intrinsic::{self, PositionedIntrinsicWidths};
 use super::intrinsic_geometry::{
     stretches_block_axis, supports_intrinsic_positioning, used_border_box_from_taffy,
+    uses_static_block_position,
 };
 use super::taffy::{self, PositionedLeafLayout};
 
@@ -60,8 +61,12 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         style: &CssStyle,
     ) -> Option<PositionedLeafLayout> {
-        let (taffy_style, intrinsic) = positioned_inputs(element, style)?;
+        let (mut taffy_style, intrinsic) = positioned_inputs(element, style)?;
         let containing = self.positioning_containing_block(style.position);
+        if uses_static_block_position(style) {
+            /* WHY: Taffy の単独ノードには元のフロー位置がないため、先に座標を渡す。 */
+            taffy_style.inset.top = ::taffy::style_helpers::length(layout.y - containing.y);
+        }
         let first = taffy::positioned_leaf_layout(taffy_style.clone(), containing, intrinsic)?;
         (style.height.is_some()
             || style.taffy_box_overrides.block_size[0].is_some()

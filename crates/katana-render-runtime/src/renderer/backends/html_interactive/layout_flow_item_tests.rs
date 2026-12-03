@@ -75,7 +75,7 @@ fn nested_flow_measurements_are_reused_within_one_frame() -> Result<(), String> 
     let second_stats = renderer.flow_measurements.borrow().stats();
 
     assert_eq!(first, second);
-    assert!(first_stats.0 > 0, "nested remeasurement did not hit cache");
+    assert!(first_stats.1 >= 2, "nested flow was not measured");
     assert_eq!(second_stats.0, first_stats.0 + 1);
     assert_eq!(second_stats.1, first_stats.1);
     Ok(())

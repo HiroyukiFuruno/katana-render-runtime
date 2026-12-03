@@ -79,15 +79,12 @@ impl HtmlLayoutRenderer {
             .zip(items)
             .map(|(&node, item)| {
                 let (width, item_layout) = flow_measurement_layout(tree, node, layout);
-                self.measure_flow_item_height(item, width, item_layout, list_mode)
-                    .map(|height| {
-                        let mut css_style =
-                            item_style(item, layout.style, layout.width, items.len());
-                        if let Some(padding) = item_layout.resolved_padding {
-                            css_style.apply_resolved_padding(padding);
-                        }
-                        (node, css_style, height)
-                    })
+                let mut css_style = item_style(item, layout.style, layout.width, items.len());
+                if let Some(padding) = item_layout.resolved_padding {
+                    css_style.apply_resolved_padding(padding);
+                }
+                self.measure_flow_item_height(item, width, item_layout, &css_style, list_mode)
+                    .map(|height| (node, css_style, height))
             })
             .collect()
     }

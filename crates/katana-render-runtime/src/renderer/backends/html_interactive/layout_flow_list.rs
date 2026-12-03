@@ -27,9 +27,11 @@ impl HtmlLayoutRenderer {
         item: &HtmlDocumentNode,
         width: f32,
         layout: LayoutContext<'_>,
+        style: &CssStyle,
         list_mode: bool,
     ) -> Result<f32, String> {
         self.measure_flow_node_height_with_layout(item, width, layout, list_mode)
+            .map(|height| (height - style.margin_top - style.margin_bottom).max(0.0))
     }
 
     pub(super) fn build_flow_nodes(
@@ -66,7 +68,7 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         list_mode: bool,
     ) -> Result<taffy::tree::NodeId, String> {
-        self.measure_flow_item_height(item, measure_width, layout, list_mode)
+        self.measure_flow_item_height(item, measure_width, layout, &item_style, list_mode)
             .and_then(|height| {
                 tree.new_leaf(leaf_style_for_flow(
                     item_style,

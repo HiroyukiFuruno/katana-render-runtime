@@ -38,6 +38,11 @@ pub(super) fn stretches_block_axis(style: &CssStyle) -> bool {
     explicit_inset(style, TOP, style.inset_top) && explicit_inset(style, BOTTOM, style.inset_bottom)
 }
 
+pub(super) fn uses_static_block_position(style: &CssStyle) -> bool {
+    !explicit_inset(style, TOP, style.inset_top)
+        && !explicit_inset(style, BOTTOM, style.inset_bottom)
+}
+
 fn explicit_inset(style: &CssStyle, index: usize, fallback: Option<f32>) -> bool {
     fallback.is_some()
         || matches!(
