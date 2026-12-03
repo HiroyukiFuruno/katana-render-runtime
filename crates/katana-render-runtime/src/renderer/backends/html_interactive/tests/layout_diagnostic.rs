@@ -136,16 +136,6 @@ fn diagnostic_glyph_route(
     capture.as_ref().map(|scope| scope.route_projection())
 }
 
-#[cfg(not(target_os = "macos"))]
-fn diagnostic_glyph_route(_: &()) -> Option<serde_json::Value> {
-    None
-}
-
-#[cfg(not(target_os = "macos"))]
-fn diagnostic_glyph_paint(_: &()) -> Option<serde_json::Value> {
-    None
-}
-
 fn diagnostic_selected_text() -> TestResult<Option<String>> {
     let Ok(text) = std::env::var("KRR_HTML_LAYOUT_DIAGNOSTIC_TEXT") else {
         return Ok(None);
