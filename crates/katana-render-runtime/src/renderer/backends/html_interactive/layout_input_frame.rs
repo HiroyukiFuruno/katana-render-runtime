@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn native_input_frame_uses_the_measured_inset_corner_pair() {
-        assert!(NATIVE_INPUT_RADIUS > NATIVE_INPUT_INNER_RADIUS);
+        const { assert!(NATIVE_INPUT_RADIUS > NATIVE_INPUT_INNER_RADIUS) };
         assert_eq!(
             NATIVE_INPUT_RADIUS - NATIVE_INPUT_INNER_RADIUS,
             NATIVE_INPUT_INSET

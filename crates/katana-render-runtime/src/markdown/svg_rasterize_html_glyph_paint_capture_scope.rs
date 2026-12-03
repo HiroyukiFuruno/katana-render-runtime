@@ -19,17 +19,21 @@ impl Scope {
     }
 
     pub(in crate::markdown::svg_rasterize) fn enter_for_text(text: &str) -> Self {
-        let mut snapshot = Snapshot::default();
-        snapshot.target_text = Some(text.to_owned());
+        let snapshot = Snapshot {
+            target_text: Some(text.to_owned()),
+            ..Snapshot::default()
+        };
         Self {
             previous: ACTIVE.with(|active| active.replace(Some(snapshot))),
         }
     }
 
     pub(in crate::markdown::svg_rasterize) fn enter_for_svg_text(text: &str, id: &str) -> Self {
-        let mut snapshot = Snapshot::default();
-        snapshot.target_text = Some(text.to_owned());
-        snapshot.target_text_id = Some(id.to_owned());
+        let snapshot = Snapshot {
+            target_text: Some(text.to_owned()),
+            target_text_id: Some(id.to_owned()),
+            ..Snapshot::default()
+        };
         Self {
             previous: ACTIVE.with(|active| active.replace(Some(snapshot))),
         }
@@ -40,10 +44,12 @@ impl Scope {
         id: &str,
         family: &str,
     ) -> Self {
-        let mut snapshot = Snapshot::default();
-        snapshot.target_text = Some(text.to_owned());
-        snapshot.target_text_id = Some(id.to_owned());
-        snapshot.target_font_family = Some(family.to_owned());
+        let snapshot = Snapshot {
+            target_text: Some(text.to_owned()),
+            target_text_id: Some(id.to_owned()),
+            target_font_family: Some(family.to_owned()),
+            ..Snapshot::default()
+        };
         Self {
             previous: ACTIVE.with(|active| active.replace(Some(snapshot))),
         }

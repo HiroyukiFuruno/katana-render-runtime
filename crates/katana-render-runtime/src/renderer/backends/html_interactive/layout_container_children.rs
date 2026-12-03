@@ -4,6 +4,14 @@ use super::super::style::CssStyle;
 use super::super::types::{DetailsContext, LayoutContext};
 use super::helpers::ContainerGeometry;
 
+pub(super) struct ChildFlowOptions<'a> {
+    pub(super) style: &'a CssStyle,
+    pub(super) details: DetailsContext,
+    pub(super) available_height: Option<f32>,
+    pub(super) ordered_list: Option<bool>,
+    pub(super) static_flow_offset: (f32, f32),
+}
+
 impl HtmlLayoutRenderer {
     pub(super) fn render_container_children_for_auto_measurement(
         &mut self,
@@ -18,11 +26,13 @@ impl HtmlLayoutRenderer {
             children,
             geometry,
             &child_style,
-            &child_style,
-            details,
-            None,
-            None,
-            (0.0, 0.0),
+            ChildFlowOptions {
+                style: &child_style,
+                details,
+                available_height: None,
+                ordered_list: None,
+                static_flow_offset: (0.0, 0.0),
+            },
         )
     }
 
@@ -31,27 +41,15 @@ impl HtmlLayoutRenderer {
         children: &[HtmlDocumentNode],
         geometry: &ContainerGeometry,
         multicolumn_style: &CssStyle,
-        flow_style: &CssStyle,
-        details: DetailsContext,
-        available_height: Option<f32>,
-        ordered_list: Option<bool>,
-        static_flow_offset: (f32, f32),
+        options: ChildFlowOptions<'_>,
     ) -> Result<f32, String> {
-        if ordered_list.is_none()
+        if options.ordered_list.is_none()
             && (multicolumn_style.column_count.is_some()
                 || multicolumn_style.column_width.is_some())
         {
-            self.render_multicolumn_children(children, geometry, multicolumn_style, details)
+            self.render_multicolumn_children(children, geometry, multicolumn_style, options.details)
         } else {
-            self.render_container_flow_children(
-                children,
-                geometry,
-                flow_style,
-                details,
-                available_height,
-                ordered_list,
-                static_flow_offset,
-            )
+            self.render_container_flow_children(children, geometry, options)
         }
     }
 
@@ -59,12 +57,15 @@ impl HtmlLayoutRenderer {
         &mut self,
         children: &[HtmlDocumentNode],
         geometry: &ContainerGeometry,
-        style: &CssStyle,
-        details: DetailsContext,
-        available_height: Option<f32>,
-        ordered_list: Option<bool>,
-        static_flow_offset: (f32, f32),
+        options: ChildFlowOptions<'_>,
     ) -> Result<f32, String> {
+        let ChildFlowOptions {
+            style,
+            details,
+            available_height,
+            ordered_list,
+            static_flow_offset,
+        } = options;
         let layout = LayoutContext::new(
             geometry.inner_x,
             self.container_content_start(geometry),

@@ -72,8 +72,7 @@ impl HtmlLayoutRenderer {
                 element,
                 layout,
                 style,
-                taffy_style,
-                intrinsic,
+                (taffy_style, intrinsic),
                 containing,
                 first,
             )
@@ -85,8 +84,7 @@ impl HtmlLayoutRenderer {
         element: ElementRenderContext<'_>,
         layout: LayoutContext<'_>,
         style: &CssStyle,
-        taffy_style: ::taffy::prelude::Style,
-        intrinsic: PositionedIntrinsicWidths,
+        inputs: (::taffy::prelude::Style, PositionedIntrinsicWidths),
         containing: super::ContainingBlock,
         first: PositionedLeafLayout,
     ) -> Option<PositionedLeafLayout> {
@@ -100,11 +98,7 @@ impl HtmlLayoutRenderer {
         );
         let height = measured;
         taffy::positioned_leaf_layout_with_outer_height(
-            taffy_style,
-            first,
-            containing,
-            intrinsic,
-            height,
+            inputs.0, first, containing, inputs.1, height,
         )
     }
 }

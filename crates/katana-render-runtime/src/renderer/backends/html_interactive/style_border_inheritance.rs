@@ -1,5 +1,7 @@
 use super::super::{CssBorderStyle, CssStyle, normalized_property_name};
 
+type BorderSideValues<'a> = (Option<f32>, Option<CssBorderStyle>, &'a Option<String>);
+
 impl CssStyle {
     pub(in super::super) fn apply_inherited_border_declaration(
         &mut self,
@@ -66,10 +68,7 @@ impl CssStyle {
         ))
     }
 
-    fn border_side_values(
-        &self,
-        side: &str,
-    ) -> Option<(Option<f32>, Option<CssBorderStyle>, &Option<String>)> {
+    fn border_side_values(&self, side: &str) -> Option<BorderSideValues<'_>> {
         match side {
             "top" => Some((
                 self.border_top_width,

@@ -6,21 +6,6 @@ pub(super) fn preferred_widths(widths: &[Option<f32>], minimums: &[f32]) -> Vec<
         .collect()
 }
 
-#[cfg(test)]
-mod equal_width_tests {
-    use super::fill_undersubscribed_declared_widths;
-
-    #[test]
-    fn equal_declared_columns_keep_equal_width_with_different_content_minimums() {
-        let widths = [Some(69.0); 3];
-        let minimums = [20.0, 40.0, 60.0];
-        assert_eq!(
-            fill_undersubscribed_declared_widths(&widths, &minimums, 300.0),
-            vec![100.0; widths.len()]
-        );
-    }
-}
-
 pub(super) fn specified_width(widths: &[Option<f32>], minimums: &[f32], available: f32) -> f32 {
     widths
         .iter()
@@ -195,5 +180,20 @@ pub(super) fn distribute_span_requirement(
     let extra = (required - current) / (end - start) as f32;
     for width in &mut widths[start..end] {
         *width += extra;
+    }
+}
+
+#[cfg(test)]
+mod equal_width_tests {
+    use super::fill_undersubscribed_declared_widths;
+
+    #[test]
+    fn equal_declared_columns_keep_equal_width_with_different_content_minimums() {
+        let widths = [Some(69.0); 3];
+        let minimums = [20.0, 40.0, 60.0];
+        assert_eq!(
+            fill_undersubscribed_declared_widths(&widths, &minimums, 300.0),
+            vec![100.0; widths.len()]
+        );
     }
 }

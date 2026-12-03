@@ -18,9 +18,7 @@ impl RunPlan {
             .iter()
             .enumerate()
             .try_fold(0.0, |advance, (index, run)| {
-                let shape = (index + 1 == run_count)
-                    .then_some(shape)
-                    .unwrap_or_else(|| shape.without_following_context());
+                let shape = run_shape(shape, index, run_count);
                 let width = match &run.face {
                     RunFace::Existing(id) => {
                         cached_shaped_run_with_trim(&self.database, *id, &run.text, shape, settings)
@@ -47,9 +45,7 @@ impl RunPlan {
         let mut state = TextDxState::new(count);
         let run_count = self.runs.len();
         for (index, run) in self.runs.iter().enumerate() {
-            let shape = (index + 1 == run_count)
-                .then_some(shape)
-                .unwrap_or_else(|| shape.without_following_context());
+            let shape = run_shape(shape, index, run_count);
             match &run.face {
                 RunFace::Existing(id) => {
                     state.append_run(&self.database, *id, &run.text, shape, settings)?
@@ -60,6 +56,14 @@ impl RunPlan {
             }
         }
         state.finish()
+    }
+}
+
+fn run_shape(shape: FontShape, index: usize, run_count: usize) -> FontShape {
+    if index + 1 == run_count {
+        shape
+    } else {
+        shape.without_following_context()
     }
 }
 

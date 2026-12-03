@@ -74,9 +74,11 @@ impl TextDxState {
     ) -> Option<()> {
         let run_count = runs.len();
         for (index, (face_id, run)) in runs.into_iter().enumerate() {
-            let shape = (index + 1 == run_count)
-                .then_some(font)
-                .unwrap_or_else(|| font.without_following_context());
+            let shape = if index + 1 == run_count {
+                font
+            } else {
+                font.without_following_context()
+            };
             self.append_run(database, face_id, &run, shape, settings)?;
         }
         Some(())

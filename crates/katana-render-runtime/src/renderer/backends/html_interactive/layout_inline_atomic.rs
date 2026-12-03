@@ -2,7 +2,7 @@ use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::{INPUT_HEIGHT, LAYOUT_FLOAT_EPSILON};
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::style::CssStyle;
-use super::super::types::DetailsContext;
+use super::super::types::{DetailsContext, LayoutContext};
 use super::render::whitespace::advance_pending_inline_space;
 use super::state::InlineFlowState;
 
@@ -24,12 +24,8 @@ impl HtmlLayoutRenderer {
             .bottom
             .max(self.render_node_with_percentage_padding_inline_size(
                 node,
-                inline.cursor_x,
-                atomic_y,
-                inline_width,
+                LayoutContext::new(inline.cursor_x, atomic_y, inline_width, inherited, details),
                 containing_inline_size,
-                inherited,
-                details,
             ));
         self.record_inline_atomic_fragment(element_box_start);
         inline.cursor_x += inline_width;

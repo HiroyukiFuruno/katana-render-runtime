@@ -224,6 +224,14 @@ mod tests {
 
         assert!(style.has_transform);
         assert_eq!(style.rotation_degrees, 0.0);
+
+        let mut invalid = CssStyle::browser_default();
+        invalid.apply("transform", "translateZ(0%)");
+        assert!(!invalid.has_transform);
+    }
+
+    #[test]
+    fn identity_translate_parser_accepts_only_valid_zero_translations() {
         assert!(css_identity_transform("translateZ(0px)"));
         assert!(css_identity_transform("translateX(0%)"));
         assert!(css_identity_transform("TRANSLATEY(0)"));
@@ -231,10 +239,6 @@ mod tests {
         assert!(!css_identity_transform("translateX (0)"));
         assert!(!css_identity_transform("translateX(1px)"));
         assert!(!css_identity_transform("translateX(invalid)"));
-
-        let mut invalid = CssStyle::browser_default();
-        invalid.apply("transform", "translateZ(0%)");
-        assert!(!invalid.has_transform);
     }
 
     #[test]

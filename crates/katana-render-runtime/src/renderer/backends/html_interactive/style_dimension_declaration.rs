@@ -133,10 +133,10 @@ impl CssStyle {
                 _ => unreachable!("inset side index is fixed"),
             }
             self.taffy_box_overrides.inset[side] = None;
-        } else if let Some(value) = self.inset_override_value(value) {
-            if matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_))) {
-                self.taffy_box_overrides.inset[side] = Some(value);
-            }
+        } else if let Some(value) = self.inset_override_value(value)
+            && matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_)))
+        {
+            self.taffy_box_overrides.inset[side] = Some(value);
         }
     }
 

@@ -67,10 +67,7 @@ impl HtmlLayoutRenderer {
             table_render_geometry(&rows, x, width, style);
         let bottom = self.render_table_content(
             &rows,
-            table_x,
-            y + style.margin_top,
-            width,
-            left_border,
+            (table_x, y + style.margin_top, width, left_border),
             &column_widths,
             &grid,
             style,
@@ -82,15 +79,13 @@ impl HtmlLayoutRenderer {
     fn render_table_content(
         &mut self,
         rows: &[Vec<TableCell>],
-        table_x: f32,
-        table_y: f32,
-        width: f32,
-        left_border: f32,
+        geometry: (f32, f32, f32, f32),
         column_widths: &[f32],
         grid: &TableGrid,
         style: &CssStyle,
         static_flow_offset: (f32, f32),
     ) -> f32 {
+        let (table_x, table_y, width, left_border) = geometry;
         let background_index = self.svg.len();
         self.ownership.static_flow_offsets.push(static_flow_offset);
         let bottom = self.render_table_rows(

@@ -71,15 +71,7 @@ impl HtmlLayoutRenderer {
         let geometry = self.container_geometry_for_layout(children, layout);
         let box_start = self.svg.len();
         let descendant_box_start = self.element_boxes.len();
-        let bottom = self.render_container_content(
-            children,
-            &geometry,
-            layout.used_border_box,
-            layout.style,
-            layout.details,
-            ordered_list,
-            layout.static_flow_offset,
-        );
+        let bottom = self.render_container_content(children, &geometry, layout, ordered_list);
         let height = self.container_height_for_layout(bottom, &geometry, layout);
         self.finish_container_paint(
             box_start,
@@ -121,13 +113,12 @@ impl HtmlLayoutRenderer {
         &mut self,
         children: &[HtmlDocumentNode],
         geometry: &ContainerGeometry,
-        used_border_box: Option<&super::types::UsedBorderBox>,
-        style: &CssStyle,
-        details: DetailsContext,
+        layout: LayoutContext<'_>,
         ordered_list: Option<bool>,
-        static_flow_offset: (f32, f32),
     ) -> f32 {
-        let containing_block = match used_border_box {
+        let style = layout.style;
+        let details = layout.details;
+        let containing_block = match layout.used_border_box {
             Some(used) => self.used_container_containing_block(used, style),
             None => self.resolve_container_containing_block(children, geometry, style, details),
         };
@@ -140,7 +131,7 @@ impl HtmlLayoutRenderer {
             style,
             details,
             ordered_list,
-            static_flow_offset,
+            layout.static_flow_offset,
         );
         if containing_block.is_some() {
             self.pop_containing_block();
@@ -186,11 +177,13 @@ impl HtmlLayoutRenderer {
             children,
             geometry,
             style,
-            &child_style,
-            details,
-            available_height,
-            ordered_list,
-            static_flow_offset,
+            children::ChildFlowOptions {
+                style: &child_style,
+                details,
+                available_height,
+                ordered_list,
+                static_flow_offset,
+            },
         );
         accept_flow_result(&mut self.layout_error, result, geometry.start)
     }

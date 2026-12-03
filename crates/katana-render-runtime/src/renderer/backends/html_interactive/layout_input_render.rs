@@ -40,15 +40,7 @@ impl HtmlLayoutRenderer {
         self.record_input_geometry(node_id, geometry);
         let value = super::values::input_value(self, node_id, attributes);
         let style = input_style(&control_style, focused);
-        self.paint_input_control(
-            node_id,
-            attributes,
-            &value,
-            geometry,
-            &style,
-            focused,
-            super::uses_native_text_input_frame(attributes),
-        );
+        self.paint_input_control(node_id, attributes, &value, geometry, &style, focused);
         geometry.y + geometry.height + style.margin_bottom
     }
 
@@ -143,7 +135,6 @@ impl HtmlLayoutRenderer {
         geometry: InputGeometry,
         style: &CssStyle,
         focused: bool,
-        uses_native_text_frame: bool,
     ) {
         super::frame::paint_input_frame(
             self,
@@ -151,7 +142,7 @@ impl HtmlLayoutRenderer {
             style,
             attributes,
             focused,
-            uses_native_text_frame,
+            super::uses_native_text_input_frame(attributes),
         );
         let (value, value_style) = super::values::input_display_value(attributes, value, style);
         self.paint_input_value(value, geometry, &value_style);

@@ -33,10 +33,8 @@ pub(in crate::renderer::backends::html_interactive) fn apply_disabled_select_col
     style: &mut CssStyle,
     disabled: bool,
 ) {
-    if disabled {
-        if !style.explicit_color {
-            style.color = SELECT_DISABLED_COLOR.to_string();
-        }
+    if disabled && !style.explicit_color {
+        style.color = SELECT_DISABLED_COLOR.to_string();
     }
 }
 
@@ -44,10 +42,8 @@ pub(in crate::renderer::backends::html_interactive) fn apply_disabled_select_opa
     style: &mut CssStyle,
     disabled: bool,
 ) {
-    if disabled {
-        if !style.explicit_opacity {
-            style.opacity = SELECT_DISABLED_OPACITY;
-        }
+    if disabled && !style.explicit_opacity {
+        style.opacity = SELECT_DISABLED_OPACITY;
     }
 }
 

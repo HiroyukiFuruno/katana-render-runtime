@@ -91,12 +91,14 @@ impl HtmlLayoutRenderer {
         let bottom = self.render_floated_node(
             node,
             side,
-            float_width,
+            super::super::types::LayoutContext::new(
+                inline.x,
+                float_y,
+                float_width,
+                inherited,
+                details,
+            ),
             inline.width,
-            float_y,
-            inherited,
-            details,
-            inline,
         );
         inline.remember_float(side, bottom);
         true

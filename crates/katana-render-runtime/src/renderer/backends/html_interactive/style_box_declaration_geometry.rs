@@ -125,11 +125,11 @@ impl CssStyle {
                 _ => unreachable!("margin side index is fixed"),
             }
             self.taffy_box_overrides.margin[side] = None;
-        } else if let Some(value) = self.bridge_margin_value(value) {
-            if matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_))) {
-                self.apply_bridge_margin_side(side, value);
-                self.taffy_box_overrides.margin[side] = Some(value);
-            }
+        } else if let Some(value) = self.bridge_margin_value(value)
+            && matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_)))
+        {
+            self.apply_bridge_margin_side(side, value);
+            self.taffy_box_overrides.margin[side] = Some(value);
         }
     }
 

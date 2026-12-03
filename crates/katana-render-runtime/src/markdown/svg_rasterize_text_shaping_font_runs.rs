@@ -4,6 +4,11 @@ use super::{
 };
 use crate::markdown::svg_rasterize::font::platform::{PlatformFontStrategy, font_platform};
 
+type ResolvedHtmlRuns = (
+    std::sync::Arc<usvg::fontdb::Database>,
+    Vec<(usvg::fontdb::ID, String)>,
+);
+
 pub(super) fn advance_runs(
     database: &std::sync::Arc<usvg::fontdb::Database>,
     runs: Vec<(usvg::fontdb::ID, String)>,
@@ -14,9 +19,11 @@ pub(super) fn advance_runs(
     runs.into_iter()
         .enumerate()
         .try_fold(0.0, |advance, (index, (face_id, run))| {
-            let shape = (index + 1 == run_count)
-                .then_some(shape)
-                .unwrap_or_else(|| shape.without_following_context());
+            let shape = if index + 1 == run_count {
+                shape
+            } else {
+                shape.without_following_context()
+            };
             cached_shaped_run_with_trim(database, face_id, &run, shape, settings)
                 .map(|width| advance + width)
         })
@@ -61,10 +68,7 @@ fn resolve_html_runs(
     family: &str,
     weight: u16,
     italic: bool,
-) -> Option<(
-    std::sync::Arc<usvg::fontdb::Database>,
-    Vec<(usvg::fontdb::ID, String)>,
-)> {
+) -> Option<ResolvedHtmlRuns> {
     let database = html_font_db_for_measured_text(family, text, weight, italic);
     let base = matching_font_face(&database, family, weight, italic)?;
     let runs = resolved_font_runs(&database, base, family, text, weight, italic);

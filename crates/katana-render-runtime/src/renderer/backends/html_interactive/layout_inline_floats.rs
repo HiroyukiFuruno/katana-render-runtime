@@ -1,6 +1,7 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::style::{CssClear, CssFloat, CssPosition, CssStyle};
+use super::super::types::LayoutContext;
 use super::measure::InlineMeasurement;
 use super::state::InlineFlowState;
 
@@ -67,25 +68,12 @@ impl super::super::layout::HtmlLayoutRenderer {
         &mut self,
         node: &HtmlDocumentNode,
         side: CssFloat,
-        float_width: f32,
+        mut layout: LayoutContext<'_>,
         containing_inline_size: f32,
-        float_y: f32,
-        inherited: &CssStyle,
-        details: super::super::types::DetailsContext,
-        inline: &InlineFlowState,
     ) -> f32 {
-        let x = match side {
-            CssFloat::Right => inline.x + (inline.width - float_width).max(0.0),
-            CssFloat::Left | CssFloat::None => inline.x,
-        };
-        self.render_node_with_percentage_padding_inline_size(
-            node,
-            x,
-            float_y,
-            float_width,
-            containing_inline_size,
-            inherited,
-            details,
-        )
+        if side == CssFloat::Right {
+            layout.x += (containing_inline_size - layout.width).max(0.0);
+        }
+        self.render_node_with_percentage_padding_inline_size(node, layout, containing_inline_size)
     }
 }

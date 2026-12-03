@@ -76,7 +76,7 @@ fn transformed_fixed_right_edge_uses_border_adjusted_padding_box_after_scroll() 
     let target = target_box(&mut session)?;
 
     /* WHY: Chromeのtransform CBはborder box(0,100,241,128)からpadding box(4,104,232,116)を使う。 */
-    assert_close(target.x, 170.671_875, "target x");
+    assert_close(target.x, 170.671_88, "target x");
     assert_close(target.y, 104.0, "target y");
     assert_close(target.width, 65.328_125, "target width");
     assert_close(target.height, 20.0, "target height");

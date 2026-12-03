@@ -251,12 +251,12 @@ mod column_width_tests {
         let widths = super::grid_widths::resolve_grid_flexible_widths(
             vec![None, Some(154.0), None],
             vec![43.46875, 53.09375, 40.78125],
-            vec![70.328125, 154.0, 237.046875],
+            vec![70.328125, 154.0, 237.046_88],
             570.0,
         );
         assert!((widths[0] - 95.171875).abs() < 0.01);
         assert!((widths[1] - 154.0).abs() < 0.01);
-        assert!((widths[2] - 320.828125).abs() < 0.01);
+        assert!((widths[2] - 320.828_13).abs() < 0.01);
     }
 
     #[test]

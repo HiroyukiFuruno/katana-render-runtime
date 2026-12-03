@@ -38,7 +38,7 @@ impl HtmlLayoutRenderer {
         let height = select_height(&style, native_arrow);
         self.record_leaf_box_geometry(element.node_id, x, y, width, height);
         self.paint_box(x, y, width, height, &style);
-        self.paint_select_value(&selected, x, y, width, height, &style, native_arrow);
+        self.paint_select_value(&selected, (x, y), (width, height), &style, native_arrow);
         if !disabled {
             self.push_target(element.node_id, x, y, width, height, HitTargetKind::Click);
         }
@@ -48,10 +48,8 @@ impl HtmlLayoutRenderer {
     fn paint_select_value(
         &mut self,
         selected: &str,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
+        (x, y): (f32, f32),
+        (width, height): (f32, f32),
         style: &CssStyle,
         native_arrow: bool,
     ) {
@@ -61,9 +59,7 @@ impl HtmlLayoutRenderer {
             selected,
             content_x + text_inset,
             (style.content_width(width)
-                - native_arrow
-                    .then_some(SELECT_ARROW_WIDTH)
-                    .unwrap_or(ZERO_LENGTH)
+                - select_arrow_width(native_arrow)
                 - text_inset * HORIZONTAL_SIDE_COUNT)
                 .max(ZERO_LENGTH),
             y,
@@ -84,6 +80,14 @@ impl HtmlLayoutRenderer {
             r##"<path d="M {arrow_x} {arrow_y} l {SELECT_ARROW_HALF_WIDTH} {SELECT_ARROW_HEIGHT} l {SELECT_ARROW_HALF_WIDTH} -{SELECT_ARROW_HEIGHT}" fill="none" stroke="{}" stroke-width="{SELECT_ARROW_STROKE_WIDTH}"/>"##,
             escape_xml(color),
         ));
+    }
+}
+
+fn select_arrow_width(native_arrow: bool) -> f32 {
+    if native_arrow {
+        SELECT_ARROW_WIDTH
+    } else {
+        ZERO_LENGTH
     }
 }
 
@@ -108,9 +112,7 @@ fn select_width(
         .iter()
         .map(|(option, _)| text_width(option, style))
         .fold(0.0, f32::max)
-        + native_arrow
-            .then_some(SELECT_ARROW_WIDTH)
-            .unwrap_or(ZERO_LENGTH)
+        + select_arrow_width(native_arrow)
         + style.padding_left
         + style.padding_right
         + style.border_left_width()

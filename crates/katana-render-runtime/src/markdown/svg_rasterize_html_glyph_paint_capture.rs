@@ -126,8 +126,7 @@ fn append_draw(
     snapshot.events.push(draw_event(
         snapshot,
         font,
-        glyph_ids,
-        positions,
+        (glyph_ids, positions),
         origin,
         local_to_device,
         source,
@@ -142,8 +141,7 @@ fn capture_allowed(snapshot: &Snapshot, has_source: bool) -> bool {
 fn draw_event(
     snapshot: &Snapshot,
     font: &Font,
-    glyph_ids: &[u16],
-    positions: &[Point],
+    glyphs: (&[u16], &[Point]),
     origin: Point,
     local_to_device: M44,
     source: Option<serde_json::Value>,
@@ -155,8 +153,8 @@ fn draw_event(
         .map(Vec::as_slice);
     let mut event = draw::draw_event_value(
         font,
-        glyph_ids,
-        positions,
+        glyphs.0,
+        glyphs.1,
         origin,
         local_to_device,
         coordinates,

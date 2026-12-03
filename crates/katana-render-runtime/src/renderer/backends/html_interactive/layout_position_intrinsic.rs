@@ -243,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn inline_boundary_whitespace_contributes_once_to_max_content() {
+    fn inline_boundary_whitespace_contributes_once_to_max_content() -> Result<(), String> {
         let inherited = style("");
         let (expected, no_space, space) = inline_boundary_metrics(&inherited);
         for (name, children) in [
@@ -257,8 +257,9 @@ mod tests {
                 ],
             ),
         ] {
-            assert_inline_boundary_width(name, &children, &inherited, expected, no_space, space);
+            assert_inline_boundary_width(name, &children, &inherited, expected, no_space, space)?;
         }
+        Ok(())
     }
 
     fn inline_boundary_metrics(style: &CssStyle) -> (f32, f32, f32) {
@@ -275,12 +276,13 @@ mod tests {
         expected: f32,
         no_space: f32,
         space: f32,
-    ) {
-        let Some(widths) = positioned_intrinsic_widths(children, style) else {
-            panic!("ordinary inline boundary whitespace must be supported: {name}");
-        };
+    ) -> Result<(), String> {
+        let widths = positioned_intrinsic_widths(children, style).ok_or_else(|| {
+            format!("ordinary inline boundary whitespace must be supported: {name}")
+        })?;
         assert!((widths.max_content - expected).abs() <= f32::EPSILON);
         assert!(widths.max_content > no_space && widths.max_content < expected + space);
+        Ok(())
     }
 
     #[test]

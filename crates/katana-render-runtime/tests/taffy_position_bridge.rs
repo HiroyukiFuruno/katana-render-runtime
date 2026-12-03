@@ -26,38 +26,21 @@ fn layout_absolute_leaf(
     let mut tree = TaffyTree::<MeasuredLeaf>::new();
     tree.disable_rounding();
     let target = tree.new_leaf_with_context(style, MeasuredLeaf { size: measured })?;
-    let root = tree.new_with_children(
-        Style {
-            display: Display::Block,
-            size: Size {
-                width: length(CONTAINING_WIDTH),
-                height: length(CONTAINING_HEIGHT),
+    let root = tree.new_with_children(containing_style(), &[target])?;
+    tree.compute_layout_with_measure(root, containing_space(), |inputs, _, context, style| {
+        compute_leaf_layout(
+            inputs,
+            style,
+            |_, _| 0.0,
+            |known, _| {
+                let measured = context.map_or(Size::ZERO, |context| context.size);
+                Size {
+                    width: known.width.unwrap_or(measured.width),
+                    height: known.height.unwrap_or(measured.height),
+                }
             },
-            ..Style::default()
-        },
-        &[target],
-    )?;
-    tree.compute_layout_with_measure(
-        root,
-        Size {
-            width: AvailableSpace::Definite(CONTAINING_WIDTH),
-            height: AvailableSpace::Definite(CONTAINING_HEIGHT),
-        },
-        |inputs, _, context, style| {
-            compute_leaf_layout(
-                inputs,
-                style,
-                |_, _| 0.0,
-                |known, _| {
-                    let measured = context.map_or(Size::ZERO, |context| context.size);
-                    Size {
-                        width: known.width.unwrap_or(measured.width),
-                        height: known.height.unwrap_or(measured.height),
-                    }
-                },
-            )
-        },
-    )?;
+        )
+    })?;
     let layout = tree.layout(target)?;
     Ok(PositionedBox {
         x: layout.location.x,
@@ -65,6 +48,24 @@ fn layout_absolute_leaf(
         margin_left: layout.margin.left,
         margin_right: layout.margin.right,
     })
+}
+
+fn containing_space() -> Size<AvailableSpace> {
+    Size {
+        width: AvailableSpace::Definite(CONTAINING_WIDTH),
+        height: AvailableSpace::Definite(CONTAINING_HEIGHT),
+    }
+}
+
+fn containing_style() -> Style {
+    Style {
+        display: Display::Block,
+        size: Size {
+            width: length(CONTAINING_WIDTH),
+            height: length(CONTAINING_HEIGHT),
+        },
+        ..Style::default()
+    }
 }
 
 fn absolute_style() -> Style {
@@ -108,6 +109,11 @@ fn taffy_bridge_matches_chrome_for_right_auto_width_and_two_inset_fill()
     // Chrome: right:50px と120pxの内容幅は x=330, width=120 になる。
     assert_positioned_box(right_auto, 330.0, 120.0, 0.0, 0.0);
 
+    Ok(())
+}
+
+#[test]
+fn taffy_bridge_matches_chrome_for_two_inset_fill() -> Result<(), taffy::TaffyError> {
     let mut both_insets = absolute_style();
     both_insets.inset = Rect {
         left: length(40.0),
@@ -161,6 +167,11 @@ fn taffy_bridge_matches_chrome_for_percentage_constraints_and_margins()
     // Chrome: min/maxの%は元の500px CB基準、残り50pxはauto marginへ等配分される。
     assert_positioned_box(constrained, 45.0, 400.0, 25.0, 25.0);
 
+    Ok(())
+}
+
+#[test]
+fn taffy_bridge_matches_chrome_for_percentage_edges() -> Result<(), taffy::TaffyError> {
     let mut percent_edges = absolute_style();
     percent_edges.inset = Rect {
         left: percent(0.1),

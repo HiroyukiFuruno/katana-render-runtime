@@ -197,7 +197,7 @@ fn transformed_fixed_percentage_padding_uses_the_padding_box_before_and_after_sc
     let mut session = start(transformed_fixed_document())?;
     let target = target_box(&mut session)?;
 
-    assert_close(target.x, 170.671_875, "target x");
+    assert_close(target.x, 170.671_88, "target x");
     assert_close(target.y, 104.0, "target y");
     assert_close(target.width, 65.328_125, "target width");
     assert_close(target.height, 20.0, "target height");

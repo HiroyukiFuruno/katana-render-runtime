@@ -3,6 +3,13 @@ use super::geometry::{TableRowLayout, row_bottom_border, table_row_cell_layout};
 use super::table_border_spacing;
 use super::{CssStyle, HtmlLayoutRenderer, TableCell, TableGrid};
 
+struct TablePaintContext<'a> {
+    column_widths: &'a [f32],
+    grid: &'a TableGrid,
+    heights: &'a [f32],
+    style: &'a CssStyle,
+}
+
 impl HtmlLayoutRenderer {
     pub(super) fn render_table_row_sequence(
         &mut self,
@@ -18,12 +25,13 @@ impl HtmlLayoutRenderer {
         self.paint_table_rows(
             rows,
             &measured,
-            &heights,
-            x,
-            current_y,
-            column_widths,
-            grid,
-            style,
+            (x, current_y),
+            &TablePaintContext {
+                column_widths,
+                grid,
+                heights: &heights,
+                style,
+            },
         )
     }
 
@@ -54,13 +62,10 @@ impl HtmlLayoutRenderer {
         &mut self,
         rows: &[Vec<TableCell>],
         measured: &[MeasuredTableRow<'_>],
-        heights: &[f32],
-        x: f32,
-        mut current_y: f32,
-        column_widths: &[f32],
-        grid: &TableGrid,
-        style: &CssStyle,
+        position: (f32, f32),
+        context: &TablePaintContext<'_>,
     ) -> (f32, f32) {
+        let (x, mut current_y) = position;
         let mut previous_bottom_border = 0.0;
         for (row_index, row) in rows.iter().enumerate() {
             self.paint_table_row(
@@ -69,12 +74,9 @@ impl HtmlLayoutRenderer {
                 &mut current_y,
                 previous_bottom_border,
                 x,
-                column_widths,
-                grid,
-                heights,
-                style,
+                context,
             );
-            previous_bottom_border = row_bottom_border(row, row_index, style);
+            previous_bottom_border = row_bottom_border(row, row_index, context.style);
         }
         (current_y, previous_bottom_border)
     }
@@ -86,26 +88,23 @@ impl HtmlLayoutRenderer {
         current_y: &mut f32,
         previous_bottom_border: f32,
         x: f32,
-        column_widths: &[f32],
-        grid: &TableGrid,
-        heights: &[f32],
-        style: &CssStyle,
+        context: &TablePaintContext<'_>,
     ) {
         let layout = TableRowLayout {
             x,
             y: *current_y,
-            column_widths,
-            style,
+            column_widths: context.column_widths,
+            style: context.style,
             previous_bottom_border,
         };
         self.render_table_row(
             measured,
-            table_row_cell_layout(&layout, row_index, heights[row_index]),
-            column_widths,
-            grid,
-            heights,
+            table_row_cell_layout(&layout, row_index, context.heights[row_index]),
+            context.column_widths,
+            context.grid,
+            context.heights,
         );
-        *current_y += heights[row_index] + table_border_spacing(style);
+        *current_y += context.heights[row_index] + table_border_spacing(context.style);
     }
 }
 

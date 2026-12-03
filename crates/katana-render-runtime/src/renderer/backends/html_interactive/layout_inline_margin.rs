@@ -1,7 +1,7 @@
 use super::super::super::super::html_document::HtmlDocumentNode;
 use super::super::super::layout::HtmlLayoutRenderer;
 use super::super::super::style::CssStyle;
-use super::super::super::types::DetailsContext;
+use super::super::super::types::{DetailsContext, LayoutContext};
 use super::super::following::visible_inline_indices;
 use super::super::state::InlineFlowState;
 #[path = "layout_inline_margin_state.rs"]
@@ -32,29 +32,26 @@ impl HtmlLayoutRenderer {
         details: DetailsContext,
     ) -> f32 {
         let static_flow_offset = self.current_static_flow_offset();
-        self.render_nodes_with_static_flow_offset(
-            nodes,
-            x,
-            y,
-            width,
-            inherited,
-            details,
-            static_flow_offset,
-        )
+        let mut layout = LayoutContext::new(x, y, width, inherited, details);
+        layout.static_flow_offset = static_flow_offset;
+        self.render_nodes_with_static_flow_offset(nodes, layout)
     }
 
     pub(in crate::renderer::backends::html_interactive) fn render_nodes_with_static_flow_offset(
         &mut self,
         nodes: &[HtmlDocumentNode],
-        x: f32,
-        y: f32,
-        width: f32,
-        inherited: &CssStyle,
-        details: DetailsContext,
-        static_flow_offset: (f32, f32),
+        layout: LayoutContext<'_>,
     ) -> f32 {
+        let static_flow_offset = layout.static_flow_offset;
         self.ownership.static_flow_offsets.push(static_flow_offset);
-        let bottom = self.render_nodes_body(nodes, x, y, width, inherited, details);
+        let bottom = self.render_nodes_body(
+            nodes,
+            layout.x,
+            layout.y,
+            layout.width,
+            layout.style,
+            layout.details,
+        );
         let popped = self.ownership.static_flow_offsets.pop();
         debug_assert_eq!(popped, Some(static_flow_offset));
         bottom

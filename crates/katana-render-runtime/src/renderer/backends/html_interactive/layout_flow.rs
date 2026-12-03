@@ -47,15 +47,9 @@ impl HtmlLayoutRenderer {
             Display::Flex | Display::Grid => {
                 self.render_taffy_flow(children, layout, available_height, None)
             }
-            Display::Block | Display::FlowRoot => Ok(self.render_nodes_with_static_flow_offset(
-                children,
-                layout.x,
-                layout.y,
-                layout.width,
-                layout.style,
-                layout.details,
-                layout.static_flow_offset,
-            )),
+            Display::Block | Display::FlowRoot => {
+                Ok(self.render_nodes_with_static_flow_offset(children, layout))
+            }
             Display::None => Ok(layout.y),
         }
     }

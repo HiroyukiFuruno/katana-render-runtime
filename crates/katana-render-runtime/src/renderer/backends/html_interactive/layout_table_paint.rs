@@ -44,9 +44,7 @@ impl HtmlLayoutRenderer {
             measured_cell.cell,
             cell_layout,
             content_offset,
-            group_style.as_ref(),
-            &row_style,
-            &style,
+            (group_style.as_ref(), &row_style, &style),
             row_bounds,
         );
     }
@@ -56,11 +54,10 @@ impl HtmlLayoutRenderer {
         cell: &TableCell,
         layout: TableCellLayout<'_>,
         content_offset: f32,
-        group_style: Option<&CssStyle>,
-        row_style: &CssStyle,
-        style: &CssStyle,
+        styles: (Option<&CssStyle>, &CssStyle, &CssStyle),
         row_bounds: (f32, f32, f32, f32),
     ) {
+        let (group_style, row_style, style) = styles;
         let bounds = paint_table_cell(self, &layout, style);
         self.record_table_element_boxes(cell, group_style, row_style, style, bounds, row_bounds);
         render_table_cell_content(self, cell, &layout, content_offset, style);
