@@ -4800,6 +4800,9 @@ test.each([
   expect(codes(root)).toContain(`performance-harness-recipe-unverified:${recipe}`);
 });
 
+const inheritedCandidateFixtureVersion = "9.8.7";
+const inheritedCandidateVersionLine = `version = "${inheritedCandidateFixtureVersion}"`;
+
 function inheritedPerformanceCandidateFixture(): string {
   const root = performanceHarnessFixture();
   const actual = path.resolve(import.meta.dir, "../..");
@@ -4807,9 +4810,6 @@ function inheritedPerformanceCandidateFixture(): string {
     path.join(actual, "crates/katana-render-runtime/Cargo.toml"),
     "utf8",
   );
-  const workspace = z
-    .object({ workspace: z.object({ package: z.object({ version: z.string() }) }) })
-    .parse(Bun.TOML.parse(fs.readFileSync(path.join(actual, "Cargo.toml"), "utf8")));
   write(root, "crates/katana-render-runtime/Cargo.toml", manifest);
   write(
     root,
@@ -4817,7 +4817,7 @@ function inheritedPerformanceCandidateFixture(): string {
     `[workspace]
 members = ["crates/demo", "crates/katana-render-runtime"]
 [workspace.package]
-version = "${workspace.workspace.package.version}"
+${inheritedCandidateVersionLine}
 `,
   );
   const name = `${performanceRoot}/Cargo.lock`;
@@ -4825,17 +4825,17 @@ version = "${workspace.workspace.package.version}"
     .readFileSync(path.join(root, name), "utf8")
     .replace(
       '"katana-render-runtime 0.1.0"',
-      `"katana-render-runtime ${workspace.workspace.package.version}"`,
+      `"katana-render-runtime ${inheritedCandidateFixtureVersion}"`,
     )
     .replace(
       'name = "katana-render-runtime"\nversion = "0.1.0"',
-      `name = "katana-render-runtime"\nversion = "${workspace.workspace.package.version}"`,
+      `name = "katana-render-runtime"\n${inheritedCandidateVersionLine}`,
     );
   write(root, name, lock);
   return root;
 }
 
-test("standalone performance candidate inherits the actual root workspace package version", () => {
+test("standalone performance candidate inherits the root workspace package version", () => {
   const root = inheritedPerformanceCandidateFixture();
   const candidate = z
     .object({ package: z.object({ version: z.object({ workspace: z.literal(true) }) }) })
@@ -4869,9 +4869,14 @@ test.each([
     "version.workspace = true",
     'version.workspace = true\nworkspace = "../../../outside"',
   ],
-  ["missing inherited version", "Cargo.toml", '[workspace.package]\nversion = "0.4.24"', ""],
-  ["fake inherited version", "Cargo.toml", 'version = "0.4.24"', 'version = "fake"'],
-  ["nonstring inherited version", "Cargo.toml", 'version = "0.4.24"', "version = 424"],
+  [
+    "missing inherited version",
+    "Cargo.toml",
+    `[workspace.package]\n${inheritedCandidateVersionLine}`,
+    "",
+  ],
+  ["fake inherited version", "Cargo.toml", inheritedCandidateVersionLine, 'version = "fake"'],
+  ["nonstring inherited version", "Cargo.toml", inheritedCandidateVersionLine, "version = 424"],
   ["missing member", "Cargo.toml", ', "crates/katana-render-runtime"', ""],
 ])("standalone inherited candidate rejects %s", (_kind, name, before, after) => {
   const root = inheritedPerformanceCandidateFixture();
@@ -4889,7 +4894,7 @@ test.each(["excluded member", "candidate workspace", "intermediate workspace", "
       write(
         root,
         "Cargo.toml",
-        '[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\nexclude = ["crates/katana-render-runtime"]\n[workspace.package]\nversion = "0.4.24"\n',
+        `[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\nexclude = ["crates/katana-render-runtime"]\n[workspace.package]\n${inheritedCandidateVersionLine}\n`,
       );
     else if (kind === "candidate workspace")
       write(
@@ -4902,7 +4907,7 @@ test.each(["excluded member", "candidate workspace", "intermediate workspace", "
       write(
         root,
         "Cargo.toml",
-        '[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\n[workspace.package]\nversion = "0.4.25"\n',
+        '[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\n[workspace.package]\nversion = "9.8.8"\n',
       );
     track(root);
     expect(codes(root)).toContain(
