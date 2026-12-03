@@ -62,6 +62,20 @@ Ubuntu CIはruntime asset script test、automation contract test、runtime packa
 - 作業領域（workspace）内部依存の版番号（version）一致
 - `katana-render-runtime-cli` の梱包（package）収録対象確認
 
+### Windowsで失敗したテストの限定再実行
+
+Windows固有の失敗を修正した場合は、バージョン付きリリースPRの完全検査を再開する前に、既存の `release/verify` で該当テストの実行結果を回収する。
+
+1. 失敗したWindowsジョブから、候補のコミットSHA、実行したテストの完全名、件数、失敗理由を記録する。修正候補の整形と構造検査を通し、修正をコミットする。
+2. `release/verify` の `.github/workflows/test-and-build.yml` で、Windows用の候補SHAをcheckoutと検証ステップの両方に設定する。候補がローカルにしかない場合は、`release/verify` で `git merge -s ours --no-ff --no-commit <候補SHA>` を使い、手動ワークフローのツリーを保ったまま候補を祖先に含める。差分を確認してコミットし、手動検証ブランチだけを通常pushする。
+3. `CI` を `release/verify` で手動実行し、`verify_platform=windows` と `verify_filter` に完全名の式を渡す。複数件は `test(=完全名1) | test(=完全名2)` の形で指定する。
+4. `Verify the pinned manual release candidate` のSHAと `Run selected native tests` の個別結果・実行件数・終了状態を照合する。0件や対象不足の場合はフィルターを直す。全対象が成功したら、修正を含む最終コミットで正式な3 OSの必須検査へ進む。
+
+```bash
+rtk proxy gh workflow run test-and-build.yml --ref release/verify \
+  -f verify_platform=windows -f "verify_filter=${NEXTTEST_FILTER}"
+```
+
 ## 依存更新の実行メモ
 
 依存更新は `just depends-update-all` で実施し、score 99・完全check・coverageまでの終了結果を確認する。更新ファイルが生成されたことだけで成功扱いにしない。
