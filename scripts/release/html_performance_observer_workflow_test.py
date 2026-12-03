@@ -8,7 +8,7 @@ from local_macos_workflow_contract_test import workflow_job, workflow_steps
 
 
 class ObserverWorkflowTest(unittest.TestCase):
-    def test_all_release_phases_use_local_performance_evidence_on_pull_requests_only(self) -> None:
+    def test_local_performance_evidence_requires_pull_request_and_performance_policy(self) -> None:
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/test-and-build.yml").read_text(encoding="utf8")
         job = workflow_job(workflow, "paired-performance")
@@ -16,7 +16,8 @@ class ObserverWorkflowTest(unittest.TestCase):
         proof = steps["Verify optional local HTML performance evidence"]
         self.assertEqual(
             proof.get("if"),
-            "github.event_name == 'pull_request'",
+            "github.event_name == 'pull_request' && "
+            "steps.html_performance_policy.outputs.mode == 'required'",
         )
         proof_text = job.split("      - name: Verify optional local HTML performance evidence\n", 1)[1].split(
             "\n      - name:", 1
