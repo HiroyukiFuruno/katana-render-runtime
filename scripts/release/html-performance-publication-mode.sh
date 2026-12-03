@@ -8,7 +8,8 @@ render_inputs=(Cargo.toml Cargo.lock rust-toolchain.toml crates scripts/build sc
 if [[ "$version" == 0.4.25 ]] &&
     git --no-replace-objects merge-base --is-ancestor "$measured_head" HEAD &&
     git --no-replace-objects diff --quiet "$measured_head" HEAD -- "${render_inputs[@]}" &&
-    [[ -z "$(git --no-replace-objects status --porcelain --untracked-files=all -- "${render_inputs[@]}")" ]]; then
+    status="$(git --no-replace-objects status --porcelain --untracked-files=all -- "${render_inputs[@]}")" &&
+    [[ -z "$status" ]]; then
     printf '%s\n' deferred-to-issue-106
 else
     printf '%s\n' required
