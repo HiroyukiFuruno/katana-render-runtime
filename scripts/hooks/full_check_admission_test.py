@@ -221,6 +221,28 @@ class FullCheckAdmissionTest(unittest.TestCase):
             requires_clean=True,
         )
 
+    def test_ci_cli_runs_preflight_before_source_static_and_requires_both_for_admission(self) -> None:
+        current = {"actual_head_sha": HEAD, "input_digest": DIGEST, "worktree_clean": True}
+        preflight = subprocess.CompletedProcess(admission.PREFLIGHT_COMMAND, 0, stdout="ok", stderr="")
+        static: subprocess.CompletedProcess[bytes] = subprocess.CompletedProcess(
+            admission.SOURCE_STATIC_COMMAND, 0,
+        )
+        with (
+            mock.patch.object(Path, "cwd", return_value=self.root),
+            mock.patch.object(admission, "receipt_path", return_value=self.receipt),
+            mock.patch.object(admission, "preflight_snapshot", return_value=current),
+            mock.patch.object(subprocess, "run", side_effect=[preflight, static]) as run,
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(admission.main(["--run-preflight"]), 0)
+            self.assertEqual(admission.main(["--verify-ci-admission"]), 1)
+            self.assertEqual(admission.main(["--run-source-static"]), 0)
+            self.assertEqual(admission.main(["--verify-ci-admission"]), 0)
+        self.assertEqual([call.args[0] for call in run.call_args_list], [
+            admission.PREFLIGHT_COMMAND, admission.SOURCE_STATIC_COMMAND,
+        ])
+
     def test_ci_source_static_runs_once_and_records_same_source_result(self) -> None:
         before = {"actual_head_sha": HEAD, "input_digest": DIGEST, "worktree_clean": True}
         result: subprocess.CompletedProcess[bytes] = subprocess.CompletedProcess(
@@ -230,8 +252,11 @@ class FullCheckAdmissionTest(unittest.TestCase):
             mock.patch.object(admission, "preflight_snapshot", return_value=before),
             mock.patch.object(subprocess, "run", return_value=result) as run,
             mock.patch.object(admission, "record_source_static") as record,
-            mock.patch.object(admission, "verify_ci_receipt", return_value={"accepted": True}),
-            mock.patch.object(admission, "ci_receipt_accepted", return_value=True),
+            mock.patch.object(admission, "verify_receipt", return_value=accepted_receipt_flags()),
+            mock.patch.object(admission, "verify_ci_receipt", return_value={
+                **accepted_receipt_flags(), "source_static_present": True,
+                "source_static_passed": True, "source_static_source_matches": True,
+            }),
         ):
             self.assertEqual(admission.run_source_static(self.root).returncode, 0)
         run.assert_called_once_with(admission.SOURCE_STATIC_COMMAND, check=False, shell=False, cwd=self.root)
@@ -246,8 +271,7 @@ class FullCheckAdmissionTest(unittest.TestCase):
         stderr = io.StringIO()
         with (
             mock.patch.object(admission, "preflight_snapshot", side_effect=[before, after]),
-            mock.patch.object(admission, "verify_ci_receipt", return_value=accepted_receipt_flags()),
-            mock.patch.object(admission, "ci_receipt_accepted", return_value=True),
+            mock.patch.object(admission, "verify_receipt", return_value=accepted_receipt_flags()),
             mock.patch.object(subprocess, "run", return_value=result),
             mock.patch.object(admission, "receipt_path", return_value=self.receipt),
             redirect_stderr(stderr),
@@ -262,7 +286,22 @@ class FullCheckAdmissionTest(unittest.TestCase):
             mock.patch.object(admission, "preflight_snapshot", return_value={
                 "actual_head_sha": HEAD, "input_digest": DIGEST, "worktree_clean": True,
             }),
-            mock.patch.object(admission, "verify_ci_receipt", return_value={"receipt_present": False}),
+            mock.patch.object(admission, "verify_receipt", return_value={"receipt_present": False}),
+            mock.patch.object(subprocess, "run") as run,
+        ):
+            with self.assertRaisesRegex(ReviewError, "harness証跡"):
+                admission.run_source_static(self.root)
+        run.assert_not_called()
+
+    def test_ci_source_static_rejects_a_local_only_preflight_receipt(self) -> None:
+        current = {"actual_head_sha": HEAD, "input_digest": DIGEST, "worktree_clean": True}
+        self.record()
+        payload = json.loads(self.receipt.read_text(encoding="utf-8"))
+        payload["requires_clean"] = False
+        self.receipt.write_text(json.dumps(payload), encoding="utf-8")
+        with (
+            mock.patch.object(admission, "receipt_path", return_value=self.receipt),
+            mock.patch.object(admission, "preflight_snapshot", return_value=current),
             mock.patch.object(subprocess, "run") as run,
         ):
             with self.assertRaisesRegex(ReviewError, "harness証跡"):

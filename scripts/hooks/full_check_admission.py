@@ -259,8 +259,12 @@ def verify_ci_receipt(
     return flags
 
 
+def ci_preflight_accepted(flags: Mapping[str, object]) -> bool:
+    return receipt_accepted(flags) and flags.get("requires_clean") is True
+
+
 def ci_receipt_accepted(flags: Mapping[str, object]) -> bool:
-    return receipt_accepted(flags) and flags.get("requires_clean") is True and all(
+    return ci_preflight_accepted(flags) and all(
         flags.get(name) is True
         for name in ("source_static_present", "source_static_passed", "source_static_source_matches")
     )
@@ -268,7 +272,7 @@ def ci_receipt_accepted(flags: Mapping[str, object]) -> bool:
 
 def run_source_static(root: Path) -> subprocess.CompletedProcess[bytes]:
     before = preflight_snapshot(root)
-    if not ci_receipt_accepted(verify_ci_receipt(root, before)):
+    if not ci_preflight_accepted(verify_receipt(root, before)):
         raise ReviewError("限定静的検査の前にharness証跡を現在の入力へ束縛できません")
     result = subprocess.run(SOURCE_STATIC_COMMAND, check=False, shell=False, cwd=root)
     after = preflight_snapshot(root)
