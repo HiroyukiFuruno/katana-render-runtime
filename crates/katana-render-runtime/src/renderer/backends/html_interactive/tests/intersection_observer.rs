@@ -589,6 +589,10 @@ fn bordered_element_root_uses_its_padding_edge_for_intersection() -> TestResult 
     let snapshot = session.runtime.snapshot().map_err(to_string)?;
 
     assert!(
+        snapshot.contains(r##"data-target-y-in-root="0:3""##),
+        "the target must occupy the root's top border: {snapshot}"
+    );
+    assert!(
         snapshot.contains(r##"data-target="false:0""##),
         "a target positioned in the root border must not intersect its padding-edge root: {snapshot}"
     );
@@ -1357,7 +1361,7 @@ fn bordered_element_root_document() -> &'static str {
     r##"<style>
 html, body { margin: 0; }
 #root { position: relative; width: 80px; height: 40px; border: 4px solid; overflow: hidden; }
-#target { position: absolute; top: 0; left: 4px; width: 20px; height: 3px; }
+#target { position: absolute; top: -4px; left: 4px; width: 20px; height: 3px; }
 </style>
 <div id=root><div id=target>Border</div></div><p id=observed></p>
 <script>
@@ -1365,6 +1369,9 @@ const root = document.getElementById("root");
 new IntersectionObserver((entries) => {
   const entry = entries[0];
   const observed = document.getElementById("observed");
+  const rootRect = root.getBoundingClientRect();
+  const targetRect = entry.target.getBoundingClientRect();
+  observed.setAttribute("data-target-y-in-root", `${targetRect.top - rootRect.top}:${targetRect.bottom - rootRect.top}`);
   observed.setAttribute("data-target", `${entry.isIntersecting}:${entry.intersectionRatio}`);
   observed.setAttribute("data-root-metadata", __krrNativeDom("intersectionMetadata", root.__krrNodeId) === "null" ? "missing" : "present");
 }, { root }).observe(document.getElementById("target"));

@@ -112,15 +112,18 @@ fn remembered_state_for_node(
     mut bottom: f32,
     mut collapsible: bool,
 ) -> (f32, bool) {
-    super::remember_margin_state(
-        &[node],
-        0,
-        &CssStyle::browser_default(),
-        false,
-        &mut bottom,
-        &mut collapsible,
-        CONTENT_WIDTH,
-    );
+    let nodes = [node];
+    for index in super::visible_inline_indices(&nodes) {
+        super::remember_margin_state(
+            &nodes,
+            index,
+            &CssStyle::browser_default(),
+            false,
+            &mut bottom,
+            &mut collapsible,
+            CONTENT_WIDTH,
+        );
+    }
     (bottom, collapsible)
 }
 

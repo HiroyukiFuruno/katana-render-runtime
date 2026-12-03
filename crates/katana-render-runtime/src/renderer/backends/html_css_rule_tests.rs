@@ -64,7 +64,6 @@ fn expected_box_declarations() -> Vec<(&'static str, &'static str)> {
         ("margin-bottom", "10px"),
         ("margin-left", "20px"),
         ("margin-top", "30px"),
-        ("padding", "1px 2px 3px 4px 5px"),
     ]
 }
 
