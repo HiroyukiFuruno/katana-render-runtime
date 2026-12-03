@@ -20,7 +20,8 @@ PUBLISHED_V0424_SNAPSHOT = "8869e4d4b194368ff1224fb70874f577fc455e0d"
 REQUIRED_LATEST_RELEASE = "v0.4.24"
 REQUIRED_TARGET_RELEASE = "v0.4.25"
 REQUIRED_RELEASE_COMMITS = (
-    "855e905081666498ed920d7245db65b735f08c1b",
+    "0a7a00e99eae99583c17aa6a14a9ca9ed7d3648d",
+    "09bd56c739aa54e118e52cd8e3ade48f1b734f1d",
 )
 # 公開snapshotが旧版の必須commitを全て含むため、今回のcommitだけを追加確認する。
 REQUIRED_RELEASE_SOURCE_COMMITS = (
@@ -38,8 +39,8 @@ REQUIRED_RELEASE_BASE = PUBLISHED_V0424_SNAPSHOT
 # Gate 修正はこの digest から除外するため、squash 後の gate repair によって
 # 自己参照しない。候補source固定後にmanifest updateで新digestへ同期する。
 # raw diff は path、file mode、base/target blob を含む。
-REQUIRED_RELEASE_MANIFEST_SHA256 = "725cb63e1711aa8525f1cb4d2275d7bac51ab4f74fd97899c625dde5e21cf753"
-RELEASE_VALIDATION_SNAPSHOT = "4524f10ba300e98fc45e782614a8d5cb24b3453e"
+REQUIRED_RELEASE_MANIFEST_SHA256 = "38ae95f3ec043eaaf27b43b67019a8ee2c579cb20c048c332264fad6ebdc2097"
+RELEASE_VALIDATION_SNAPSHOT = "bc5bfd04601cba6660f6a280398133aa14c07bf7"
 RELEASE_GATE_PATHS = frozenset(
     {
         "scripts/release/verify-release-target.py",
