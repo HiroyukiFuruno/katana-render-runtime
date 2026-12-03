@@ -1,4 +1,5 @@
 use super::super::super::html_document::HtmlDocumentNode;
+use super::super::layout_text::is_css_whitespace;
 use super::super::style::{CssPosition, CssStyle};
 use super::list::ListItemMarker;
 
@@ -53,6 +54,7 @@ fn next_flow_item<'a>(
     list_index: &mut usize,
 ) -> Option<(FlowItem<'a>, bool)> {
     match child {
+        HtmlDocumentNode::Text(text) if text.chars().all(is_css_whitespace) => None,
         HtmlDocumentNode::Text(_) => Some((
             FlowItem {
                 node: child,

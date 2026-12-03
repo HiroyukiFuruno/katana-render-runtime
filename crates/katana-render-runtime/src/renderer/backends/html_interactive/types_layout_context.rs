@@ -10,6 +10,7 @@ pub(in crate::renderer::backends::html_interactive) struct LayoutContext<'a> {
     pub(in crate::renderer::backends::html_interactive) resolved_padding:
         Option<[f32; BOX_EDGE_COUNT]>,
     pub(in crate::renderer::backends::html_interactive) used_border_box: Option<&'a UsedBorderBox>,
+    pub(in crate::renderer::backends::html_interactive) static_flow_offset: (f32, f32),
     pub(in crate::renderer::backends::html_interactive) style: &'a CssStyle,
     pub(in crate::renderer::backends::html_interactive) details: DetailsContext,
 }
@@ -29,6 +30,7 @@ impl<'a> LayoutContext<'a> {
             percentage_padding_inline_size: width,
             resolved_padding: None,
             used_border_box: None,
+            static_flow_offset: (0.0, 0.0),
             style,
             details,
         }
@@ -39,6 +41,16 @@ impl<'a> LayoutContext<'a> {
         used_border_box: &'a UsedBorderBox,
     ) -> Self {
         self.used_border_box = Some(used_border_box);
+        self
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn with_static_flow_offset(
+        mut self,
+        x: f32,
+        y: f32,
+    ) -> Self {
+        self.static_flow_offset.0 += x;
+        self.static_flow_offset.1 += y;
         self
     }
 

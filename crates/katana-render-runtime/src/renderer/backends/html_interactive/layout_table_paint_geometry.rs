@@ -1,5 +1,9 @@
+use super::super::super::document::TablePlacement;
 use super::super::super::style::{CssStyle, CssVerticalAlign};
 use super::super::super::types::ElementBox;
+use super::super::super::types::TableCellLayout;
+use super::super::geometry::{table_cell_paint_bounds, table_track_extent};
+use super::super::table_border_spacing;
 
 pub(super) fn update_table_element_box(
     element: &mut ElementBox,
@@ -48,4 +52,39 @@ pub(super) fn table_cell_content_offset(
         CssVerticalAlign::Middle => free_space / 2.0,
         CssVerticalAlign::Bottom => free_space,
     }
+}
+
+pub(super) fn table_row_cell_layout<'a>(
+    layout: TableCellLayout<'a>,
+    placement: TablePlacement,
+    column_widths: &[f32],
+    row_heights: &[f32],
+) -> TableCellLayout<'a> {
+    let start = placement.column.min(column_widths.len());
+    let width = table_track_extent(column_widths, start, placement.colspan, layout.style);
+    let x = layout.x
+        + column_widths[..start].iter().sum::<f32>()
+        + start as f32 * table_border_spacing(layout.style);
+    let height = table_track_extent(row_heights, placement.row, placement.rowspan, layout.style);
+    TableCellLayout {
+        x,
+        width,
+        height,
+        ..layout
+    }
+}
+
+pub(super) fn table_cell_layouts<'a>(
+    layout: TableCellLayout<'a>,
+    placement: TablePlacement,
+    column_widths: &[f32],
+    row_heights: &[f32],
+    style: &CssStyle,
+) -> (TableCellLayout<'a>, (f32, f32, f32, f32)) {
+    let cell_layout = table_row_cell_layout(layout, placement, column_widths, row_heights);
+    let row_layout = TableCellLayout {
+        height: layout.height,
+        ..cell_layout
+    };
+    (cell_layout, table_cell_paint_bounds(&row_layout, style))
 }

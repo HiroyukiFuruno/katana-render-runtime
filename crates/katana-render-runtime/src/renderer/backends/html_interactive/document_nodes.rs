@@ -4,7 +4,11 @@ use std::collections::HashMap;
 
 #[path = "document_table.rs"]
 mod table;
-pub(in crate::renderer::backends::html_interactive) use table::{TableCell, table_rows};
+#[cfg(test)]
+pub(in crate::renderer::backends::html_interactive) use table::TableElementIds;
+pub(in crate::renderer::backends::html_interactive) use table::{
+    TableCell, TableGrid, TablePlacement, table_rows,
+};
 
 pub(in crate::renderer::backends::html_interactive) fn attribute<'a>(
     attributes: &'a [(String, String)],

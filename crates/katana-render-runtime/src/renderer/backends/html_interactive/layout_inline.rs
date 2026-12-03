@@ -1,3 +1,5 @@
+#[path = "layout_inline_following.rs"]
+mod following;
 #[path = "layout_inline_fragment.rs"]
 mod fragment;
 #[path = "layout_inline_fragments.rs"]

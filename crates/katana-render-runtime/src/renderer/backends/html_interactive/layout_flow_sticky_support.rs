@@ -1,0 +1,126 @@
+use crate::renderer::backends::html_browser::{
+    HtmlBrowserFrame, HtmlBrowserInput, HtmlBrowserSource, HtmlBrowserViewport,
+};
+use crate::renderer::backends::html_interactive::{
+    HtmlInteractiveSession,
+    types::{ElementBox, HitTarget},
+};
+
+const VIEWPORT_WIDTH: u32 = 1280;
+const VIEWPORT_HEIGHT: u32 = 900;
+const RGBA_CHANNEL_COUNT: usize = 4;
+const LEFT_MOUSE_BUTTON: u8 = 0;
+
+pub(super) fn start(display: &str) -> Result<HtmlInteractiveSession, String> {
+    let html = format!(
+        "<style>html,body{{margin:0}}.app{{display:{display};align-items:flex-start;grid-template-columns:232px 1fr}}.sidebar{{width:232px;flex-shrink:0;height:900px;position:sticky;top:0;background:#0f172a;transform:rotate(10deg)}}.sidebar button{{display:block;margin:20px;width:100px;height:40px}}.main{{height:3600px}}.marker{{height:20px;width:20px}}.red{{background:#f00}}.green{{background:#008000}}.blue{{background:#00f}}.spacer-a{{height:700px}}.spacer-b{{height:1778px}}</style><div class=app><aside id=sticky class=sidebar><button id=sticky-child>child</button></aside><main class=main><div class='marker red'></div><div class=spacer-a></div><div class='marker green'></div><div class=spacer-b></div><div class='marker blue'></div></main></div><script>document.getElementById('sticky').addEventListener('click',function(){{this.setAttribute('id','sticky-root-clicked')}});document.getElementById('sticky-child').addEventListener('click',function(){{this.setAttribute('id','sticky-child-clicked')}});</script>"
+    );
+    start_session(html, "https://example.test/taffy-flow-sticky.html")
+}
+
+pub(super) fn start_long_sticky(
+    display: &str,
+    sticky_rule: &str,
+) -> Result<HtmlInteractiveSession, String> {
+    let html = format!(
+        "<style>html,body{{margin:0}}.app{{display:{display};align-items:flex-start;grid-template-columns:232px 1fr}}.sidebar{{width:232px;flex-shrink:0;position:sticky;background:#0f172a;{sticky_rule}}}.sidebar button{{display:block;margin:20px;width:100px;height:40px}}.main{{height:1800px}}</style><div class=app><aside id=sticky class=sidebar><button id=sticky-child>child</button></aside><main class=main></main></div><script>document.getElementById('sticky').addEventListener('click',function(){{this.setAttribute('id','sticky-root-clicked')}});document.getElementById('sticky-child').addEventListener('click',function(){{this.setAttribute('id','sticky-child-clicked')}});</script>"
+    );
+    start_session(html, "https://example.test/long-sticky.html")
+}
+
+fn start_session(html: String, origin: &str) -> Result<HtmlInteractiveSession, String> {
+    let source = HtmlBrowserSource::new(html, origin).map_err(|error| error.to_string())?;
+    let viewport = HtmlBrowserViewport::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1.0)
+        .map_err(|error| error.to_string())?;
+    HtmlInteractiveSession::start(source, viewport).map_err(|error| error.to_string())
+}
+
+pub(super) fn scroll_to(session: &mut HtmlInteractiveSession, delta_y: f32) -> Result<(), String> {
+    session
+        .dispatch_input(HtmlBrowserInput::Scroll {
+            delta_x: 0.0,
+            delta_y,
+        })
+        .map_err(|error| error.to_string())
+}
+
+pub(super) fn click(session: &mut HtmlInteractiveSession, id: &str) -> Result<(), String> {
+    let target = hit_target(session, id)?;
+    let x = target.x + target.width / 2.0;
+    let y = target.y + target.height / 2.0 - session.scroll_geometry.scroll_y;
+    for input in [
+        HtmlBrowserInput::PointerDown {
+            x,
+            y,
+            button: LEFT_MOUSE_BUTTON,
+        },
+        HtmlBrowserInput::PointerUp {
+            x,
+            y,
+            button: LEFT_MOUSE_BUTTON,
+        },
+    ] {
+        session
+            .dispatch_input(input)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+pub(super) fn element_box(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+) -> Result<ElementBox, String> {
+    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
+    session
+        .element_boxes
+        .iter()
+        .find(|element| element.node_id == node_id)
+        .cloned()
+        .ok_or_else(|| format!("missing sticky ElementBox: {id}"))
+}
+
+pub(super) fn hit_target(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+) -> Result<HitTarget, String> {
+    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
+    session
+        .hit_targets
+        .iter()
+        .find(|target| target.node_id == node_id)
+        .cloned()
+        .ok_or_else(|| format!("missing sticky HitTarget: {id}"))
+}
+
+pub(super) fn assert_box_matches_target(
+    element: &ElementBox,
+    target: &HitTarget,
+    display: &str,
+    kind: &str,
+) {
+    assert_eq!(
+        (element.x, element.y, element.width, element.height),
+        (target.x, target.y, target.width, target.height),
+        "{display} sticky {kind} ElementBox and HitTarget diverged"
+    );
+}
+
+pub(super) fn frame(session: &HtmlInteractiveSession) -> Result<&HtmlBrowserFrame, String> {
+    session
+        .latest_frame()
+        .ok_or("missing sticky frame".to_owned())
+}
+
+pub(super) fn pixel(
+    frame: &HtmlBrowserFrame,
+    x: usize,
+    y: usize,
+) -> Result<[u8; RGBA_CHANNEL_COUNT], String> {
+    let start = (y * frame.viewport.width as usize + x) * RGBA_CHANNEL_COUNT;
+    frame
+        .pixels
+        .get(start..start + RGBA_CHANNEL_COUNT)
+        .and_then(|pixel| pixel.try_into().ok())
+        .ok_or_else(|| format!("missing pixel at ({x}, {y})"))
+}

@@ -27,9 +27,12 @@ pub(super) use text_wrap::{wrap_text_with_initial_width, wrap_text_with_style};
 mod nodes;
 
 #[cfg(test)]
+pub(super) use nodes::TableElementIds;
+#[cfg(test)]
 use nodes::is_input_tag;
 pub(super) use nodes::{
-    TableCell, attribute, input_initial_value, node_text, seed_input_values, table_rows,
+    TableCell, TableGrid, TablePlacement, attribute, input_initial_value, node_text,
+    seed_input_values, table_rows,
 };
 
 #[cfg(test)]

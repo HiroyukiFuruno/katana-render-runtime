@@ -9,10 +9,16 @@ pub(super) fn advance_runs(
     shape: FontShape,
     settings: Option<&str>,
 ) -> Option<f32> {
-    runs.into_iter().try_fold(0.0, |advance, (face_id, run)| {
-        cached_shaped_run_with_trim(database, face_id, &run, shape, settings)
-            .map(|width| advance + width)
-    })
+    let run_count = runs.len();
+    runs.into_iter()
+        .enumerate()
+        .try_fold(0.0, |advance, (index, (face_id, run))| {
+            let shape = (index + 1 == run_count)
+                .then_some(shape)
+                .unwrap_or_else(|| shape.without_following_context());
+            cached_shaped_run_with_trim(database, face_id, &run, shape, settings)
+                .map(|width| advance + width)
+        })
 }
 
 pub(in crate::markdown::svg_rasterize) fn html_text_font_runs(

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 pub(super) const INTERACTIVE_USER_AGENT_STYLES: &str = r#"body { margin: 8px; }
 a, abbr, b, bdi, bdo, cite, code, data, del, dfn, em, i, ins, kbd, label, mark, q, s, samp, small, span, strong, sub, sup, time, u, var { display: inline; }
+[hidden] { display: none; }
 a { color: #0000ee; text-decoration: underline; }
 button, input, textarea { font-family: Arial; font-size: 13.333333px; font-weight: 400; color: #000000; line-height: normal; }
 select { font-family: Arial; font-size: 13.333333px; font-weight: 400; line-height: normal; }

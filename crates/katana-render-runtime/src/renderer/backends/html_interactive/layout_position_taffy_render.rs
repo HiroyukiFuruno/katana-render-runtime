@@ -44,7 +44,8 @@ impl HtmlLayoutRenderer {
             style,
             layout.details,
         )
-        .with_used_border_box(&used);
+        .with_used_border_box(&used)
+        .with_static_flow_offset(layout.static_flow_offset.0, layout.static_flow_offset.1);
         if let Some(marker) = marker {
             self.render_styled_list_item_element(element, element_layout, marker);
         } else {
@@ -93,7 +94,8 @@ impl HtmlLayoutRenderer {
         let measured = self.auto_container_outer_height(
             element.children,
             LayoutContext::new(first.x, first.y, first.width, style, layout.details)
-                .with_used_border_box(&provisional),
+                .with_used_border_box(&provisional)
+                .with_static_flow_offset(layout.static_flow_offset.0, layout.static_flow_offset.1),
             style,
         );
         let height = measured;

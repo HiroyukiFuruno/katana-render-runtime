@@ -76,6 +76,7 @@ impl HtmlLayoutRenderer {
             layout.style,
             layout.details,
             ordered_list,
+            layout.static_flow_offset,
         );
         let height = self.container_height_for_layout(bottom, &geometry, layout);
         self.finish_container_paint(
@@ -122,6 +123,7 @@ impl HtmlLayoutRenderer {
         style: &CssStyle,
         details: DetailsContext,
         ordered_list: Option<bool>,
+        static_flow_offset: (f32, f32),
     ) -> f32 {
         let containing_block = match used_border_box {
             Some(used) => self.used_container_containing_block(used, style),
@@ -130,8 +132,14 @@ impl HtmlLayoutRenderer {
         if let Some(block) = containing_block {
             self.push_containing_block(block);
         }
-        let bottom =
-            self.render_container_children(children, geometry, style, details, ordered_list);
+        let bottom = self.render_container_children(
+            children,
+            geometry,
+            style,
+            details,
+            ordered_list,
+            static_flow_offset,
+        );
         if containing_block.is_some() {
             self.pop_containing_block();
         }
@@ -167,6 +175,7 @@ impl HtmlLayoutRenderer {
         style: &CssStyle,
         details: DetailsContext,
         ordered_list: Option<bool>,
+        static_flow_offset: (f32, f32),
     ) -> f32 {
         let mut child_style = style.clone();
         let available_height = style.children_height();
@@ -179,6 +188,7 @@ impl HtmlLayoutRenderer {
             details,
             available_height,
             ordered_list,
+            static_flow_offset,
         );
         accept_flow_result(&mut self.layout_error, result, geometry.start)
     }
@@ -299,6 +309,7 @@ mod container_contract_tests {
             overflow_clip_axes: (false, false),
             padding_edge: OverflowClip::new(1, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0),
             inline_fragments: Vec::new(),
+            static_flow_offset: (0.0, 0.0),
         }
     }
 

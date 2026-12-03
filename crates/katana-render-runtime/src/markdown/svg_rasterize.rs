@@ -15,6 +15,9 @@ pub(super) fn escape_xml_attribute(value: &str) -> String {
 
 #[path = "svg_rasterize_composite.rs"]
 mod composite;
+#[cfg(all(test, target_os = "macos"))]
+#[path = "svg_rasterize_diagnostic_capture.rs"]
+mod diagnostic_capture;
 #[path = "svg_rasterize_font.rs"]
 mod font;
 #[cfg(test)]
@@ -23,6 +26,8 @@ pub(super) mod font_file_fixture;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_glyph.rs"]
 mod html_glyph;
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use diagnostic_capture::GlyphPaintDiagnostic;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_glyph_variations.rs"]
 mod html_glyph_variations;

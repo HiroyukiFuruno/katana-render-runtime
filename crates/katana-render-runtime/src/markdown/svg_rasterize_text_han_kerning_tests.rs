@@ -81,6 +81,40 @@ fn actual_halt_font_trims_fullwidth_pairs_at_utf8_byte_boundaries() -> Result<()
 }
 
 #[test]
+fn normal_with_following_trims_only_the_last_closing_punctuation() -> Result<(), String> {
+    const BRACKET_BYTES: u32 = '）'.len_utf8() as u32;
+    assert_han_font_features()?;
+    let features = han_kerning_features(
+        HAN_FONT_BYTES,
+        0,
+        "）",
+        HanKerningTrim::NormalWithFollowing('）'),
+        &[],
+    )?;
+    assert_eq!(features.len(), 1);
+    let feature = &features[0];
+    assert_eq!(
+        (feature.tag, feature.value, feature.start, feature.end),
+        (HALT, 1, 0, BRACKET_BYTES - 1)
+    );
+    Ok(())
+}
+
+#[test]
+fn normal_with_following_does_not_consume_non_punctuation_context() -> Result<(), String> {
+    assert_han_font_features()?;
+    let features = han_kerning_features(
+        HAN_FONT_BYTES,
+        0,
+        "）",
+        HanKerningTrim::NormalWithFollowing('A'),
+        &[],
+    )?;
+    assert!(features.is_empty());
+    Ok(())
+}
+
+#[test]
 fn blink_neighbor_rules_preserve_narrow_open_and_utf8_ranges() {
     const RANGE_START: usize = 3;
     const RANGE_END: usize = 6;

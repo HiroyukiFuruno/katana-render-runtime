@@ -231,3 +231,7 @@ fn parsed_break_drops_pending_space_before_next_line() -> Result<(), String> {
     assert!(svg_attribute(next, "y")? > 0.0);
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[path = "layout_inline_whitespace_han_tests.rs"]
+mod han_tests;

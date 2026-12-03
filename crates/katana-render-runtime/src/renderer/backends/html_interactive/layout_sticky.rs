@@ -30,6 +30,7 @@ impl HtmlLayoutRenderer {
         sticky_y: f32,
     ) -> f32 {
         if style.height.is_some() {
+            let layout = layout.with_static_flow_offset(layout.x - sticky_x, layout.y - sticky_y);
             return self.render_styled_element(
                 element,
                 LayoutContext {
@@ -59,6 +60,7 @@ impl HtmlLayoutRenderer {
             style,
             height,
         );
+        let layout = layout.with_static_flow_offset(layout.x - sticky_x, layout.y - sticky_y);
         let bottom = self.render_styled_element(
             element,
             LayoutContext {

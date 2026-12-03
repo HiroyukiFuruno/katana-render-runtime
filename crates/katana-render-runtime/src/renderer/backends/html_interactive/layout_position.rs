@@ -131,7 +131,8 @@ impl HtmlLayoutRenderer {
         let (x, y, width) = self.positioned_geometry(style, (layout.x, layout.y));
         self.render_styled_element(
             element,
-            LayoutContext::new(x, y, width, style, layout.details),
+            LayoutContext::new(x, y, width, style, layout.details)
+                .with_static_flow_offset(layout.static_flow_offset.0, layout.static_flow_offset.1),
         );
         layout.y
     }

@@ -40,9 +40,11 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
     ) -> f32 {
+        let static_flow_offset = self.current_static_flow_offset();
         self.render_node_with_layout_context(
             node,
-            LayoutContext::new(x, y, width, inherited, details),
+            LayoutContext::new(x, y, width, inherited, details)
+                .with_static_flow_offset(static_flow_offset.0, static_flow_offset.1),
         )
     }
 
@@ -572,6 +574,7 @@ mod tests {
             overflow_clip_axes: (false, false),
             padding_edge: test_box_padding_edge(),
             inline_fragments: Vec::new(),
+            static_flow_offset: (0.0, 0.0),
         }
     }
 

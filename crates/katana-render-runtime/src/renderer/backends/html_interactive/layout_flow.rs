@@ -11,6 +11,12 @@ mod list;
 mod partition;
 #[path = "layout_flow_positioned.rs"]
 mod positioned;
+#[cfg(test)]
+#[path = "layout_flow_sticky_absolute_tests.rs"]
+mod sticky_absolute_tests;
+#[cfg(test)]
+#[path = "layout_flow_sticky_tests.rs"]
+mod sticky_tests;
 
 use compute::{compute_flow_layout, compute_root_layout};
 pub(super) use list::ListItemMarker;
@@ -41,13 +47,14 @@ impl HtmlLayoutRenderer {
             Display::Flex | Display::Grid => {
                 self.render_taffy_flow(children, layout, available_height, None)
             }
-            Display::Block | Display::FlowRoot => Ok(self.render_nodes(
+            Display::Block | Display::FlowRoot => Ok(self.render_nodes_with_static_flow_offset(
                 children,
                 layout.x,
                 layout.y,
                 layout.width,
                 layout.style,
                 layout.details,
+                layout.static_flow_offset,
             )),
             Display::None => Ok(layout.y),
         }
@@ -168,6 +175,9 @@ mod flex_grid_margin_tests;
 #[cfg(test)]
 #[path = "layout_flow_mixed_margin_tests.rs"]
 mod mixed_margin_tests;
+#[cfg(test)]
+#[path = "layout_flow_partition_tests.rs"]
+mod partition_tests;
 
 #[cfg(test)]
 mod tests {

@@ -10,10 +10,12 @@ impl HtmlLayoutRenderer {
         insertion_y: f32,
     ) {
         let line_break_fragments = self.line_break_fragments(index, insertion_x);
+        let static_flow_offset = self.current_static_flow_offset();
         let element_box = &mut self.element_boxes[index];
         debug_assert_eq!(element_box.node_id, node_id);
         element_box.inline_fragments.extend(line_break_fragments);
         set_inline_fragment_bounds(element_box, insertion_x, insertion_y);
+        element_box.static_flow_offset = static_flow_offset;
     }
 
     fn line_break_fragments(&self, index: usize, insertion_x: f32) -> Vec<InlineFragment> {

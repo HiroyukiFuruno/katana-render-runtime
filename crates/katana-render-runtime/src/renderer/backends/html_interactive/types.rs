@@ -97,6 +97,8 @@ pub(super) struct ElementBox {
     /// overflow clip を持つ IntersectionObserver の element root は padding edge を基準にする。
     pub(super) padding_edge: OverflowClip,
     pub(super) inline_fragments: Vec<InlineFragment>,
+    /// sticky の描画位置を flow extent へ反映しないための static 座標との差分。
+    pub(super) static_flow_offset: (f32, f32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

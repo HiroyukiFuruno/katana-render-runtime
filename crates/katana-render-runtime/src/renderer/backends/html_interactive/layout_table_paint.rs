@@ -1,13 +1,13 @@
-use super::super::document::TableCell;
+use super::super::document::{TableCell, TableGrid};
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::style::CssStyle;
 use super::super::types::{DetailsContext, TableCellLayout};
 use super::cell::table_cell_styles;
 #[path = "layout_table_paint_geometry.rs"]
 mod paint_geometry;
+use super::COLLAPSED_BORDER_SHARE;
 use super::content::{MeasuredTableCell, MeasuredTableRow};
 use super::geometry::table_cell_paint_bounds;
-use super::{COLLAPSED_BORDER_SHARE, table_border_spacing};
 
 impl HtmlLayoutRenderer {
     pub(super) fn render_table_row(
@@ -15,27 +15,31 @@ impl HtmlLayoutRenderer {
         measured_row: &MeasuredTableRow<'_>,
         layout: TableCellLayout<'_>,
         column_widths: &[f32],
+        _grid: &TableGrid,
+        row_heights: &[f32],
     ) {
-        for (column_index, measured_cell) in measured_row.cells.iter().enumerate() {
-            self.render_table_row_cell(measured_cell, column_index, layout, column_widths);
+        for measured_cell in &measured_row.cells {
+            self.render_table_row_cell(measured_cell, layout, column_widths, row_heights);
         }
     }
 
     fn render_table_row_cell(
         &mut self,
         measured_cell: &MeasuredTableCell<'_>,
-        column_index: usize,
         layout: TableCellLayout<'_>,
         column_widths: &[f32],
+        row_heights: &[f32],
     ) {
         let (group_style, row_style, style) =
             table_cell_styles(measured_cell.cell, layout.row_index, layout.style);
-        let content_offset = paint_geometry::table_cell_content_offset(
-            style.vertical_align,
-            layout.height,
-            measured_cell.measurement.outer_height,
+        let (cell_layout, row_bounds) = paint_geometry::table_cell_layouts(
+            layout,
+            measured_cell.placement,
+            column_widths,
+            row_heights,
+            &style,
         );
-        let cell_layout = table_row_cell_layout(layout, column_index, column_widths);
+        let content_offset = measured_cell_content_offset(measured_cell, &cell_layout, &style);
         self.render_table_cell(
             measured_cell.cell,
             cell_layout,
@@ -43,6 +47,7 @@ impl HtmlLayoutRenderer {
             group_style.as_ref(),
             &row_style,
             &style,
+            row_bounds,
         );
     }
 
@@ -54,9 +59,10 @@ impl HtmlLayoutRenderer {
         group_style: Option<&CssStyle>,
         row_style: &CssStyle,
         style: &CssStyle,
+        row_bounds: (f32, f32, f32, f32),
     ) {
         let bounds = paint_table_cell(self, &layout, style);
-        self.record_table_element_boxes(cell, group_style, row_style, style, bounds);
+        self.record_table_element_boxes(cell, group_style, row_style, style, bounds, row_bounds);
         render_table_cell_content(self, cell, &layout, content_offset, style);
     }
 
@@ -67,6 +73,7 @@ impl HtmlLayoutRenderer {
         row_style: &CssStyle,
         cell_style: &CssStyle,
         bounds: (f32, f32, f32, f32),
+        row_bounds: (f32, f32, f32, f32),
     ) {
         let Some(ids) = cell.element_ids else {
             return;
@@ -74,7 +81,7 @@ impl HtmlLayoutRenderer {
         if let (Some(node_id), Some(style)) = (ids.row_group, group_style) {
             self.record_table_element_box(node_id, style, bounds, true);
         }
-        self.record_table_element_box(ids.row, row_style, bounds, true);
+        self.record_table_element_box(ids.row, row_style, row_bounds, true);
         self.record_table_element_box(ids.cell, cell_style, bounds, false);
     }
 
@@ -118,22 +125,20 @@ impl HtmlLayoutRenderer {
             union && existing.is_some(),
             clip_axes,
         );
+        self.element_boxes[index].static_flow_offset = self.current_static_flow_offset();
     }
 }
 
-fn table_row_cell_layout<'a>(
-    layout: TableCellLayout<'a>,
-    column_index: usize,
-    column_widths: &[f32],
-) -> TableCellLayout<'a> {
-    let width = column_widths
-        .get(column_index)
-        .copied()
-        .unwrap_or(layout.width);
-    let x = layout.x
-        + column_widths[..column_index].iter().sum::<f32>()
-        + column_index as f32 * table_border_spacing(layout.style);
-    TableCellLayout { x, width, ..layout }
+fn measured_cell_content_offset(
+    measured_cell: &MeasuredTableCell<'_>,
+    cell_layout: &TableCellLayout<'_>,
+    style: &CssStyle,
+) -> f32 {
+    paint_geometry::table_cell_content_offset(
+        style.vertical_align,
+        cell_layout.height,
+        measured_cell.measurement.outer_height,
+    )
 }
 
 fn paint_table_cell(

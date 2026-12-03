@@ -14,10 +14,12 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
     ) -> f32 {
+        let static_flow_offset = self.current_static_flow_offset();
         self.render_node_with_layout_context(
             node,
             LayoutContext::new(x, y, width, inherited, details)
-                .with_percentage_padding_inline_size(percentage_padding_inline_size),
+                .with_percentage_padding_inline_size(percentage_padding_inline_size)
+                .with_static_flow_offset(static_flow_offset.0, static_flow_offset.1),
         )
     }
 }

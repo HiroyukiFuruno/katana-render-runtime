@@ -81,7 +81,17 @@ impl SvgRasterizeOps {
         if std::env::var("KRR_HTML_FEATURE_RESVG_TEXT_RASTER").is_ok_and(|value| value == "1") {
             return Self::render_tree_with_provenance(tree, scale, compatible_svg, provenance);
         }
-        let routing = html_text.validated_routing_with_document(document, tree)?;
+        let mut routing = html_text.validated_routing_with_document(document, tree)?;
+        #[cfg(test)]
+        if document
+            .as_ref()
+            .is_ok_and(|document| html_glyph::exclude_selected_routes(&mut routing.ids, document))
+        {
+            routing.all_text_verified = false;
+        }
+        routing.prefer_skia_for_cjk(document);
+        #[cfg(test)]
+        html_glyph::record_tree_route(routing.all_text_verified, &routing.ids);
         if routing.all_text_verified {
             return Self::render_tree_with_provenance(tree, scale, compatible_svg, provenance);
         }

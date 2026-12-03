@@ -2,6 +2,24 @@ use super::{GeneratedHtmlTextProvenance, HtmlTextRouting, tree_ids};
 use resvg::usvg::{Options, Tree};
 use std::{collections::HashSet, sync::Arc};
 
+#[cfg(target_os = "macos")]
+#[test]
+fn cjk_raster_routing_preserves_other_verified_text() {
+    let svg = wrap(
+        r#"<text id="latin">Label</text><text id="cjk">予約</text><text id="mixed">A予約</text><text id="nested"><tspan>予約</tspan></text><text id="authored">予約</text>"#,
+    );
+    let document = resvg::usvg::roxmltree::Document::parse(&svg);
+    let mut routing = HtmlTextRouting {
+        ids: ["latin", "cjk", "mixed", "nested"]
+            .map(str::to_owned)
+            .into(),
+        all_text_verified: true,
+    };
+    routing.prefer_skia_for_cjk(&document);
+    assert!(!routing.all_text_verified);
+    assert_eq!(routing.ids, HashSet::from(["latin".to_owned()]));
+}
+
 fn parse(svg: &str) -> Result<Tree, String> {
     let font_bytes = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec();
     let mut fontdb = resvg::usvg::fontdb::Database::new();

@@ -42,7 +42,7 @@ pub(in super::super) fn build_with_shared_sources(
         &mut shared_sources,
         &mut remaining_bytes,
     );
-    sources::normalize_macos_hiragino_weights(&mut database);
+    sources::normalize_macos_hiragino_weights(&mut database, request);
     sources::configure_html_generic_families(&mut database);
     (database, proof)
 }
@@ -63,10 +63,10 @@ fn load_requested_sources(
             shared_sources,
             remaining_bytes,
         );
-        sources::normalize_macos_hiragino_weights(database);
+        sources::normalize_macos_hiragino_weights(database, request);
         let _ = sources::register_interface_bold(database);
     }
-    sources::normalize_macos_hiragino_weights(database);
+    sources::normalize_macos_hiragino_weights(database, request);
 }
 
 fn load_requested_families(

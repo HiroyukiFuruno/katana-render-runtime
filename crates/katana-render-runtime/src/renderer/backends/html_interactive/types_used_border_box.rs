@@ -2,6 +2,20 @@ use super::UsedBorderBox;
 use taffy::geometry::Rect;
 
 impl UsedBorderBox {
+    pub(in crate::renderer::backends::html_interactive) fn translated(
+        mut self,
+        x: f32,
+        y: f32,
+    ) -> Self {
+        self.x += x;
+        self.y += y;
+        self.padding_x += x;
+        self.padding_y += y;
+        self.content_x += x;
+        self.content_y += y;
+        self
+    }
+
     pub(in crate::renderer::backends::html_interactive) fn from_taffy_edges(
         x: f32,
         y: f32,

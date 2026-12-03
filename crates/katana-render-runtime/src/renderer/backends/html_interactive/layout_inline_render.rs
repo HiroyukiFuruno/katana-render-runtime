@@ -5,6 +5,7 @@ use super::super::style::{CssPosition, CssStyle};
 use super::super::types::DetailsContext;
 use super::InlineMeasurement;
 use super::floats::InlineFloat;
+use super::following::{InlineFollowing, visible_inline_indices};
 #[path = "layout_inline_margin.rs"]
 mod margin;
 #[path = "layout_inline_whitespace.rs"]
@@ -21,11 +22,10 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
         inline: &mut InlineFlowState,
+        outer: Option<&InlineFollowing<'_>>,
     ) {
         let node = &nodes[index];
-        if matches!(node, HtmlDocumentNode::Text(text) if text.chars().all(super::super::layout_text::is_css_whitespace))
-        {
-            whitespace::remember_pending_inline_space(inline, inherited);
+        if skip_inline_node(node, inherited, inline) {
             return;
         }
         if matches!(node, HtmlDocumentNode::Element { tag, .. } if tag == "br") {
@@ -39,7 +39,8 @@ impl HtmlLayoutRenderer {
             inline.cursor_x =
                 InlineMeasurement::run_start_x(&nodes[index..], inline.x, inline.width, inherited);
         }
-        self.render_inline_node_content(node, inherited, details, inline);
+        let following = InlineFollowing::after(nodes, index, inherited, outer);
+        self.render_inline_node_content(node, inherited, details, inline, &following);
     }
 
     fn render_inline_node_content(
@@ -48,13 +49,16 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
         inline: &mut InlineFlowState,
+        following: &InlineFollowing<'_>,
     ) {
         if let HtmlDocumentNode::Text(text) = node {
-            self.render_inline_text(text, inherited, inline);
+            let style =
+                following.style_for_text(text, inherited, &self.clickable_nodes, inline.width);
+            self.render_inline_text(text, &style, inline);
         } else if let Some(fragment) =
             inline_flow_fragment(node, inherited, &self.clickable_nodes, inline.width)
         {
-            self.render_inline_flow_children(&fragment, details, inline);
+            self.render_inline_flow_children(&fragment, details, inline, following);
         } else if let Some(width) = InlineMeasurement::node_width(node, inherited, inline.width) {
             self.render_inline_node(node, width, inline.width, inherited, details, inline);
         } else {
@@ -103,6 +107,7 @@ impl HtmlLayoutRenderer {
         fragment: &super::fragment::InlineFragment<'_>,
         details: DetailsContext,
         inline: &mut InlineFlowState,
+        following: &InlineFollowing<'_>,
     ) {
         let node_id = fragment.node_id;
         let element_box_index = self.start_element_box(
@@ -113,13 +118,14 @@ impl HtmlLayoutRenderer {
         );
         let (insertion_x, insertion_y) = (inline.cursor_x, inline.y);
         self.ownership.inline_fragment_owners.push(node_id);
-        for index in 0..fragment.children.len() {
+        for index in visible_inline_indices(fragment.children) {
             self.render_inline_or_block_node(
                 fragment.children,
                 index,
                 &fragment.style,
                 details,
                 inline,
+                Some(following),
             );
         }
         let popped_owner = self.ownership.inline_fragment_owners.pop();
@@ -159,4 +165,17 @@ impl HtmlLayoutRenderer {
         inline.pending_space_width = None;
         inline.y = self.render_node(node, inline.x, inline.y, inline.width, inherited, details);
     }
+}
+
+fn skip_inline_node(
+    node: &HtmlDocumentNode,
+    style: &CssStyle,
+    inline: &mut InlineFlowState,
+) -> bool {
+    if matches!(node, HtmlDocumentNode::Text(text) if text.chars().all(super::super::layout_text::is_css_whitespace))
+    {
+        whitespace::remember_pending_inline_space(inline, style);
+        return true;
+    }
+    false
 }

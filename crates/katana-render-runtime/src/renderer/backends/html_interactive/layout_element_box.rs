@@ -31,6 +31,7 @@ impl HtmlLayoutRenderer {
             overflow_clip_axes: (false, false),
             padding_edge: OverflowClip::new(node_id, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
             inline_fragments: Vec::new(),
+            static_flow_offset: (0.0, 0.0),
         });
         index
     }
@@ -67,6 +68,7 @@ impl HtmlLayoutRenderer {
         element_box.overflow_clip_axes = overflow_clip_axes;
         element_box.padding_edge = padding_edge(node_id, x, y, width, height, layout.style)
             .with_active_axes(overflow_clip_axes);
+        element_box.static_flow_offset = layout.static_flow_offset;
     }
 
     pub(in crate::renderer::backends::html_interactive) fn record_leaf_box_geometry(

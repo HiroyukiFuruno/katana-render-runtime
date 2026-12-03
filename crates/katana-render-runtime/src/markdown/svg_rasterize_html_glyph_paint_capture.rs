@@ -1,8 +1,19 @@
 #[path = "svg_rasterize_html_glyph_paint_capture_draw.rs"]
 mod draw;
+#[cfg(test)]
+#[path = "svg_rasterize_html_glyph_paint_capture_projection.rs"]
+mod projection;
+#[cfg(test)]
+#[path = "svg_rasterize_html_glyph_paint_capture_scope.rs"]
+mod scope;
 #[path = "svg_rasterize_html_glyph_paint_capture_source.rs"]
 mod source;
-pub(super) use source::record_source;
+pub(in crate::markdown::svg_rasterize) use projection::record_route;
+#[cfg(test)]
+pub(in crate::markdown::svg_rasterize) use scope::Scope;
+pub(in crate::markdown::svg_rasterize) use source::{
+    exclude_selected_routes, record_source, record_tree_route,
+};
 
 use resvg::usvg::FontVariation;
 use skia_safe::{Font, M44, Point, SurfaceProps};
@@ -15,8 +26,12 @@ const MAX_GLYPHS_PER_EVENT: usize = 512;
 #[derive(Clone, Default)]
 pub(in crate::markdown::svg_rasterize) struct Snapshot {
     pub(in crate::markdown::svg_rasterize) events: Vec<serde_json::Value>,
+    pub(in crate::markdown::svg_rasterize) routes: Vec<serde_json::Value>,
     pub(in crate::markdown::svg_rasterize) dropped: usize,
     instances: HashMap<u32, Vec<serde_json::Value>>,
+    target_text: Option<String>,
+    target_text_id: Option<String>,
+    target_font_family: Option<String>,
     pending_source: Option<serde_json::Value>,
     pending_source_oversized: bool,
     pending_surface_props: Option<serde_json::Value>,
@@ -45,38 +60,18 @@ impl Snapshot {
     }
 }
 
+#[cfg(test)]
+pub(crate) fn selected_projection(snapshot: &Snapshot) -> serde_json::Value {
+    projection::selected_projection(snapshot)
+}
+
+#[cfg(test)]
+pub(crate) fn selected_route_projection(snapshot: &Snapshot) -> serde_json::Value {
+    projection::selected_route_projection(snapshot)
+}
+
 thread_local! {
     static ACTIVE: RefCell<Option<Snapshot>> = const { RefCell::new(None) };
-}
-
-pub(in crate::markdown::svg_rasterize) struct Scope {
-    previous: Option<Snapshot>,
-}
-
-impl Scope {
-    pub(in crate::markdown::svg_rasterize) fn enter() -> Self {
-        Self {
-            previous: ACTIVE.with(|active| active.replace(Some(Snapshot::default()))),
-        }
-    }
-
-    pub(in crate::markdown::svg_rasterize) fn snapshot(&self) -> Snapshot {
-        ACTIVE.with(|active| {
-            let active = active.borrow();
-            let Some(snapshot) = active.as_ref() else {
-                return Snapshot::default();
-            };
-            snapshot.clone()
-        })
-    }
-}
-
-impl Drop for Scope {
-    fn drop(&mut self) {
-        ACTIVE.with(|active| {
-            *active.borrow_mut() = self.previous.take();
-        });
-    }
 }
 
 pub(super) fn record_draw(
@@ -121,12 +116,43 @@ fn append_draw(
     let source = snapshot.pending_source.take();
     let surface_props = snapshot.pending_surface_props.take();
     let oversized = std::mem::take(&mut snapshot.pending_source_oversized);
+    if !capture_allowed(snapshot, source.is_some()) {
+        return;
+    }
     if snapshot.events.len() >= MAX_EVENTS || glyph_ids.len() > MAX_GLYPHS_PER_EVENT || oversized {
         snapshot.dropped = snapshot.dropped.saturating_add(1);
         return;
     }
-    let typeface_id = font.typeface().unique_id();
-    let coordinates = snapshot.instances.get(&typeface_id).map(Vec::as_slice);
+    snapshot.events.push(draw_event(
+        snapshot,
+        font,
+        glyph_ids,
+        positions,
+        origin,
+        local_to_device,
+        source,
+        surface_props,
+    ));
+}
+
+fn capture_allowed(snapshot: &Snapshot, has_source: bool) -> bool {
+    snapshot.target_text.is_none() || has_source
+}
+
+fn draw_event(
+    snapshot: &Snapshot,
+    font: &Font,
+    glyph_ids: &[u16],
+    positions: &[Point],
+    origin: Point,
+    local_to_device: M44,
+    source: Option<serde_json::Value>,
+    surface_props: Option<serde_json::Value>,
+) -> serde_json::Value {
+    let coordinates = snapshot
+        .instances
+        .get(&font.typeface().unique_id())
+        .map(Vec::as_slice);
     let mut event = draw::draw_event_value(
         font,
         glyph_ids,
@@ -137,7 +163,7 @@ fn append_draw(
     );
     event["sourceSpan"] = source.unwrap_or(serde_json::Value::Null);
     event["surfaceProps"] = surface_props.unwrap_or(serde_json::Value::Null);
-    snapshot.events.push(event);
+    event
 }
 
 pub(super) fn record_instance(typeface: &skia_safe::Typeface, applied: &[FontVariation]) {

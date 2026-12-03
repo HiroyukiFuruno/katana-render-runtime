@@ -29,14 +29,7 @@ impl HtmlLayoutRenderer {
         if let Some(marker) = item.marker {
             self.render_positioned_list_item(item.node, item_layout, marker);
         } else {
-            self.render_nodes(
-                std::slice::from_ref(item.node),
-                item_layout.x,
-                item_layout.y,
-                item_layout.width,
-                item_layout.style,
-                item_layout.details,
-            );
+            self.render_node_with_layout_context(item.node, item_layout);
         }
     }
 
@@ -69,7 +62,8 @@ impl HtmlLayoutRenderer {
         let (x, y, width) = self.positioned_geometry(style, (layout.x, layout.y));
         self.render_styled_list_item_element(
             element,
-            LayoutContext::new(x, y, width, style, layout.details),
+            LayoutContext::new(x, y, width, style, layout.details)
+                .with_static_flow_offset(layout.static_flow_offset.0, layout.static_flow_offset.1),
             marker,
         );
     }
@@ -86,6 +80,7 @@ fn positioned_flow_item_layout<'a>(
         layout.style,
         layout.details,
     )
+    .with_static_flow_offset(layout.static_flow_offset.0, layout.static_flow_offset.1)
     .with_resolved_padding([
         node_layout.padding.top,
         node_layout.padding.right,

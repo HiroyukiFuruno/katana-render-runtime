@@ -18,6 +18,16 @@ pub(super) fn render_text_node(
     pixmap: &mut tiny_skia::PixmapMut<'_>,
     text_rasterizer: Option<&dyn TextRasterizer>,
 ) -> Result<(), String> {
+    #[cfg(all(test, target_os = "macos"))]
+    super::super::html_glyph::record_route(
+        text,
+        if text_rasterizer.is_some() {
+            "composite-rasterizer"
+        } else {
+            "composite-resvg"
+        },
+        None,
+    );
     if let Some(text_rasterizer) = text_rasterizer
         && text_rasterizer.render(text, transform, pixmap)?
     {

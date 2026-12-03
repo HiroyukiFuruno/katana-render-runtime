@@ -27,7 +27,10 @@ mod capture;
 mod capture_tests;
 
 #[cfg(test)]
-pub(in crate::markdown::svg_rasterize) use capture::Scope as PaintCaptureScope;
+pub(in crate::markdown::svg_rasterize) use capture::{
+    Scope as PaintCaptureScope, exclude_selected_routes, record_route, record_tree_route,
+    selected_projection, selected_route_projection,
+};
 
 #[cfg(all(test, target_os = "macos"))]
 #[path = "svg_rasterize_html_glyph_paint_hanging_origin_tests.rs"]

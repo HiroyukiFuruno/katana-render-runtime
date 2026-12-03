@@ -2,6 +2,7 @@ use super::super::super::super::html_document::HtmlDocumentNode;
 use super::super::super::layout::HtmlLayoutRenderer;
 use super::super::super::style::CssStyle;
 use super::super::super::types::DetailsContext;
+use super::super::following::visible_inline_indices;
 use super::super::state::InlineFlowState;
 #[path = "layout_inline_margin_state.rs"]
 mod state;
@@ -30,10 +31,58 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
     ) -> f32 {
+        let static_flow_offset = self.current_static_flow_offset();
+        self.render_nodes_with_static_flow_offset(
+            nodes,
+            x,
+            y,
+            width,
+            inherited,
+            details,
+            static_flow_offset,
+        )
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn render_nodes_with_static_flow_offset(
+        &mut self,
+        nodes: &[HtmlDocumentNode],
+        x: f32,
+        y: f32,
+        width: f32,
+        inherited: &CssStyle,
+        details: DetailsContext,
+        static_flow_offset: (f32, f32),
+    ) -> f32 {
+        self.ownership.static_flow_offsets.push(static_flow_offset);
+        let bottom = self.render_nodes_body(nodes, x, y, width, inherited, details);
+        let popped = self.ownership.static_flow_offsets.pop();
+        debug_assert_eq!(popped, Some(static_flow_offset));
+        bottom
+    }
+
+    pub(in crate::renderer::backends::html_interactive) fn current_static_flow_offset(
+        &self,
+    ) -> (f32, f32) {
+        self.ownership
+            .static_flow_offsets
+            .last()
+            .copied()
+            .unwrap_or((0.0, 0.0))
+    }
+
+    fn render_nodes_body(
+        &mut self,
+        nodes: &[HtmlDocumentNode],
+        x: f32,
+        y: f32,
+        width: f32,
+        inherited: &CssStyle,
+        details: DetailsContext,
+    ) -> f32 {
         let mut inline = InlineFlowState::new(x, y, width);
         let mut previous_block_bottom_margin = 0.0;
         let mut previous_block_collapsible = false;
-        for index in 0..nodes.len() {
+        for index in visible_inline_indices(nodes) {
             render_margin_node(
                 self,
                 &mut MarginRenderContext {
@@ -78,6 +127,7 @@ fn render_margin_node(renderer: &mut HtmlLayoutRenderer, context: &mut MarginRen
         context.inherited,
         context.details,
         context.inline,
+        None,
     );
     remember_margin_state(
         context.nodes,

@@ -113,6 +113,7 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
         super::font_context::FontContext,
     pub(in crate::renderer::backends::html_interactive) font_feature_settings: Option<String>,
     pub(in crate::renderer::backends::html_interactive) text_spacing_trim: CssTextSpacingTrim,
+    pub(in crate::renderer::backends::html_interactive) inline_following_text: Option<char>,
     pub(in crate::renderer::backends::html_interactive) italic: bool,
     pub(in crate::renderer::backends::html_interactive) text_align: CssTextAlign,
     pub(in crate::renderer::backends::html_interactive) vertical_align: CssVerticalAlign,

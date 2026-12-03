@@ -116,6 +116,10 @@ fn flow_item_layout_context<'a>(
         layout_context.details,
     )
     .with_used_border_box(used)
+    .with_static_flow_offset(
+        layout_context.static_flow_offset.0,
+        layout_context.static_flow_offset.1,
+    )
     .with_resolved_padding([
         layout.padding.top,
         layout.padding.right,

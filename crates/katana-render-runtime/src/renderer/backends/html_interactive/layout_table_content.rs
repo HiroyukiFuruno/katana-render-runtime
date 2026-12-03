@@ -1,20 +1,22 @@
 use super::super::super::html_browser::HtmlBrowserViewport;
 use super::super::super::html_document::HtmlDocumentNode;
-use super::super::document::TableCell;
+use super::super::document::{TableCell, TableGrid, TablePlacement};
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::style::CssStyle;
 use super::super::types::DetailsContext;
 use super::cell::{table_cell_height, table_cell_vertical_inset};
+use super::geometry::table_track_extent;
 use super::{table_cell_horizontal_inset, table_cell_style};
 use std::rc::Rc;
 
 pub(super) struct TableCellMeasurement {
     pub(super) outer_height: f32,
-    minimum_row_height: f32,
+    pub(super) minimum_row_height: f32,
 }
 
 pub(super) struct MeasuredTableCell<'a> {
     pub(super) cell: &'a TableCell,
+    pub(super) placement: TablePlacement,
     pub(super) measurement: TableCellMeasurement,
 }
 
@@ -49,6 +51,7 @@ impl HtmlLayoutRenderer {
         self.insert_box(index, x, y, width, (bottom - y).max(0.0), style);
     }
 
+    #[cfg(test)]
     pub(super) fn measure_table_content_row_details<'a>(
         &mut self,
         row: &'a [TableCell],
@@ -57,7 +60,28 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         previous_border: f32,
     ) -> MeasuredTableRow<'a> {
-        let cells = self.measure_table_cells(row, row_index, widths, inherited, previous_border);
+        let grid = TableGrid::from_rows(&[row.to_vec()]);
+        self.measure_table_content_row_details_with_grid(
+            row,
+            row_index,
+            widths,
+            inherited,
+            previous_border,
+            &grid,
+        )
+    }
+
+    pub(super) fn measure_table_content_row_details_with_grid<'a>(
+        &mut self,
+        row: &'a [TableCell],
+        row_index: usize,
+        widths: &[f32],
+        inherited: &CssStyle,
+        previous_border: f32,
+        grid: &TableGrid,
+    ) -> MeasuredTableRow<'a> {
+        let cells =
+            self.measure_table_cells(row, row_index, widths, inherited, previous_border, grid);
         let height = cells
             .iter()
             .map(|measured| {
@@ -77,17 +101,20 @@ impl HtmlLayoutRenderer {
         widths: &[f32],
         inherited: &CssStyle,
         previous_border: f32,
+        grid: &TableGrid,
     ) -> Vec<MeasuredTableCell<'a>> {
         row.iter()
             .enumerate()
             .map(|(column, cell)| {
-                let width = widths.get(column).copied().unwrap_or(0.0);
+                let placement =
+                    grid.placement(row_index.min(grid.row_count().saturating_sub(1)), column);
                 MeasuredTableCell {
                     cell,
+                    placement,
                     measurement: self.measure_one_table_cell(
                         cell,
                         row_index,
-                        width,
+                        table_track_extent(widths, placement.column, placement.colspan, inherited),
                         inherited,
                         previous_border,
                     ),

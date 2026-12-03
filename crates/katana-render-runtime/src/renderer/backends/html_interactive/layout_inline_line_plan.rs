@@ -1,6 +1,7 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::document::wrap_text_with_initial_width;
 use super::super::style::CssStyle;
+use super::following::{InlineFollowing, is_hidden_inline_node};
 use super::line_metrics::InlineLineMetrics;
 use super::render::whitespace::normalized_inline_text;
 use super::{InlineFlowState, InlineMeasurement};
@@ -28,7 +29,7 @@ impl InlineLinePlan {
             flow: InlineFlowState::new(0.0, 0.0, width),
             inherited: inherited.clone(),
         };
-        builder.add_nodes(nodes, inherited, clickable);
+        builder.add_nodes(nodes, inherited, clickable, None);
         builder.finish_line();
         let mut offsets = vec![0.0];
         let mut offset = 0.0;
@@ -69,9 +70,11 @@ impl LinePlanBuilder {
         nodes: &[HtmlDocumentNode],
         inherited: &CssStyle,
         clickable: &HashSet<u64>,
+        outer: Option<&InlineFollowing<'_>>,
     ) {
-        for node in nodes {
-            if !self.add_node(node, inherited, clickable) {
+        for (index, node) in nodes.iter().enumerate() {
+            let following = InlineFollowing::after(nodes, index, inherited, outer);
+            if !self.add_node(node, inherited, clickable, &following) {
                 break;
             }
         }
@@ -82,9 +85,14 @@ impl LinePlanBuilder {
         node: &HtmlDocumentNode,
         inherited: &CssStyle,
         clickable: &HashSet<u64>,
+        following: &InlineFollowing<'_>,
     ) -> bool {
+        if is_hidden_inline_node(node) {
+            return true;
+        }
         if let HtmlDocumentNode::Text(text) = node {
-            self.add_text(text, inherited);
+            let style = following.style_for_text(text, inherited, clickable, self.flow.width);
+            self.add_text(text, &style);
             return true;
         }
         let Some(fragment) =
@@ -92,7 +100,12 @@ impl LinePlanBuilder {
         else {
             return self.add_atomic(node, inherited);
         };
-        self.add_nodes(fragment.children, &fragment.style, clickable);
+        self.add_nodes(
+            fragment.children,
+            &fragment.style,
+            clickable,
+            Some(following),
+        );
         true
     }
 
@@ -127,7 +140,7 @@ impl LinePlanBuilder {
                 self.finish_line();
             }
             if style.font_size < self.inherited.font_size {
-                self.current_metrics.add_text(line, &self.inherited);
+                self.current_metrics.add_strut(&self.inherited);
             }
             self.current_metrics.add_text(line, style);
         }

@@ -533,6 +533,9 @@ async function runViewport(
     viewport,
     outputDir: coverageDir,
   });
+  if (coverage.entries.length > 0 && tocBinarySha256 === null) {
+    throw new Error("Missing KRR TOC probe binary; provide --toc-build-report before comparison");
+  }
   const probe = runProbe(
     options,
     input,

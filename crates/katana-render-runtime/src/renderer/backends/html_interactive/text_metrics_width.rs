@@ -1,4 +1,4 @@
-use super::super::style::{CssStyle, CssTextSpacingTrim};
+use super::super::style::CssStyle;
 use super::super::text_measurement_diagnostic::{
     record_lookup, record_preparation_timing, start_measurement, start_preparation_timing,
 };
@@ -11,12 +11,12 @@ use crate::markdown::svg_rasterize::{
     HtmlTextMeasurementToken, PreparedHtmlTextMeasurement, SvgRasterizeOps, TextSpacingTrim,
 };
 
-pub(super) fn text_width_body(text: &str, style: &CssStyle) -> f32 {
+pub(super) fn text_width_body(text: &str, style: &CssStyle, trim: TextSpacingTrim) -> f32 {
     let transformed = style.transformed_text(text);
     if transformed.is_empty() {
         return 0.0;
     }
-    let key = TextMeasurementKey::new(&transformed, style);
+    let key = TextMeasurementKey::with_trim(&transformed, style, trim);
     if let Some(width) = TEXT_WIDTH_CACHE.with(|cache| cache.borrow().get(&key).copied()) {
         record_lookup(true, None);
         return width;
@@ -26,7 +26,7 @@ pub(super) fn text_width_body(text: &str, style: &CssStyle) -> f32 {
 
 fn text_width_after_cache_miss(text: &str, style: &CssStyle, key: TextMeasurementKey) -> f32 {
     let preparation_started = start_preparation_timing();
-    let trim = text_spacing_trim(style);
+    let trim = key.text_spacing_trim;
     #[cfg(target_os = "macos")]
     if let Some(width) = native_width(text, style, trim) {
         record_preparation_timing(preparation_started);
@@ -37,13 +37,6 @@ fn text_width_after_cache_miss(text: &str, style: &CssStyle, key: TextMeasuremen
     let prepared = prepare_width(text, style, trim);
     record_preparation_timing(preparation_started);
     use_prepared_width(text, style, key, prepared)
-}
-
-fn text_spacing_trim(style: &CssStyle) -> TextSpacingTrim {
-    match style.text_spacing_trim {
-        CssTextSpacingTrim::Normal => TextSpacingTrim::Normal,
-        CssTextSpacingTrim::SpaceAll => TextSpacingTrim::SpaceAll,
-    }
 }
 
 #[cfg(target_os = "macos")]

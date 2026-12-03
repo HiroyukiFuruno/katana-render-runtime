@@ -88,6 +88,7 @@ pub(super) struct LayoutOwnership {
     pub(super) paint_contexts: Vec<StackingPaintContext>,
     pub(super) inline_fragment_owners: Vec<u64>,
     pub(super) element_box_indices: HashMap<u64, usize>,
+    pub(super) static_flow_offsets: Vec<(f32, f32)>,
 }
 
 impl HtmlLayoutRenderer {

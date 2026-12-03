@@ -22,6 +22,7 @@ impl HtmlLayoutRenderer {
             details,
             None,
             None,
+            (0.0, 0.0),
         )
     }
 
@@ -34,6 +35,7 @@ impl HtmlLayoutRenderer {
         details: DetailsContext,
         available_height: Option<f32>,
         ordered_list: Option<bool>,
+        static_flow_offset: (f32, f32),
     ) -> Result<f32, String> {
         if ordered_list.is_none()
             && (multicolumn_style.column_count.is_some()
@@ -48,6 +50,7 @@ impl HtmlLayoutRenderer {
                 details,
                 available_height,
                 ordered_list,
+                static_flow_offset,
             )
         }
     }
@@ -60,6 +63,7 @@ impl HtmlLayoutRenderer {
         details: DetailsContext,
         available_height: Option<f32>,
         ordered_list: Option<bool>,
+        static_flow_offset: (f32, f32),
     ) -> Result<f32, String> {
         let layout = LayoutContext::new(
             geometry.inner_x,
@@ -67,7 +71,8 @@ impl HtmlLayoutRenderer {
             geometry.inner_width,
             style,
             details,
-        );
+        )
+        .with_static_flow_offset(static_flow_offset.0, static_flow_offset.1);
         match ordered_list {
             Some(ordered) => {
                 self.render_list_flow_children(children, layout, available_height, ordered)

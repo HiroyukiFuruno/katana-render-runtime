@@ -74,12 +74,13 @@ impl HtmlLayoutRenderer {
         let style = self.prepare_flow_style(element, layout, assigned_height);
         let (sticky_x, sticky_y) = self.flow_element_position(&style, layout);
         let scope = self.begin_element_paint_scope(element.node_id, &style);
-        let element_layout = LayoutContext {
-            style: &style,
-            x: sticky_x,
-            y: sticky_y,
-            ..layout
-        };
+        let used_border_box = layout
+            .used_border_box
+            .map(|used| used.translated(sticky_x - layout.x, sticky_y - layout.y));
+        let element_layout = sticky_flow_layout(&style, layout, sticky_x, sticky_y);
+        let element_layout = used_border_box.as_ref().map_or(element_layout, |used| {
+            element_layout.with_used_border_box(used)
+        });
         let bottom = render_flow_element_contents(
             self,
             element,
@@ -130,6 +131,21 @@ impl HtmlLayoutRenderer {
         };
         (sticky_x, sticky_y)
     }
+}
+
+fn sticky_flow_layout<'a>(
+    style: &'a CssStyle,
+    layout: LayoutContext<'a>,
+    sticky_x: f32,
+    sticky_y: f32,
+) -> LayoutContext<'a> {
+    LayoutContext {
+        style,
+        x: sticky_x,
+        y: sticky_y,
+        ..layout
+    }
+    .with_static_flow_offset(layout.x - sticky_x, layout.y - sticky_y)
 }
 
 fn render_flow_element_contents(

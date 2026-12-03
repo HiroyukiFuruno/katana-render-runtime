@@ -23,6 +23,23 @@ impl InlineLineMetrics {
         self.baseline.map(|ascent| ascent + self.descent)
     }
 
+    pub(super) fn add_strut(&mut self, style: &CssStyle) {
+        let mut strut = style.clone();
+        if strut.normal_line_height {
+            strut.line_height = SvgRasterizeOps::html_line_metrics(
+                "strut",
+                style.used_font_family(),
+                style.font_size,
+                style.font_weight,
+                style.italic,
+            )
+            .map_or(style.line_height, |(ascent, descent)| {
+                (ascent + descent).round()
+            });
+        }
+        self.add_text("strut", &strut);
+    }
+
     pub(super) fn add_text(&mut self, text: &str, style: &CssStyle) {
         if text
             .chars()

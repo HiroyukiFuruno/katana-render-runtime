@@ -46,7 +46,10 @@ pub(in crate::markdown::svg_rasterize) use interface_bold::{
 };
 
 #[cfg(target_os = "macos")]
-const MAX_HIRAGINO_WEIGHT_INDEX: u16 = 9;
+#[path = "svg_rasterize_html_font_hiragino.rs"]
+mod hiragino;
+#[cfg(target_os = "macos")]
+use hiragino::normalize_macos_hiragino_weights;
 
 /* WHY: macOSのブラウザ別名を実System Fontへ解決し、SVGと計測のfamily選択を揃える。 */
 pub(super) fn build_html_font_db(request: &HtmlFontRequest) -> usvg::fontdb::Database {
@@ -66,44 +69,13 @@ pub(super) fn build_html_font_db(request: &HtmlFontRequest) -> usvg::fontdb::Dat
     /* WHY: ChromeのmacOS CSS weightはHiraginoのW番号をOS/2 weightと別に解釈する。 */
     #[cfg(target_os = "macos")]
     {
-        normalize_macos_hiragino_weights(&mut database);
+        normalize_macos_hiragino_weights(&mut database, request);
         if interface_bold_cjk_request(request) {
             let _ = register_interface_bold(&mut database);
         }
     }
     configure_html_generic_families(&mut database);
     database
-}
-
-#[cfg(target_os = "macos")]
-fn normalize_macos_hiragino_weights(database: &mut usvg::fontdb::Database) {
-    let faces = database
-        .faces()
-        .filter_map(|face| {
-            let weight = hiragino_css_weight(&face.post_script_name)?;
-            let is_hiragino = face
-                .families
-                .iter()
-                .any(|(family, _)| family == "Hiragino Sans");
-            let is_native = match &face.source {
-                usvg::fontdb::Source::File(path) | usvg::fontdb::Source::SharedFile(path, _) => {
-                    path.to_string_lossy().starts_with("/System/Library/Fonts/")
-                }
-                _ => false,
-            };
-            if is_hiragino && is_native && face.weight.0 != weight {
-                Some((face.clone(), weight))
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>();
-    for (mut face, weight) in faces {
-        let id = face.id;
-        face.weight = usvg::fontdb::Weight(weight);
-        database.remove_face(id);
-        database.push_face_info(face);
-    }
 }
 
 fn interface_bold_cjk_request(request: &HtmlFontRequest) -> bool {
@@ -117,13 +89,6 @@ fn interface_bold_cjk_request(request: &HtmlFontRequest) -> bool {
                     | ".hiragino kaku gothic interface"
             )
         })
-}
-
-#[cfg(target_os = "macos")]
-fn hiragino_css_weight(post_script_name: &str) -> Option<u16> {
-    let suffix = post_script_name.strip_prefix("HiraginoSans-W")?;
-    let index = suffix.parse::<u16>().ok()?;
-    (index <= MAX_HIRAGINO_WEIGHT_INDEX).then_some((index + 1) * 100)
 }
 
 fn load_fallback_font_paths(

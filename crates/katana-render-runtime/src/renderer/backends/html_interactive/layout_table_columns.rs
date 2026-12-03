@@ -1,6 +1,6 @@
 #[cfg(test)]
 use super::super::super::super::html_document::HtmlDocumentNode;
-use super::super::super::document::TableCell;
+use super::super::super::document::{TableCell, TableGrid};
 use super::super::super::style::CssStyle;
 use super::{collapsed_border_width, table_cell_style};
 
@@ -15,6 +15,9 @@ use distribution::{
 #[path = "layout_table_intrinsic.rs"]
 mod intrinsic;
 use intrinsic::TableIntrinsic;
+
+#[path = "layout_table_grid_widths.rs"]
+mod grid_widths;
 
 pub(crate) struct TableColumnWidths;
 
@@ -45,6 +48,15 @@ impl TableColumnWidths {
         }
         let specified = specified_width(&widths, &minimums, available);
         resolve_flexible_widths(widths, minimums, available, specified)
+    }
+
+    pub(crate) fn resolve_grid(
+        rows: &[Vec<TableCell>],
+        grid: &TableGrid,
+        available: f32,
+        inherited: &CssStyle,
+    ) -> Vec<f32> {
+        grid_widths::resolve(rows, grid, available, inherited)
     }
 }
 
@@ -232,6 +244,30 @@ mod column_width_tests {
                 .zip(minimums)
                 .all(|(width, minimum)| *width >= minimum)
         );
+    }
+
+    #[test]
+    fn grid_distribution_uses_max_content_ratio_for_undeclared_columns() {
+        let widths = super::grid_widths::resolve_grid_flexible_widths(
+            vec![None, Some(154.0), None],
+            vec![43.46875, 53.09375, 40.78125],
+            vec![70.328125, 154.0, 237.046875],
+            570.0,
+        );
+        assert!((widths[0] - 95.171875).abs() < 0.01);
+        assert!((widths[1] - 154.0).abs() < 0.01);
+        assert!((widths[2] - 320.828125).abs() < 0.01);
+    }
+
+    #[test]
+    fn empty_spanned_grid_columns_share_available_width() {
+        let widths = super::grid_widths::resolve_grid_flexible_widths(
+            vec![None, None],
+            vec![0.0, 0.0],
+            vec![0.0, 0.0],
+            200.0,
+        );
+        assert_eq!(widths, [100.0, 100.0]);
     }
 
     #[test]

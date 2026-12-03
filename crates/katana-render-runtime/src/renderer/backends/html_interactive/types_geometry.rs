@@ -175,6 +175,7 @@ mod tests {
             overflow_clip_axes: (false, false),
             padding_edge: OverflowClip::new(1, 0.0, 0.0, 10.0, 20.0, 0.0, 0.0),
             inline_fragments: Vec::new(),
+            static_flow_offset: (0.0, 0.0),
         }
     }
 

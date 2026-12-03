@@ -106,7 +106,8 @@ fn embedded_hiragino_named_fonts_keep_their_declared_weight() -> Result<(), Stri
     face.weight = resvg::usvg::fontdb::Weight(250);
     database.remove_face(old_id);
     let id = database.push_face_info(face);
-    normalize_macos_hiragino_weights(&mut database);
+    let request = super::HtmlFontRequest::from_text("Hiragino Sans", "日本");
+    normalize_macos_hiragino_weights(&mut database, &request);
     assert_eq!(
         database.face(id).ok_or("custom face must remain")?.weight.0,
         250

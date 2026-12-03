@@ -10,6 +10,40 @@ pub(crate) struct HtmlTextRouting {
     pub(crate) all_text_verified: bool,
 }
 
+impl HtmlTextRouting {
+    #[cfg(target_os = "macos")]
+    pub(in crate::markdown::svg_rasterize) fn prefer_skia_for_cjk(
+        &mut self,
+        document: &ParsedHtmlDocument<'_>,
+    ) {
+        use super::super::font::is_cjk_character;
+
+        let Ok(document) = document else {
+            return;
+        };
+        if self.ids.is_empty() {
+            return;
+        }
+        for node in document
+            .descendants()
+            .filter(|node| node.has_tag_name("text"))
+        {
+            let Some(id) = node.attribute("id").filter(|id| self.ids.contains(*id)) else {
+                continue;
+            };
+            if node
+                .descendants()
+                .filter(usvg::roxmltree::Node::is_text)
+                .filter_map(|node| node.text())
+                .any(|text| text.chars().any(is_cjk_character))
+            {
+                self.ids.remove(id);
+                self.all_text_verified = false;
+            }
+        }
+    }
+}
+
 impl GeneratedHtmlTextProvenance {
     #[cfg(test)]
     pub(crate) fn validated_routing(
