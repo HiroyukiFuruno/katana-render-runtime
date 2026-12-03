@@ -18,7 +18,6 @@ import verify_html_performance_evidence as gate
 WARMUP_CYCLES = 5
 MEASUREMENT_CYCLES = 25
 DIAGNOSTIC_MEASUREMENT_CYCLES = 100
-DIAGNOSTIC_MODES = ("--retention-diagnostic", "--retention-open-close-diagnostic")
 TOTAL_CYCLES = WARMUP_CYCLES + MEASUREMENT_CYCLES
 MAX_LINE_BYTES = 8 * 1024 * 1024
 
@@ -129,14 +128,13 @@ def capture(argv: Sequence[str], *, cwd: Path, env: Mapping[str, str], output: P
     gate.require(bool(argv) and all(isinstance(item, str) and item for item in argv),
                  "retention argv differs")
     args = list(argv)
-    diagnostic_count = sum(args.count(mode) for mode in DIAGNOSTIC_MODES)
-    gate.require(diagnostic_count <= 1
-                 and not (diagnostic_count and "--retention" in args),
+    gate.require(args.count("--retention-diagnostic") <= 1
+                 and not ("--retention-diagnostic" in args and "--retention" in args),
                  "retention mode differs")
-    gate.require(before_ack is None or diagnostic_count == 1,
+    gate.require(before_ack is None or "--retention-diagnostic" in args,
                  "before-ACK observation requires retention diagnostic mode")
     total_cycles = (WARMUP_CYCLES + DIAGNOSTIC_MEASUREMENT_CYCLES
-                    if diagnostic_count else TOTAL_CYCLES)
+                    if "--retention-diagnostic" in args else TOTAL_CYCLES)
     output.mkdir(mode=0o700, parents=False, exist_ok=False)
     with (output / "command.json").open("xb") as stream:
         stream.write(json.dumps({"argv": args, "kind": "retention-observation"},
