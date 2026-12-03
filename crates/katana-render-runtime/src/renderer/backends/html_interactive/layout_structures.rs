@@ -296,8 +296,10 @@ mod tests {
         };
         renderer.render_list(&[node], 0.0, 0.0, 160.0, &style, true);
         let svg = format!("{}</svg>", renderer.svg);
-        let document =
-            resvg::usvg::roxmltree::Document::parse(&svg).map_err(|error| error.to_string())?;
+        let document = crate::test_verdict::must(
+            resvg::usvg::roxmltree::Document::parse(&svg),
+            "rendered marker SVG parses",
+        );
         let mut items = document
             .descendants()
             .filter(|node| node.has_tag_name("text"));

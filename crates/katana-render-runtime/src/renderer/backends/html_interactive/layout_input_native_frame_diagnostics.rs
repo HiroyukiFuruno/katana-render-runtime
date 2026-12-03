@@ -15,13 +15,13 @@ pub(super) const NATIVE_FRAME_SAMPLE_OFFSET: u32 = 9;
 pub(super) fn native_frame_diagnostic(
     session: &mut HtmlInteractiveSession,
     element: &ElementBox,
-) -> Result<String, String> {
-    let layout = session.layout().map_err(|error| error.to_string())?;
+) -> String {
+    let layout = crate::test_verdict::must(session.layout(), "input fixture layout succeeds");
     let native = native_outer_rect(&layout.svg).unwrap_or("missing");
-    Ok(format!(
+    format!(
         "element=({}, {}, {}, {}), native_outer={native}",
         element.x, element.y, element.width, element.height
-    ))
+    )
 }
 
 fn native_outer_rect(svg: &str) -> Option<&str> {
@@ -87,23 +87,24 @@ pub(super) fn dynamic_input_diagnostic(
     element: &ElementBox,
     node_id: u64,
     id: &str,
-) -> Result<String, String> {
-    let snapshot = session
-        .runtime
-        .snapshot()
-        .map_err(|error| error.to_string())?;
-    let projection = session.project_nodes().map_err(|error| error.to_string())?;
+) -> String {
+    let snapshot = crate::test_verdict::must(
+        session.runtime.snapshot(),
+        "input fixture snapshot succeeds",
+    );
+    let projection =
+        crate::test_verdict::must(session.project_nodes(), "input fixture projection succeeds");
     let sidecar = projection
         .input_author_frame_sources
         .get(&node_id)
         .map_or("missing", String::as_str);
-    let layout = session.layout().map_err(|error| error.to_string())?;
+    let layout = crate::test_verdict::must(session.layout(), "input fixture layout succeeds");
     let fragments = control_svg_fragments(&layout.svg, element);
     let element_markup = snapshot_element(&snapshot, id);
-    Ok(format!(
+    format!(
         "node_id={node_id}, sidecar={sidecar:?}, markup={element_markup}, element=({}, {}, {}, {}), svg={fragments}",
         element.x, element.y, element.width, element.height,
-    ))
+    )
 }
 
 fn snapshot_element(snapshot: &str, id: &str) -> String {

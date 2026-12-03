@@ -87,6 +87,21 @@ mod tests {
     use crate::resource_bytes::ResourceBytes;
 
     #[test]
+    fn malformed_nonzero_collection_propagates_repacking_failure() {
+        let database = resvg::usvg::fontdb::Database::new();
+        let rasterizer = HtmlGlyphRasterizer::new(&database);
+        let result = rasterizer.cached_backend_face(
+            "test-malformed-nonzero-collection".to_owned(),
+            1,
+            || (Data::new_copy(b"invalid TTC"), None),
+        );
+        assert!(
+            result.is_err(),
+            "malformed collection unexpectedly accepted"
+        );
+    }
+
+    #[test]
     fn removed_face_falls_back_to_owned_snapshot_bytes() -> Result<(), Box<dyn std::error::Error>> {
         let bytes = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES;
         let directory = tempfile::tempdir()?;

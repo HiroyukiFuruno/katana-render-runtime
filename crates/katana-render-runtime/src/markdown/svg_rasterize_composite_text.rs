@@ -43,6 +43,7 @@ mod tests {
     use crate::markdown::svg_rasterize::html_glyph::{
         PaintCaptureScope, selected_route_projection,
     };
+    use crate::test_verdict::must;
 
     struct RejectingRasterizer;
 
@@ -74,8 +75,7 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn composite_route_records_resvg_when_no_custom_rasterizer() -> Result<(), String> {
+    fn fixture_tree() -> usvg::Tree {
         let mut database = usvg::fontdb::Database::new();
         database
             .load_font_data(crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec());
@@ -83,21 +83,37 @@ mod tests {
             fontdb: std::sync::Arc::new(database),
             ..Default::default()
         };
-        let tree = usvg::Tree::from_str(r#"<svg xmlns="http://www.w3.org/2000/svg"><rect id="shape" width="1" height="1"/><text id="capture" font-family="Noto Sans">AV</text></svg>"#, &options).map_err(|error| error.to_string())?;
-        let node = tree.node_by_id("capture").ok_or("fixture text missing")?;
-        let text = fixture_text(node)?;
-        let shape = tree.node_by_id("shape").ok_or("fixture shape missing")?;
+        must(
+            usvg::Tree::from_str(
+                r#"<svg xmlns="http://www.w3.org/2000/svg"><rect id="shape" width="1" height="1"/><text id="capture" font-family="Noto Sans">AV</text></svg>"#,
+                &options,
+            ),
+            "parse fixture",
+        )
+    }
+
+    #[test]
+    fn composite_route_records_resvg_when_no_custom_rasterizer() {
+        let tree = fixture_tree();
+        let node = must(tree.node_by_id("capture").ok_or("missing"), "fixture text");
+        let text = must(fixture_text(node), "fixture text kind");
+        let shape = must(tree.node_by_id("shape").ok_or("missing"), "fixture shape");
         assert!(fixture_text(shape).is_err());
         let scope = PaintCaptureScope::enter_for_svg_text("AV", "capture");
-        let mut pixmap = tiny_skia::Pixmap::new(128, 64).ok_or("pixmap unavailable")?;
+        let mut pixmap = must(
+            tiny_skia::Pixmap::new(128, 64).ok_or("unavailable"),
+            "fixture pixmap",
+        );
         assert!(
             render_fixture(node, text, &mut pixmap.as_mut(), Some(&RejectingRasterizer)).is_err()
         );
-        render_fixture(node, text, &mut pixmap.as_mut(), None)?;
+        must(
+            render_fixture(node, text, &mut pixmap.as_mut(), None),
+            "render fixture",
+        );
         assert_eq!(
             selected_route_projection(&scope.snapshot())[1]["outcome"],
             "composite-resvg"
         );
-        Ok(())
     }
 }

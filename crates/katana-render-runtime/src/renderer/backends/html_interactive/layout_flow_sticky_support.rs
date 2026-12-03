@@ -11,37 +11,43 @@ const VIEWPORT_HEIGHT: u32 = 900;
 const RGBA_CHANNEL_COUNT: usize = 4;
 const LEFT_MOUSE_BUTTON: u8 = 0;
 
-pub(super) fn start(display: &str) -> Result<HtmlInteractiveSession, String> {
+pub(super) fn start(display: &str) -> HtmlInteractiveSession {
     let html = format!(
         "<style>html,body{{margin:0}}.app{{display:{display};align-items:flex-start;grid-template-columns:232px 1fr}}.sidebar{{width:232px;flex-shrink:0;height:900px;position:sticky;top:0;background:#0f172a;transform:rotate(10deg)}}.sidebar button{{display:block;margin:20px;width:100px;height:40px}}.main{{height:3600px}}.marker{{height:20px;width:20px}}.red{{background:#f00}}.green{{background:#008000}}.blue{{background:#00f}}.spacer-a{{height:700px}}.spacer-b{{height:1778px}}</style><div class=app><aside id=sticky class=sidebar><button id=sticky-child>child</button></aside><main class=main><div class='marker red'></div><div class=spacer-a></div><div class='marker green'></div><div class=spacer-b></div><div class='marker blue'></div></main></div><script>document.getElementById('sticky').addEventListener('click',function(){{this.setAttribute('id','sticky-root-clicked')}});document.getElementById('sticky-child').addEventListener('click',function(){{this.setAttribute('id','sticky-child-clicked')}});</script>"
     );
     start_session(html, "https://example.test/taffy-flow-sticky.html")
 }
 
-pub(super) fn start_long_sticky(
-    display: &str,
-    sticky_rule: &str,
-) -> Result<HtmlInteractiveSession, String> {
+pub(super) fn start_long_sticky(display: &str, sticky_rule: &str) -> HtmlInteractiveSession {
     let html = format!(
         "<style>html,body{{margin:0}}.app{{display:{display};align-items:flex-start;grid-template-columns:232px 1fr}}.sidebar{{width:232px;flex-shrink:0;position:sticky;background:#0f172a;{sticky_rule}}}.sidebar button{{display:block;margin:20px;width:100px;height:40px}}.main{{height:1800px}}</style><div class=app><aside id=sticky class=sidebar><button id=sticky-child>child</button></aside><main class=main></main></div><script>document.getElementById('sticky').addEventListener('click',function(){{this.setAttribute('id','sticky-root-clicked')}});document.getElementById('sticky-child').addEventListener('click',function(){{this.setAttribute('id','sticky-child-clicked')}});</script>"
     );
     start_session(html, "https://example.test/long-sticky.html")
 }
 
-fn start_session(html: String, origin: &str) -> Result<HtmlInteractiveSession, String> {
-    let source = HtmlBrowserSource::new(html, origin).map_err(|error| error.to_string())?;
-    let viewport = HtmlBrowserViewport::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1.0)
-        .map_err(|error| error.to_string())?;
-    HtmlInteractiveSession::start(source, viewport).map_err(|error| error.to_string())
+fn start_session(html: String, origin: &str) -> HtmlInteractiveSession {
+    let source = crate::test_verdict::must(
+        HtmlBrowserSource::new(html, origin),
+        "valid sticky fixture source",
+    );
+    let viewport = crate::test_verdict::must(
+        HtmlBrowserViewport::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1.0),
+        "valid sticky fixture viewport",
+    );
+    crate::test_verdict::must(
+        HtmlInteractiveSession::start(source, viewport),
+        "sticky fixture starts",
+    )
 }
 
-pub(super) fn scroll_to(session: &mut HtmlInteractiveSession, delta_y: f32) -> Result<(), String> {
-    session
-        .dispatch_input(HtmlBrowserInput::Scroll {
+pub(super) fn scroll_to(session: &mut HtmlInteractiveSession, delta_y: f32) {
+    crate::test_verdict::must(
+        session.dispatch_input(HtmlBrowserInput::Scroll {
             delta_x: 0.0,
             delta_y,
-        })
-        .map_err(|error| error.to_string())
+        }),
+        "sticky fixture scroll succeeds",
+    );
 }
 
 pub(super) fn click(session: &mut HtmlInteractiveSession, id: &str) -> Result<(), String> {
@@ -60,9 +66,10 @@ pub(super) fn click(session: &mut HtmlInteractiveSession, id: &str) -> Result<()
             button: LEFT_MOUSE_BUTTON,
         },
     ] {
-        session
-            .dispatch_input(input)
-            .map_err(|error| error.to_string())?;
+        crate::test_verdict::must(
+            session.dispatch_input(input),
+            "sticky fixture pointer input succeeds",
+        );
     }
     Ok(())
 }
@@ -132,7 +139,7 @@ mod tests {
     #[test]
     fn sticky_helpers_report_missing_targets_boxes_and_pixels() -> Result<(), String> {
         let html = "<div id=hidden style='display:none'></div><div id=plain>plain</div>";
-        let mut session = start_session(html.to_string(), "https://example.test/")?;
+        let mut session = start_session(html.to_string(), "https://example.test/");
         assert!(
             element_box(&mut session, "hidden")
                 .is_err_and(|error| error.contains("missing sticky ElementBox"))

@@ -26,6 +26,8 @@ pub mod markdown;
 pub mod renderer;
 mod resource_bytes;
 mod svg_engine;
+#[cfg(test)]
+mod test_verdict;
 mod system;
 mod v8_script;
 

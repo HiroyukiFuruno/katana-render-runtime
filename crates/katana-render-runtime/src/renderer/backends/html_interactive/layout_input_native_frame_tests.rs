@@ -87,7 +87,7 @@ fn author_frame_sidecar_reprojects_after_dom_style_mutation() -> Result<(), Stri
         .0;
     let element = box_for(&mut session, "dynamic")?;
     let layout = session.layout().map_err(test_error)?;
-    let diagnostic = dynamic_input_diagnostic(&mut session, &element, node_id, "dynamic")?;
+    let diagnostic = dynamic_input_diagnostic(&mut session, &element, node_id, "dynamic");
     assert_dynamic_input_frame(&layout.svg, &diagnostic)?;
     Ok(())
 }
@@ -103,7 +103,7 @@ fn start() -> Result<HtmlInteractiveSession, String> {
 fn assert_native_pixels(session: &mut HtmlInteractiveSession, id: &str) -> Result<(), String> {
     let input = box_for(session, id)?;
     assert_box_matches_target(session, id, &input)?;
-    let diagnostic = native_frame_diagnostic(session, &input)?;
+    let diagnostic = native_frame_diagnostic(session, &input);
     let frame = session.latest_frame().ok_or("missing native input frame")?;
     let x = input.x as usize;
     let y = visible_sample_y(frame, &input, id)?;

@@ -20,7 +20,7 @@ const MARKER_X: usize = 240;
 #[test]
 fn sticky_used_geometry_moves_paint_interaction_and_anchor_not_flow_extent() -> Result<(), String> {
     for display in ["block", "flex", "grid"] {
-        let mut session = start(display)?;
+        let mut session = start(display);
         let initial_height = frame(&session)?.content_height;
         let initial_root = element_box(&mut session, "sticky")?;
         let initial_child = element_box(&mut session, "sticky-child")?;
@@ -28,7 +28,7 @@ fn sticky_used_geometry_moves_paint_interaction_and_anchor_not_flow_extent() -> 
 
         for (index, scroll_y) in SCROLL_POSITIONS.into_iter().enumerate() {
             if index > 0 {
-                scroll_to(&mut session, scroll_y - SCROLL_POSITIONS[index - 1])?;
+                scroll_to(&mut session, scroll_y - SCROLL_POSITIONS[index - 1]);
             }
             assert_sticky_geometry(
                 &mut session,
@@ -47,8 +47,8 @@ fn sticky_used_geometry_moves_paint_interaction_and_anchor_not_flow_extent() -> 
 #[test]
 fn sticky_root_and_child_receive_pointer_input_after_scroll() -> Result<(), String> {
     for display in ["block", "flex", "grid"] {
-        let mut root_session = start(display)?;
-        scroll_to(&mut root_session, SCROLL_POSITIONS[1])?;
+        let mut root_session = start(display);
+        scroll_to(&mut root_session, SCROLL_POSITIONS[1]);
         click(&mut root_session, "sticky")?;
         assert!(
             root_session
@@ -58,8 +58,8 @@ fn sticky_root_and_child_receive_pointer_input_after_scroll() -> Result<(), Stri
             "{display} sticky root did not receive a viewport pointer after scroll"
         );
 
-        let mut child_session = start(display)?;
-        scroll_to(&mut child_session, SCROLL_POSITIONS[2])?;
+        let mut child_session = start(display);
+        scroll_to(&mut child_session, SCROLL_POSITIONS[2]);
         click(&mut child_session, "sticky-child")?;
         assert!(
             child_session
@@ -86,13 +86,13 @@ fn assert_long_sticky_extent(
     sticky_rule: &str,
     expected_root_y: f32,
 ) -> Result<(), String> {
-    let mut session = start_long_sticky(display, sticky_rule)?;
+    let mut session = start_long_sticky(display, sticky_rule);
     assert_eq!(
         frame(&session)?.content_height,
         1800.0,
         "{display} initial extent"
     );
-    scroll_to(&mut session, SCROLL_END)?;
+    scroll_to(&mut session, SCROLL_END);
     assert_eq!(
         frame(&session)?.scroll_y,
         SCROLL_END,
