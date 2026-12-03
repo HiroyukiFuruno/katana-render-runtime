@@ -820,6 +820,15 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             self.preflight.index("Acquire completed exact-source CI and paired performance evidence"),
         )
 
+    def test_pinned_ci_install_actions_explicitly_name_tools(self) -> None:
+        for name, workflow in (("CI", self.ci), ("preflight", self.preflight)):
+            steps = re.split(r"(?m)^      - ", workflow)
+            installations = [step for step in steps if "uses: taiki-e/install-action@" in step]
+            self.assertTrue(installations, name)
+            for step in installations:
+                with self.subTest(workflow=name, step=step.splitlines()[0]):
+                    self.assertRegex(step, r"(?m)^        with:\n          tool: [\w-]+(?:@[\w.-]+)?$")
+
     def test_post_merge_release_has_no_performance_or_actions_api_validation(self) -> None:
         for workflow in (self.release, self.retry):
             self.assertNotIn("run_html_performance.py", workflow)

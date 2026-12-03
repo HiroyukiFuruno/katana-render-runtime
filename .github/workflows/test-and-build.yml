@@ -76,7 +76,9 @@ jobs:
           version: "0.13.0"
           enable-cache: true
       - name: Install just
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # just
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: just
       - name: Install ShellCheck 0.11.0
         run: |
           curl --fail --location --output "$RUNNER_TEMP/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
@@ -214,7 +216,9 @@ jobs:
           echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
 
       - name: Install just
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # just
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: just
 
       - name: Install Chrome for the macOS official producer browser test
         if: matrix.platform == 'mac-arm64'
@@ -561,7 +565,9 @@ jobs:
           version: "0.13.0"
           enable-cache: true
       - name: Install just
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # just
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: just
       - name: Run scoped workflow contract validation
         run: bash scripts/hooks/check_automation_changes.sh
 
@@ -695,7 +701,9 @@ jobs:
 
       - name: Install just
         if: steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # just
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: just
 
       - name: Install Bun
         if: steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'
@@ -889,7 +897,9 @@ jobs:
 
       - name: Install just
         if: startsWith(github.head_ref, 'release/v')
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # just
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: just
 
       - name: Install capacity cleanup tool
         if: startsWith(github.head_ref, 'release/v')
