@@ -112,6 +112,8 @@ mod tests {
         let mut state = InlineFlowState::new(0.0, 10.0, 100.0);
         state.remember_float(CssFloat::Left, 30.0);
         state.remember_float(CssFloat::Right, 50.0);
+        state.remember_float(CssFloat::None, 100.0);
+        assert_eq!(state.clearance_y(CssClear::None), None);
         assert_eq!(state.clearance_y(CssClear::Left), Some(30.0));
         assert_eq!(state.clearance_y(CssClear::Right), Some(50.0));
         assert_eq!(state.clearance_y(CssClear::Both), Some(50.0));

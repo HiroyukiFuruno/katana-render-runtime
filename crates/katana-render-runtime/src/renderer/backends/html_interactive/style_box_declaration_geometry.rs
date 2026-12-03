@@ -3,7 +3,7 @@ use crate::renderer::backends::html_interactive::style::value::{
     box_sides, css_resolved_px, expand_box_values, split_top_level_whitespace,
 };
 use crate::renderer::backends::html_interactive::style::{
-    BOX_EDGE_COUNT, CssLength, CssTaffyLengthAuto,
+    BOX_EDGE_COUNT, BoxSide, CssLength, CssTaffyLengthAuto,
 };
 
 #[derive(Clone, Copy)]
@@ -12,26 +12,21 @@ struct MarginValue {
     auto: bool,
 }
 
-const TOP: usize = 0;
-const RIGHT: usize = 1;
-const BOTTOM: usize = 2;
-const LEFT: usize = 3;
-
 impl CssStyle {
     pub(crate) fn apply_margin_property(&mut self, name: &str, value: &str) {
         match name {
             "margin" => self.apply_margin(value),
             "margin-top" => {
-                self.apply_margin_side(TOP, value);
+                self.apply_margin_side(BoxSide::Top, value);
             }
             "margin-right" => {
-                self.apply_margin_side(RIGHT, value);
+                self.apply_margin_side(BoxSide::Right, value);
             }
             "margin-bottom" => {
-                self.apply_margin_side(BOTTOM, value);
+                self.apply_margin_side(BoxSide::Bottom, value);
             }
             "margin-left" => {
-                self.apply_margin_side(LEFT, value);
+                self.apply_margin_side(BoxSide::Left, value);
             }
             _ => {}
         }
@@ -94,63 +89,66 @@ impl CssStyle {
         self.taffy_box_overrides.margin = [None; BOX_EDGE_COUNT];
     }
 
-    pub(super) fn apply_padding_side(&mut self, side: usize, value: &str) -> bool {
+    pub(super) fn apply_padding_side(&mut self, side: BoxSide, value: &str) -> bool {
         if let Some(length) = self.box_length(value, false) {
             match side {
-                TOP => self.padding_top = length,
-                RIGHT => self.padding_right = length,
-                BOTTOM => self.padding_bottom = length,
-                LEFT => self.padding_left = length,
-                _ => unreachable!("padding side index is fixed"),
+                BoxSide::Top => self.padding_top = length,
+                BoxSide::Right => self.padding_right = length,
+                BoxSide::Bottom => self.padding_bottom = length,
+                BoxSide::Left => self.padding_left = length,
             }
-            self.taffy_box_overrides.padding[side] = None;
+            self.taffy_box_overrides.padding[side as usize] = None;
             true
         } else if let Some(CssLength::Percent(percent)) = self.bridge_box_length(value, false) {
-            self.taffy_box_overrides.padding[side] = Some(CssLength::Percent(percent));
+            self.taffy_box_overrides.padding[side as usize] = Some(CssLength::Percent(percent));
             true
         } else {
             false
         }
     }
 
-    fn apply_margin_side(&mut self, side: usize, value: &str) {
+    fn apply_margin_side(&mut self, side: BoxSide, value: &str) {
         if let Some(value) = self.margin_value(value) {
             match side {
-                TOP => (self.margin_top, self.margin_top_auto) = (value.length, value.auto),
-                RIGHT => (self.margin_right, self.margin_right_auto) = (value.length, value.auto),
-                BOTTOM => {
+                BoxSide::Top => {
+                    (self.margin_top, self.margin_top_auto) = (value.length, value.auto)
+                }
+                BoxSide::Right => {
+                    (self.margin_right, self.margin_right_auto) = (value.length, value.auto)
+                }
+                BoxSide::Bottom => {
                     (self.margin_bottom, self.margin_bottom_auto) = (value.length, value.auto)
                 }
-                LEFT => (self.margin_left, self.margin_left_auto) = (value.length, value.auto),
-                _ => unreachable!("margin side index is fixed"),
+                BoxSide::Left => {
+                    (self.margin_left, self.margin_left_auto) = (value.length, value.auto)
+                }
             }
-            self.taffy_box_overrides.margin[side] = None;
+            self.taffy_box_overrides.margin[side as usize] = None;
         } else if let Some(value) = self.bridge_margin_value(value)
             && matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_)))
         {
             self.apply_bridge_margin_side(side, value);
-            self.taffy_box_overrides.margin[side] = Some(value);
+            self.taffy_box_overrides.margin[side as usize] = Some(value);
         }
     }
 
     fn apply_bridge_margin_sides(&mut self, values: [CssTaffyLengthAuto; BOX_EDGE_COUNT]) {
-        for (side, value) in values.into_iter().enumerate() {
+        for (side, value) in BoxSide::ALL.into_iter().zip(values) {
             self.apply_bridge_margin_side(side, value);
         }
     }
 
-    fn apply_bridge_margin_side(&mut self, side: usize, value: CssTaffyLengthAuto) {
+    fn apply_bridge_margin_side(&mut self, side: BoxSide, value: CssTaffyLengthAuto) {
         let (length, auto) = match value {
             CssTaffyLengthAuto::Auto => (0.0, true),
             CssTaffyLengthAuto::Length(CssLength::Px(length)) => (length, false),
             CssTaffyLengthAuto::Length(CssLength::Percent(_)) => (0.0, false),
         };
         match side {
-            TOP => (self.margin_top, self.margin_top_auto) = (length, auto),
-            RIGHT => (self.margin_right, self.margin_right_auto) = (length, auto),
-            BOTTOM => (self.margin_bottom, self.margin_bottom_auto) = (length, auto),
-            LEFT => (self.margin_left, self.margin_left_auto) = (length, auto),
-            _ => unreachable!("margin side index is fixed"),
+            BoxSide::Top => (self.margin_top, self.margin_top_auto) = (length, auto),
+            BoxSide::Right => (self.margin_right, self.margin_right_auto) = (length, auto),
+            BoxSide::Bottom => (self.margin_bottom, self.margin_bottom_auto) = (length, auto),
+            BoxSide::Left => (self.margin_left, self.margin_left_auto) = (length, auto),
         }
     }
 
@@ -189,7 +187,7 @@ mod tests {
     use super::MarginValue;
     use super::expand_box_values;
     use super::expand_margin_values;
-    use super::{CssLength, CssStyle, CssTaffyLengthAuto};
+    use super::{BoxSide, CssLength, CssStyle, CssTaffyLengthAuto};
 
     type BoxShorthandCase<'a> = (&'a [i32], Option<[i32; 4]>);
 
@@ -201,12 +199,12 @@ mod tests {
             style.taffy_box_overrides.padding[0],
             Some(CssLength::Percent(0.1))
         );
-        assert!(style.apply_padding_side(1, "25%"));
+        assert!(style.apply_padding_side(BoxSide::Right, "25%"));
         assert_eq!(
             style.taffy_box_overrides.padding[1],
             Some(CssLength::Percent(0.25))
         );
-        assert!(!style.apply_padding_side(2, "invalid"));
+        assert!(!style.apply_padding_side(BoxSide::Bottom, "invalid"));
         style.apply_margin_property("margin", "auto 10%");
         assert!(style.margin_top_auto);
         assert_eq!(

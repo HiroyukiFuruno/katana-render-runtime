@@ -124,3 +124,27 @@ pub(super) fn pixel(
         .and_then(|pixel| pixel.try_into().ok())
         .ok_or_else(|| format!("missing pixel at ({x}, {y})"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{element_box, frame, hit_target, pixel, start_session};
+
+    #[test]
+    fn sticky_helpers_report_missing_targets_boxes_and_pixels() -> Result<(), String> {
+        let html = "<div id=hidden style='display:none'></div><div id=plain>plain</div>";
+        let mut session = start_session(html.to_string(), "https://example.test/")?;
+        assert!(
+            element_box(&mut session, "hidden")
+                .is_err_and(|error| error.contains("missing sticky ElementBox"))
+        );
+        assert!(
+            hit_target(&mut session, "plain")
+                .is_err_and(|error| error.contains("missing sticky HitTarget"))
+        );
+        assert!(element_box(&mut session, "absent").is_err());
+        assert!(hit_target(&mut session, "absent").is_err());
+        let frame = frame(&session)?;
+        assert!(pixel(frame, 0, frame.viewport.height as usize).is_err());
+        Ok(())
+    }
+}

@@ -338,6 +338,12 @@ mod tests {
         }
     }
 
+    #[test]
+    fn invalid_marker_coordinates_are_not_parsed() {
+        assert_eq!(painted_text_x("<text x=\"not-a-number\">"), None);
+        assert_eq!(painted_text_x("<text>"), None);
+    }
+
     fn painted_text_x(svg: &str) -> Option<f32> {
         svg.split_once("<text x=\"")?
             .1

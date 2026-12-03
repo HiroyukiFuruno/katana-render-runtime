@@ -1,10 +1,7 @@
 use super::value::{expand_box_values, split_top_level_whitespace};
-use super::{BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, CssLength, CssStyle, CssTaffyLengthAuto};
-
-const TOP: usize = 0;
-const RIGHT: usize = 1;
-const BOTTOM: usize = 2;
-const LEFT: usize = 3;
+use super::{
+    BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, BoxSide, CssLength, CssStyle, CssTaffyLengthAuto,
+};
 
 impl CssStyle {
     pub(super) fn apply_dimensions(&mut self, name: &str, value: &str) {
@@ -99,10 +96,10 @@ impl CssStyle {
             return;
         }
         match name {
-            "top" => self.apply_inset_side(TOP, value),
-            "right" => self.apply_inset_side(RIGHT, value),
-            "bottom" => self.apply_inset_side(BOTTOM, value),
-            "left" => self.apply_inset_side(LEFT, value),
+            "top" => self.apply_inset_side(BoxSide::Top, value),
+            "right" => self.apply_inset_side(BoxSide::Right, value),
+            "bottom" => self.apply_inset_side(BoxSide::Bottom, value),
+            "left" => self.apply_inset_side(BoxSide::Left, value),
             _ => {}
         }
     }
@@ -123,20 +120,19 @@ impl CssStyle {
         }
     }
 
-    fn apply_inset_side(&mut self, side: usize, value: &str) {
+    fn apply_inset_side(&mut self, side: BoxSide, value: &str) {
         if let Some(value) = self.inset_value(value) {
             match side {
-                TOP => self.inset_top = value,
-                RIGHT => self.inset_right = value,
-                BOTTOM => self.inset_bottom = value,
-                LEFT => self.inset_left = value,
-                _ => unreachable!("inset side index is fixed"),
+                BoxSide::Top => self.inset_top = value,
+                BoxSide::Right => self.inset_right = value,
+                BoxSide::Bottom => self.inset_bottom = value,
+                BoxSide::Left => self.inset_left = value,
             }
-            self.taffy_box_overrides.inset[side] = None;
+            self.taffy_box_overrides.inset[side as usize] = None;
         } else if let Some(value) = self.inset_override_value(value)
             && matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_)))
         {
-            self.taffy_box_overrides.inset[side] = Some(value);
+            self.taffy_box_overrides.inset[side as usize] = Some(value);
         }
     }
 

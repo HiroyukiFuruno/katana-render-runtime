@@ -178,4 +178,17 @@ mod tests {
         assert_eq!(snapshot_element("<main></main>", "native-top"), "missing");
         Ok(())
     }
+    #[test]
+    fn malformed_native_rect_and_snapshot_are_reported_as_missing() {
+        assert_eq!(super::native_outer_rect("<svg/>"), None);
+        assert_eq!(super::native_outer_rect("fill=\"#767676\"/>"), None);
+        assert_eq!(
+            snapshot_element("id=\"native-top\"", "native-top"),
+            "missing"
+        );
+        assert_eq!(
+            snapshot_element("<input id=\"native-top\"", "native-top"),
+            "missing"
+        );
+    }
 }

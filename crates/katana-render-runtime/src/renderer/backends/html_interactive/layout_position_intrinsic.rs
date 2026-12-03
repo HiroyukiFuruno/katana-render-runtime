@@ -297,6 +297,12 @@ mod tests {
     }
 
     #[test]
+    fn intrinsic_measurement_rejects_child_that_preserves_whitespace() {
+        let children = [node("white-space:pre", "A  B")];
+        assert!(positioned_intrinsic_widths(&children, &style("")).is_none());
+    }
+
+    #[test]
     fn japanese_min_content_uses_css_line_break_opportunities() {
         let widths =
             positioned_intrinsic_widths(&[HtmlDocumentNode::Text("日本語".into())], &style(""));

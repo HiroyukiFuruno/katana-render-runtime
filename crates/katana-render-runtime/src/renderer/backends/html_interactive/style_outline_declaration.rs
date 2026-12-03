@@ -155,6 +155,8 @@ mod tests {
         let expected = style.outline.clone();
         style.apply("outline", "2px 3px solid red");
         assert_eq!(style.outline, expected);
+        style.apply("outline", "2px solid red blue");
+        assert_eq!(style.outline, expected);
         style.apply("outline", "initial");
         assert_eq!(
             style.outline.as_ref().map(|outline| outline.style),

@@ -1,18 +1,13 @@
-use super::super::CssStyle;
-
-const TOP: usize = 0;
-const RIGHT: usize = 1;
-const BOTTOM: usize = 2;
-const LEFT: usize = 3;
+use super::super::{BoxSide, CssStyle};
 
 impl CssStyle {
     pub(crate) fn apply_padding_property(&mut self, name: &str, value: &str) {
         let applied = match name {
             "padding" => self.apply_padding(value),
-            "padding-top" => self.apply_padding_side(TOP, value),
-            "padding-right" => self.apply_padding_side(RIGHT, value),
-            "padding-bottom" => self.apply_padding_side(BOTTOM, value),
-            "padding-left" => self.apply_padding_side(LEFT, value),
+            "padding-top" => self.apply_padding_side(BoxSide::Top, value),
+            "padding-right" => self.apply_padding_side(BoxSide::Right, value),
+            "padding-bottom" => self.apply_padding_side(BoxSide::Bottom, value),
+            "padding-left" => self.apply_padding_side(BoxSide::Left, value),
             _ => false,
         };
         if applied {

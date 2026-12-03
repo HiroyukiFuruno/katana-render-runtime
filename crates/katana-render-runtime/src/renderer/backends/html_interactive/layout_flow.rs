@@ -65,22 +65,16 @@ impl HtmlLayoutRenderer {
         let (style, details) = (layout.style, layout.details);
         let list_mode = list_markers.is_some();
         let items = partition_flow_items(children, style, list_markers);
-        let mut flow_tree = self.build_partitioned_flow_tree(
-            &items,
-            width,
-            style,
-            details,
-            list_mode,
-            available_height,
-        )?;
-        self.paint_partitioned_flow_tree(
-            &mut flow_tree,
-            &items,
-            layout,
-            width,
-            available_height,
-            list_mode,
-        )
+        self.build_partitioned_flow_tree(&items, width, style, details, list_mode, available_height)
+            .and_then(|mut flow_tree| {
+                self.paint_partitioned_flow_tree(
+                    &mut flow_tree,
+                    &items,
+                    layout,
+                    available_height,
+                    list_mode,
+                )
+            })
     }
 
     fn paint_partitioned_flow_tree(
@@ -88,7 +82,6 @@ impl HtmlLayoutRenderer {
         flow_tree: &mut PartitionedFlowTree<'_>,
         items: &FlowItemPartition<'_>,
         layout: LayoutContext<'_>,
-        width: f32,
         available_height: Option<f32>,
         list_mode: bool,
     ) -> Result<f32, String> {
@@ -98,8 +91,24 @@ impl HtmlLayoutRenderer {
             &flow_tree.in_flow_nodes,
             layout,
             list_mode,
-        )?;
-        compute_root_layout(&mut flow_tree.tree, flow_tree.root, width, available_height)?;
+        )
+        .and_then(|()| {
+            compute_root_layout(
+                &mut flow_tree.tree,
+                flow_tree.root,
+                layout.width,
+                available_height,
+            )
+        })
+        .map(|()| self.paint_computed_flow_items(flow_tree, items, layout))
+    }
+
+    fn paint_computed_flow_items(
+        &mut self,
+        flow_tree: &PartitionedFlowTree<'_>,
+        items: &FlowItemPartition<'_>,
+        layout: LayoutContext<'_>,
+    ) -> f32 {
         let bottom =
             self.paint_flow_items(&flow_tree.tree, &flow_tree.nodes, &items.in_flow, layout);
         self.paint_positioned_flow_items(
@@ -108,7 +117,7 @@ impl HtmlLayoutRenderer {
             &items.positioned,
             layout,
         );
-        Ok(bottom)
+        bottom
     }
 
     fn build_partitioned_flow_tree<'a>(

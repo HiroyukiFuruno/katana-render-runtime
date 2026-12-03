@@ -89,6 +89,27 @@ pub(super) use types::{
 };
 pub(super) use writing_mode::{CssTextFlow, CssTextOrientation, CssWritingMode};
 
+#[derive(Clone, Copy)]
+enum BoxSide {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl BoxSide {
+    const ALL: [Self; 4] = [Self::Top, Self::Right, Self::Bottom, Self::Left];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Right => "right",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+        }
+    }
+}
+
 pub(super) fn normalized_property_name(name: &str) -> Cow<'_, str> {
     if name.bytes().any(|byte| byte.is_ascii_uppercase()) {
         Cow::Owned(name.to_ascii_lowercase())
