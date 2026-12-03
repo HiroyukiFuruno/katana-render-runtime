@@ -219,10 +219,27 @@ mod tests {
     #[test]
     fn percentage_and_non_normal_white_space_are_rejected() {
         assert!(positioned_intrinsic_widths(&[node("padding:10%", "x")], &style("")).is_none());
+        assert!(positioned_intrinsic_widths(&[node("margin:10%", "x")], &style("")).is_none());
         assert!(positioned_intrinsic_widths(&[node("white-space:pre", "x")], &style("")).is_none());
         assert!(
             positioned_intrinsic_widths(&[node("width:min-content", "x")], &style("")).is_none()
         );
+    }
+
+    #[test]
+    fn unsupported_nested_control_rejects_ancestor_intrinsic_measurement() {
+        let children = [HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "span".into(),
+            attributes: Vec::new(),
+            children: vec![HtmlDocumentNode::Element {
+                node_id: 2,
+                tag: "button".into(),
+                attributes: Vec::new(),
+                children: vec![HtmlDocumentNode::Text("Continue".into())],
+            }],
+        }];
+        assert!(positioned_intrinsic_widths(&children, &style("")).is_none());
     }
 
     #[test]
