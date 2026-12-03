@@ -3625,7 +3625,7 @@ class PerformanceEvidenceTest(unittest.TestCase):
             ),
         )
         endpoint_attempt = json_object(json_array(self.transport["attempts"])[0])
-        with self.assertRaisesRegex(ValueError, "measurement/endpoint proof absent or false"):
+        with self.assertRaisesRegex(ValueError, "measurement/endpoint proof absent or false: sourceBeforeEqualsEnd"):
             gate.validate_attempt(gate.Bundle(self.bundle), self.root, endpoint_attempt)
         self.mutate_json(
             self.result_paths[0], lambda result: result.update(

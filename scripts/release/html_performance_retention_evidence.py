@@ -82,7 +82,7 @@ def read_diagnostic_rss(capture: capture_domain.RetentionCapture) -> list[int]:
     lifecycle = gate.read_json(capture.lifecycle)
     identity = gate._object(lifecycle.get("identity"), "diagnostic retention identity")
     argv = gate._array(lifecycle.get("argv"), "diagnostic retention argv")
-    gate.require(len(argv) == 8 and argv[1] == "--retention-diagnostic"
+    gate.require(len(argv) == 8 and argv[1] in capture_domain.DIAGNOSTIC_MODES
                  and lifecycle.get("runtimeExecution") == capture.runtime_execution,
                  "diagnostic retention lifecycle differs")
     return _metrics(

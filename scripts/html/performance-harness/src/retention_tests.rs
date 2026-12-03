@@ -10,9 +10,14 @@ fn modes_preserve_standard_count_and_extend_diagnostic() {
         mode(Some(OsStr::new("--retention-diagnostic"))),
         Some(Mode::Diagnostic)
     );
+    assert_eq!(
+        mode(Some(OsStr::new("--retention-open-close-diagnostic"))),
+        Some(Mode::OpenCloseDiagnostic)
+    );
     assert_eq!(mode(Some(OsStr::new("--worker"))), None);
     assert_eq!(Mode::Standard.total_cycles(), 30);
     assert_eq!(Mode::Diagnostic.total_cycles(), 105);
+    assert_eq!(Mode::OpenCloseDiagnostic.total_cycles(), 105);
 }
 
 #[test]
