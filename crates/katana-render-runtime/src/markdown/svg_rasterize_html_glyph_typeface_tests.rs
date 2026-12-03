@@ -15,6 +15,8 @@ mod file_cache_probe_tests;
 mod helvetica_tests;
 #[path = "svg_rasterize_html_glyph_system_cache_probe_tests.rs"]
 mod system_cache_probe_tests;
+#[path = "svg_rasterize_html_glyph_native_ttc_probe_tests.rs"]
+mod native_ttc_probe_tests;
 
 const FAMILY: &str = "Trebuchet MS";
 const SAMPLE: &str = "AV";

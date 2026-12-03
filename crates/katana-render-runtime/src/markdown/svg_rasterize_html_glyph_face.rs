@@ -5,6 +5,7 @@ use super::types::{CachedTypeface, FaceMetadata};
 use super::{CachedFace, HtmlGlyphRasterizer};
 use crate::resource_bytes::{FontSnapshot, ResourceBytes};
 use resvg::usvg;
+#[cfg(test)]
 use skia_safe::Data;
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider};
 use std::{path::Path, sync::Arc};
@@ -18,7 +19,7 @@ impl AsRef<[u8]> for FontBytes {
 }
 
 #[path = "svg_rasterize_html_glyph_physical_cache.rs"]
-mod physical_cache;
+pub(super) mod physical_cache;
 
 impl HtmlGlyphRasterizer<'_> {
     pub(super) fn ensure_face(&self, id: usvg::fontdb::ID) -> Result<Option<CachedFace>, String> {
@@ -56,9 +57,7 @@ impl HtmlGlyphRasterizer<'_> {
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
         let snapshot = self.face_snapshot(id, path)?;
-        self.cached_backend_face(snapshot.cache_key(), index, || {
-            Data::new_with_owner(FontBytes(snapshot))
-        })
+        self.cached_file_face(id, path, index, snapshot)
     }
 
     #[cfg(test)]
@@ -72,7 +71,7 @@ impl HtmlGlyphRasterizer<'_> {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        self.cached_backend_face(digest, index, || data.clone())
+        self.cached_backend_face(digest, index, || (data.clone(), None))
     }
 
     pub(super) fn face_file(
