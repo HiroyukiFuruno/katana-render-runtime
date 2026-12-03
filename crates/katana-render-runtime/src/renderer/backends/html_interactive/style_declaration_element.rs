@@ -8,10 +8,27 @@ impl CssStyle {
     ) {
         let declarations = super::super::style_declaration_cache::get_or_parse(source);
         self.apply_font_declarations(&declarations, inherited.font_size);
+        self.apply_text_flow_declarations(&declarations, inherited);
         if let Some(tag) = tag {
             self.refresh_tag_margins(tag);
         }
         self.apply_non_font_declarations(&declarations, inherited);
+    }
+
+    fn apply_text_flow_declarations(
+        &mut self,
+        declarations: &[crate::renderer::backends::html_css_rule::CssDeclaration],
+        inherited: &CssStyle,
+    ) {
+        for declaration in declarations {
+            if !self.apply_inherited_text_flow(
+                &declaration.name,
+                &declaration.value,
+                inherited.text_flow,
+            ) {
+                self.apply_text_flow_declaration(&declaration.name, &declaration.value);
+            }
+        }
     }
 
     fn apply_font_declarations(
@@ -75,6 +92,13 @@ impl CssStyle {
         declaration: &crate::renderer::backends::html_css_rule::CssDeclaration,
         inherited: &CssStyle,
     ) -> bool {
+        if self.apply_inherited_text_flow(
+            &declaration.name,
+            &declaration.value,
+            inherited.text_flow,
+        ) {
+            return true;
+        }
         if self.apply_inherited_color(&declaration.name, &declaration.value, inherited) {
             return true;
         }

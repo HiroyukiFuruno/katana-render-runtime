@@ -21,6 +21,12 @@ impl CssStyle {
     }
 
     pub(crate) fn apply(&mut self, name: &str, value: &str) {
+        if self.apply_text_flow_declaration(name, value) {
+            return;
+        }
+        if self.apply_outline_declaration(name, value) {
+            return;
+        }
         if self.apply_border_declaration(name, value) {
             return;
         }

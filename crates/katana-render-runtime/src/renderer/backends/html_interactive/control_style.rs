@@ -80,13 +80,22 @@ mod select_tests;
 
 pub(super) fn input_style(style: &CssStyle, focused: bool) -> CssStyle {
     let mut style = style.clone();
+    if focused
+        && let Some(outline) = &mut style.outline
+        && !outline.style_explicit
+    {
+        outline.style = CssBorderStyle::Solid;
+        if !outline.color_explicit {
+            outline.color = Some("#0969da".to_string());
+        }
+    }
     style.background = Some(
         style
             .background
             .clone()
             .unwrap_or_else(|| "#ffffff".to_string()),
     );
-    if focused {
+    if focused && style.outline.is_none() && !style.explicit_border {
         style.border = Some("#0969da".to_string());
     } else if style.border.is_none() {
         style.border = Some("#767676".to_string());
@@ -139,6 +148,23 @@ mod tests {
     const AUTHORED_BORDER_WIDTH: f32 = 3.0;
     const DISABLED_SELECT_OPACITY: f32 = 0.7;
     const AUTHORED_DISABLED_SELECT_OPACITY: f32 = 0.4;
+
+    #[test]
+    fn focused_input_respects_author_border_and_outline() {
+        for (value, expected) in [("none", "#767676"), ("3px solid invalid-color", "#0969da")] {
+            let mut style = CssStyle::browser_default();
+            style.apply("outline", value);
+            let result = super::input_style(&style, true);
+            assert_eq!(result.border.as_deref(), Some(expected));
+            assert_eq!(style.outline.is_some(), value == "none");
+        }
+        let mut style = CssStyle::browser_default();
+        style.apply("border", "2px solid red");
+        assert_eq!(
+            super::input_style(&style, true).border.as_deref(),
+            Some("red")
+        );
+    }
 
     #[test]
     fn button_style_keeps_an_explicit_background() {

@@ -27,6 +27,7 @@ import {
   tocProbePath,
   validateTocEntries,
 } from "./toc-fidelity";
+import { captureWritingModeEvidence } from "./writing-mode-geometry-capture";
 
 const VIEWPORTS = [
   { width: 1280, height: 900 },
@@ -42,10 +43,6 @@ const SCROLLS = [
   { name: "1800", requested: 1800 },
   { name: "bottom", requested: BOTTOM_SCROLL_REQUEST },
 ] as const;
-
-// typography fixtureには宣言があるが、HTML CSS/layout側の実装根拠は未確認である。無視された
-// 宣言と画像一致を区別できないため、実装根拠が追加されるまでfeatureを未検証のままにする。
-const VISUAL_FEATURES_WITHOUT_IMPLEMENTATION_EVIDENCE = new Set(["writing-mode"]);
 
 export interface SuiteOptions {
   tocBuildReport?: string;
@@ -316,6 +313,11 @@ export async function runSuite(options: SuiteOptions): Promise<CaseResult[]> {
   const tocBinarySha256 = fs.existsSync(tocBinary) ? sha256File(tocBinary) : null;
   const { scope, viewports } = suiteScope(options);
   fs.mkdirSync(path.join(options.output, "krr"), { recursive: true });
+  const writingModeVerified = !options.input && options.tocBuildReport && tocBinarySha256;
+  if (writingModeVerified) {
+    await captureWritingModeEvidence(tocBinary, options.output);
+    assertBinaryUnchanged(writingModeVerified, sha256File(tocBinary));
+  }
   const results = await runSuiteViewports(options, binarySha256, tocBinarySha256, viewports);
   writeSuiteOutputs(
     options,
@@ -327,6 +329,16 @@ export async function runSuite(options: SuiteOptions): Promise<CaseResult[]> {
     tocBinarySha256,
     results,
   );
+  if (!options.input)
+    writeVisualCatalogResults(
+      options.output,
+      results,
+      phase,
+      threshold,
+      scope,
+      viewports,
+      Boolean(writingModeVerified),
+    );
   const passed = results.length > 0 && results.every((result) => result.passed);
   console.log(`cases: ${results.length}`);
   console.log(
@@ -381,7 +393,6 @@ function writeSuiteOutputs(
     ),
     `${JSON.stringify(resultOutput, null, 2)}\n`,
   );
-  if (!options.input) writeVisualCatalogResults(options.output, results, phase, threshold, scope, viewports);
 }
 
 function writeCaptureBuild(
@@ -407,14 +418,20 @@ function suiteResultOutput(
 ): unknown {
   if (scope === "partial") {
     const metadata = { scope, viewports };
-    return phase === "final" ? { ...metadata, results } : { phase, threshold, ...metadata, results };
+    return phase === "final"
+      ? { ...metadata, results }
+      : { phase, threshold, ...metadata, results };
   }
   return phase === "final" ? results : { phase, threshold, results };
 }
 
-export function visualFeatureStatus(feature: string, capturePassed: boolean): FeatureResultStatus {
+export function visualFeatureStatus(
+  feature: string,
+  capturePassed: boolean,
+  writingModeVerified = false,
+): FeatureResultStatus {
   if (!capturePassed) return "failed";
-  return VISUAL_FEATURES_WITHOUT_IMPLEMENTATION_EVIDENCE.has(feature) ? "unverified" : "passed";
+  return feature === "writing-mode" && !writingModeVerified ? "unverified" : "passed";
 }
 
 export function visualCaseStatus(
@@ -432,6 +449,7 @@ function writeVisualCatalogResults(
   threshold: number,
   scope: SuiteScope,
   viewports: readonly SuiteViewport[],
+  writingModeVerified: boolean,
 ): void {
   const catalog = loadFeatureCatalog();
   assertCatalogComplete(catalog);
@@ -443,7 +461,10 @@ function writeVisualCatalogResults(
     if (captures.length === 0) throw new Error(`unrun visual feature case: ${entry.id}`);
     const passed = captures.every((result) => result.passed);
     const features = Object.fromEntries(
-      entry.features.map((feature) => [feature, visualFeatureStatus(feature, passed)]),
+      entry.features.map((feature) => [
+        feature,
+        visualFeatureStatus(feature, passed, writingModeVerified),
+      ]),
     );
     return {
       caseId: entry.id,

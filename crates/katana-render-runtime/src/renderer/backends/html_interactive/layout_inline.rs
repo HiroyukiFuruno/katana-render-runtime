@@ -24,6 +24,10 @@ mod state;
 #[path = "layout_inline_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "layout_inline_writing_mode_tests.rs"]
+mod writing_mode_tests;
+
 use fragment::{advance_inline_text, inline_flow_fragment};
 #[path = "layout_inline_atomic.rs"]
 mod atomic;

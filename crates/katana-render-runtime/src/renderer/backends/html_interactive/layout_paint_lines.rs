@@ -5,6 +5,9 @@ use super::svg::escape_xml;
 use super::text_metrics::text_width;
 use crate::markdown::svg_rasterize::SvgRasterizeOps;
 
+#[path = "layout_paint_vertical.rs"]
+mod vertical;
+
 impl HtmlLayoutRenderer {
     pub(super) fn paint_text_lines(
         &mut self,

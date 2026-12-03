@@ -37,6 +37,8 @@ mod layout_structures;
 mod layout_summary;
 mod layout_table;
 mod layout_text;
+mod layout_vertical_columns;
+mod layout_vertical_inline;
 mod layout_viewport_overflow;
 mod session;
 mod session_geometry;

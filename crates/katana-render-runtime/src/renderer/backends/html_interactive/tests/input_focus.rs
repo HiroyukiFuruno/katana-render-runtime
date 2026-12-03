@@ -5,6 +5,63 @@ const TAB: &str = "Tab";
 const SHIFT: &str = "Shift";
 
 #[test]
+fn focus_visible_outline_longhands_keep_focus_ring_and_explicit_none() -> TestResult {
+    for (declaration, expected) in [
+        (
+            "outline-color:red",
+            Some("stroke=\"red\" stroke-width=\"3\""),
+        ),
+        (
+            "outline-width:5px",
+            Some("stroke=\"#0969da\" stroke-width=\"5\""),
+        ),
+        ("outline-style:none", None),
+        ("outline:none", None),
+    ] {
+        assert_focus_outline(declaration, expected)?;
+    }
+    Ok(())
+}
+
+fn assert_focus_outline(declaration: &str, expected: Option<&str>) -> TestResult {
+    let html = format!("<style>input:focus-visible{{{declaration}}}</style><input id=target>");
+    let mut session = start(&html)?;
+    let before = session.layout().map_err(|error| error.to_string())?.svg;
+    assert!(!before.contains("#0969da"));
+    press_key(&mut session, TAB)?;
+    let after = session.layout().map_err(|error| error.to_string())?.svg;
+    if let Some(expected) = expected {
+        assert!(after.contains(expected), "{after}");
+    } else {
+        assert!(!after.contains("#0969da"), "{after}");
+        assert!(!after.contains("stroke=\"red\""), "{after}");
+    }
+    Ok(())
+}
+
+#[test]
+fn focus_visible_author_outline_keeps_native_frame_and_geometry() -> TestResult {
+    let mut session =
+        start("<style>input:focus-visible{outline:3px solid #2878c8}</style><input id=target>")?;
+    let before = super::support::element_box(&mut session, "target")?;
+    let before_svg = session.layout().map_err(|error| error.to_string())?.svg;
+    assert!(!before_svg.contains("#2878c8"));
+    press_key(&mut session, TAB)?;
+    let after = super::support::element_box(&mut session, "target")?;
+    let svg = session.layout().map_err(|error| error.to_string())?.svg;
+    assert!(
+        svg.contains("stroke=\"#2878c8\" stroke-width=\"3\""),
+        "{svg}"
+    );
+    assert!(svg.contains("fill=\"#767676\""), "{svg}");
+    assert_eq!(
+        (before.x, before.y, before.width, before.height),
+        (after.x, after.y, after.width, after.height)
+    );
+    Ok(())
+}
+
+#[test]
 fn pointer_to_keyboard_refocus_renders_visible_focus_for_each_control() -> TestResult {
     for markup in [
         "<button id=target>Focus</button>",

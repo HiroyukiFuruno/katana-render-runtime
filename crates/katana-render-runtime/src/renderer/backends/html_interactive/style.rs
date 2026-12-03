@@ -6,6 +6,10 @@ use std::borrow::Cow;
 mod construction;
 #[path = "style_input_frame_author.rs"]
 mod input_frame_author;
+#[path = "style_outline.rs"]
+mod outline;
+#[path = "style_writing_mode.rs"]
+mod writing_mode;
 
 #[path = "style_border_radius.rs"]
 mod border_radius;
@@ -72,6 +76,7 @@ mod types;
 mod value;
 
 pub(super) use clear::CssClear;
+pub(super) use outline::CssOutline;
 pub(super) use select_background::CssSelectBackground;
 pub(super) use taffy_bridge_types::{
     BLOCK_SIZE_PROPERTY_COUNT, BOX_EDGE_COUNT, CssTaffyBoxOverrides, CssTaffyLengthAuto,
@@ -82,6 +87,7 @@ pub(super) use types::{
     CssLength, CssOverflow, CssOverflowAxis, CssPosition, CssStyle, CssTextAlign, CssTextTransform,
     CssVerticalAlign, CssWhiteSpace,
 };
+pub(super) use writing_mode::{CssTextFlow, CssTextOrientation, CssWritingMode};
 
 pub(super) fn normalized_property_name(name: &str) -> Cow<'_, str> {
     if name.bytes().any(|byte| byte.is_ascii_uppercase()) {

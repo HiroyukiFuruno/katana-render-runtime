@@ -131,6 +131,7 @@ impl CssStyle {
             explicit_typography: false,
             font_feature_settings: self.font_feature_settings.clone(),
             text_spacing_trim: self.text_spacing_trim,
+            text_flow: self.text_flow,
             font_weight: self.font_weight,
             column_gap: self.font_size,
             italic: self.italic,

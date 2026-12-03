@@ -1,5 +1,5 @@
 use super::super::layout_container::horizontal_box_geometry;
-use super::super::style::CssStyle;
+use super::super::style::{CssStyle, CssWritingMode};
 use super::super::types::{
     ELEMENT_BOX_CORNER_COUNT, ElementBox, ElementPositioningContext, ElementRenderContext,
     LayoutContext, OverflowClip,
@@ -101,6 +101,12 @@ impl HtmlLayoutRenderer {
         }
         if let Some(geometry) = self.leaf_border_box(index, element) {
             return geometry;
+        }
+        let laid_out = &self.element_boxes[index];
+        if layout.style.text_flow.writing_mode != CssWritingMode::HorizontalTb
+            && laid_out.width > 0.0
+        {
+            return (laid_out.x, laid_out.y, laid_out.width, laid_out.height);
         }
         self.flow_border_box(layout, bottom)
     }

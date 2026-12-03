@@ -18,12 +18,16 @@ pub(super) fn paint_input_frame(
     focused: bool,
     uses_native_text_frame: bool,
 ) {
-    if uses_native_text_frame
-        && !focused
-        && attribute(attributes, "disabled").is_none()
-        && uses_native_input_frame(style)
-    {
+    let legacy_focus_frame = focused && style.outline.is_none();
+    if !legacy_focus_frame && should_paint_native_frame(uses_native_text_frame, attributes, style) {
         append_native_input_frame(renderer, geometry);
+        renderer.paint_outline(
+            geometry.x,
+            geometry.y,
+            geometry.width,
+            geometry.height,
+            style,
+        );
         return;
     }
     renderer.paint_box(
@@ -33,6 +37,16 @@ pub(super) fn paint_input_frame(
         geometry.height,
         style,
     );
+}
+
+fn should_paint_native_frame(
+    uses_native_text_frame: bool,
+    attributes: &[(String, String)],
+    style: &CssStyle,
+) -> bool {
+    uses_native_text_frame
+        && attribute(attributes, "disabled").is_none()
+        && uses_native_input_frame(style)
 }
 
 fn uses_native_input_frame(style: &CssStyle) -> bool {

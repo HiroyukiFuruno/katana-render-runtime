@@ -110,6 +110,8 @@ describe("HTML fidelity suite options", () => {
     expect(finalStatuses).toEqual({ "font-family": "passed", "writing-mode": "unverified" });
     expect(visualCaseStatus(finalStatuses)).toBe("unverified");
     expect(visualFeatureStatus("writing-mode", false)).toBe("failed");
+    expect(visualFeatureStatus("writing-mode", true, true)).toBe("passed");
+    expect(visualFeatureStatus("writing-mode", false, true)).toBe("failed");
   });
 
   test("retains viewport coverage failures without skipping invalid results", () => {

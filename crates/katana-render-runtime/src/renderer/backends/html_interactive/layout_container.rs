@@ -23,6 +23,8 @@ mod multicolumn;
 #[path = "layout_container_tests.rs"]
 #[cfg(test)]
 mod tests;
+#[path = "layout_container_vertical.rs"]
+mod vertical;
 
 use super::super::html_document::HtmlDocumentNode;
 use helpers::{
@@ -60,7 +62,7 @@ impl HtmlLayoutRenderer {
         self.render_container_with_list_markers(children, layout, Some(ordered))
     }
 
-    pub(super) fn render_container_with_list_markers(
+    fn render_flow_container(
         &mut self,
         children: &[HtmlDocumentNode],
         layout: LayoutContext<'_>,

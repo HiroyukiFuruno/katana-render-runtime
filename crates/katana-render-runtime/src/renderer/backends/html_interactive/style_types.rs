@@ -1,5 +1,6 @@
 use super::select_background::CssSelectBackground;
 use super::text_spacing_trim::CssTextSpacingTrim;
+use super::{CssOutline, CssTextFlow};
 use taffy::style::{AlignItems, Display, FlexDirection, FlexWrap, JustifyContent};
 
 #[path = "style_border_style.rs"]
@@ -77,6 +78,7 @@ pub(in crate::renderer::backends::html_interactive) enum CssPosition {
 
 #[derive(Debug, Clone, Default)]
 pub(in crate::renderer::backends::html_interactive) struct CssStyle {
+    pub(in crate::renderer::backends::html_interactive) outline: Option<CssOutline>,
     pub(in crate::renderer::backends::html_interactive) color: String,
     pub(in crate::renderer::backends::html_interactive) background: Option<String>,
     pub(in crate::renderer::backends::html_interactive) select_background: CssSelectBackground,
@@ -113,6 +115,7 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
         super::font_context::FontContext,
     pub(in crate::renderer::backends::html_interactive) font_feature_settings: Option<String>,
     pub(in crate::renderer::backends::html_interactive) text_spacing_trim: CssTextSpacingTrim,
+    pub(in crate::renderer::backends::html_interactive) text_flow: CssTextFlow,
     pub(in crate::renderer::backends::html_interactive) inline_following_text: Option<char>,
     pub(in crate::renderer::backends::html_interactive) italic: bool,
     pub(in crate::renderer::backends::html_interactive) text_align: CssTextAlign,
