@@ -109,7 +109,8 @@ def _is_authorized_html_release95_ref(head_ref: str) -> bool:
         selection = HTML_POLICY.select_html_policy(HTML_POLICY.workspace_version(), head_ref)
     except ValueError:
         return False
-    return selection["phase"] == "release95"
+    phase = selection["phase"]
+    return isinstance(phase, str) and phase == "release95"
 
 
 def _read_pull_snapshot_twice(
