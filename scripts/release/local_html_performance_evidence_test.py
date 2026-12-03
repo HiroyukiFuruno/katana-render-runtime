@@ -176,19 +176,23 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
         paired = workflow_job(workflow, "paired-performance")
         steps = {step.get("name"): step for step in workflow_steps(paired)}
         self.assertEqual(steps["Verify optional local HTML performance evidence"].get("continue-on-error"), "true")
+        performance_required = "steps.html_performance_policy.outputs.mode == 'required'"
         self.assertEqual(steps["Verify optional local HTML performance evidence"].get("if"),
-                         "github.event_name == 'pull_request'")
+                         f"github.event_name == 'pull_request' && {performance_required}")
         self.assertNotIn('--verify-merged-head "$GITHUB_SHA"', paired)
         expected = "steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'"
-        for name in ("Install Rust toolchain", "Capture all 84 HTML catalog conditions"):
+        for name in (
+            "Install Rust toolchain",
+            "Capture all 84 HTML catalog conditions",
+            "Verify all 84 HTML images and font identities",
+        ):
             self.assertEqual(steps[name].get("if"), expected)
         for name in (
-            "Verify all 84 HTML images and font identities",
             "Measure all 84 catalog conditions against baseline",
             "Upload immutable source and run bound paired evidence",
             "Attest immutable paired performance artifact",
         ):
-            self.assertEqual(steps[name].get("if"), expected)
+            self.assertEqual(steps[name].get("if"), f"{performance_required} && ({expected})")
         self.assertIn("needs: [validation_scope, test, paired-performance]", workflow_job(workflow, "preflight"))
 
     def test_merged_proof_reuses_the_exact_binding_and_host_policy(self) -> None:
