@@ -56,8 +56,9 @@ impl HtmlGlyphRasterizer<'_> {
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
         let snapshot = self.face_snapshot(id, path)?;
-        let digest = snapshot.digest().to_owned();
-        self.cached_backend_face(digest, index, || Data::new_with_owner(FontBytes(snapshot)))
+        self.cached_backend_face(snapshot.cache_key(), index, || {
+            Data::new_with_owner(FontBytes(snapshot))
+        })
     }
 
     #[cfg(test)]
@@ -125,6 +126,24 @@ impl HtmlGlyphRasterizer<'_> {
             map_immutable_font_data(path, length).ok()
         })
         .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
+        /* WHY: 読み取り専用のシステムスナップショットでは同じパスの内容が変わらない。 */
+        if snapshot.is_immutable_mapping()
+            && matches!(
+                self.database.face_source(id),
+                Some((usvg::fontdb::Source::File(registered), _)) if registered == path
+            )
+        {
+            return Ok(snapshot);
+        }
+        self.verify_face_snapshot(id, path, snapshot)
+    }
+
+    fn verify_face_snapshot(
+        &self,
+        id: usvg::fontdb::ID,
+        path: &Path,
+        snapshot: Arc<FontSnapshot>,
+    ) -> Result<Arc<FontSnapshot>, String> {
         let Some(same_bytes) = self
             .database
             .with_face_data(id, |bytes, _| bytes == snapshot.as_ref().as_ref())

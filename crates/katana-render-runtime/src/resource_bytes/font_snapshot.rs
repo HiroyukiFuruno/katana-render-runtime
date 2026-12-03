@@ -1,6 +1,5 @@
 use super::{ENTRY_OVERHEAD, Identity, ResourceBytes, ResourceSnapshot};
 use moka::sync::Cache;
-use sha2::{Digest, Sha256};
 use std::{
     fs::File,
     path::{Path, PathBuf},
@@ -14,7 +13,6 @@ static FONT_FILES: OnceLock<FontCache> = OnceLock::new();
 
 pub(crate) struct FontSnapshot {
     data: FontData,
-    digest: OnceLock<String>,
 }
 
 enum FontData {
@@ -39,13 +37,21 @@ impl FontSnapshot {
         }
     }
 
-    pub(crate) fn digest(&self) -> &str {
-        self.digest.get_or_init(|| {
-            Sha256::digest(self.as_ref())
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect()
-        })
+    pub(crate) fn cache_key(&self) -> String {
+        match &self.data {
+            FontData::Owned(snapshot) => snapshot.digest().to_owned(),
+            FontData::Mapped(identity, _) => {
+                let (device, inode, seconds, nanoseconds) = identity.unix;
+                format!(
+                    "system:{device}:{inode}:{seconds}:{nanoseconds}:{}",
+                    identity.len
+                )
+            }
+        }
+    }
+
+    pub(crate) fn is_immutable_mapping(&self) -> bool {
+        matches!(self.data, FontData::Mapped(..))
     }
 }
 
@@ -70,10 +76,7 @@ impl ResourceBytes {
             }
             _ => FontData::Owned(Self::read_snapshot(file, identity)?),
         };
-        let snapshot = Arc::new(FontSnapshot {
-            data,
-            digest: OnceLock::new(),
-        });
+        let snapshot = Arc::new(FontSnapshot { data });
         if snapshot.identity().modified.is_some() {
             cache.insert(path.to_path_buf(), Arc::clone(&snapshot));
             cache.run_pending_tasks();
