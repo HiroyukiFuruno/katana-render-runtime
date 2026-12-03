@@ -6,9 +6,12 @@ use crate::renderer::backends::html_browser::{
     HtmlBrowserInput, HtmlBrowserSource, HtmlBrowserViewport,
 };
 
+#[path = "layout_input_author_radius_tests_support.rs"]
+mod author_radius;
 #[path = "layout_input_native_frame_diagnostics.rs"]
 mod diagnostics;
 
+use author_radius::assert_author_radius_pixels;
 use diagnostics::{
     assert_dynamic_input_frame, assert_focus_outline, dynamic_input_diagnostic,
     frame_visibility_diagnostic, native_frame_diagnostic, visible_sample_y,
@@ -25,8 +28,6 @@ const SCROLL_TO_LAST_INPUT: f32 = 120.0;
 const CONTROL_CENTER_DIVISOR: f32 = 2.0;
 const LEFT_MOUSE_BUTTON: u8 = 0;
 const INNER_FRAME_X_OFFSET: usize = 1;
-const RADIUS_12_STROKE_RADIUS: &str = "9.5";
-const RADIUS_50_STROKE_RADIUS: &str = "75.5";
 const HTML: &str = r#"<style>html,body{margin:0;height:500px}input{display:block;margin:0 0 8px}</style>
 <input id="native-top"><input id="native-data" data-krr-input-author-frame><input id="invalid" style="border-radius:bogus"><input id="checkbox" type="checkbox"><input id="dynamic"><button id="mutate">change</button><input id="disabled" disabled><input id="radius" style="border-radius:0"><input id="radius-12" style="border-radius:12px"><input id="radius-50" style="border-radius:50%"><input id="native-scroll"><div style="height:80px"></div><script>document.getElementById('mutate').addEventListener('click',function(){document.getElementById('dynamic').setAttribute('style','border-radius:13px');this.setAttribute('id','mutated')})</script>"#;
 
@@ -187,36 +188,6 @@ fn assert_radius_input_keeps_existing_frame(
         "radius input inner border"
     );
     Ok(())
-}
-
-fn assert_author_radius_pixels(
-    session: &mut HtmlInteractiveSession,
-    id: &str,
-    border: [u8; RGBA_CHANNELS],
-) -> Result<(), String> {
-    let layout = session.layout().map_err(test_error)?;
-    let radius = author_radius_stroke_radius(id)?;
-    let expected = format!(
-        r#"rx="{radius}" ry="{RADIUS_12_STROKE_RADIUS}" fill="none" stroke="{}" stroke-width="2""#,
-        rgb_hex(border)
-    );
-    assert!(
-        layout.svg.contains(&expected),
-        "{id} generic radius: {expected}"
-    );
-    Ok(())
-}
-
-fn author_radius_stroke_radius(id: &str) -> Result<&'static str, String> {
-    match id {
-        "radius-12" => Ok(RADIUS_12_STROKE_RADIUS),
-        "radius-50" => Ok(RADIUS_50_STROKE_RADIUS),
-        _ => Err(format!("unsupported radius input: {id}")),
-    }
-}
-
-fn rgb_hex([red, green, blue, _]: [u8; RGBA_CHANNELS]) -> String {
-    format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
 fn focus_input(session: &mut HtmlInteractiveSession, id: &str) -> Result<(), String> {

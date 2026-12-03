@@ -38,17 +38,30 @@ li { position: absolute; right: 0; bottom: 0; background: #123456; color: #f00; 
 }
 
 fn assert_frame_contains_color(
-    session: &HtmlInteractiveSession,
+    session: &mut HtmlInteractiveSession,
     expected: [u8; RGBA_CHANNEL_COUNT],
 ) -> Result<(), String> {
     let frame = session.latest_frame().ok_or("missing frame")?;
-    frame
-        .pixels
-        .as_chunks::<RGBA_CHANNEL_COUNT>()
-        .0
-        .contains(&expected)
-        .then_some(())
-        .ok_or_else(|| format!("missing pixel color {expected:?}"))
+    let pixels = frame.pixels.as_chunks::<RGBA_CHANNEL_COUNT>().0;
+    if pixels.contains(&expected) {
+        return Ok(());
+    }
+    let red_pixel_count = pixels
+        .iter()
+        .filter(|[red, green, blue, alpha]| *alpha > 0 && red > green && red > blue)
+        .count();
+    let layout = session.layout().map_err(|error| error.to_string())?;
+    let markers = layout
+        .svg
+        .split("<text ")
+        .filter_map(|fragment| {
+            let (text, _) = fragment.split_once("</text>")?;
+            text.ends_with(">1.").then_some(text)
+        })
+        .collect::<Vec<_>>();
+    Err(format!(
+        "missing pixel color {expected:?}; red-dominant pixels: {red_pixel_count}; marker text: {markers:?}"
+    ))
 }
 
 #[test]
@@ -69,7 +82,7 @@ fn positioned_ordered_list_items_keep_markers_with_absolute_and_fixed_insets() -
     let mut session = start(positioned_ordered_list_document())?;
     assert_element_geometry(&mut session, "list-absolute", POSITIONED_LIST_ABSOLUTE)?;
     assert_element_geometry(&mut session, "list-fixed", POSITIONED_LIST_FIXED)?;
-    assert_frame_contains_color(&session, LIST_MARKER_RED)
+    assert_frame_contains_color(&mut session, LIST_MARKER_RED)
 }
 
 #[test]
@@ -94,7 +107,7 @@ fn positioned_ordered_list_item_preserves_intrinsic_shrink_to_fit_width() -> Res
         POSITIONED_LIST_SHRINK_TO_FIT_BOTTOM,
         "shrink-to-fit bottom",
     );
-    assert_frame_contains_color(&session, LIST_MARKER_RED)
+    assert_frame_contains_color(&mut session, LIST_MARKER_RED)
 }
 
 #[test]
@@ -111,5 +124,5 @@ fn positioned_list_item_retains_marker_when_inline_insets_are_auto() -> Result<(
         POSITIONED_LIST_ABSOLUTE.2,
         "auto-inline inset list width",
     );
-    assert_frame_contains_color(&session, LIST_MARKER_RED)
+    assert_frame_contains_color(&mut session, LIST_MARKER_RED)
 }

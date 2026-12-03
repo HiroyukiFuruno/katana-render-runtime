@@ -70,7 +70,7 @@ fn positioned_percent_edges_project_through_used_border_box() -> Result<(), Stri
     let mut session = start(PERCENT_ABSOLUTE_DOCUMENT)?;
     let target = target_box(&mut session)?;
 
-    /* WHY: Chromeは(33, 23, 87.328125, 40)であり、既存のKRR本文行高だけが2px短い。 */
+    /* WHY: 明示した16px行高で、%余白を含む矩形を確認する。 */
     assert_close(target.x, 33.0, "target x");
     assert_close(target.y, 23.0, "target y");
     assert_close(target.width, 87.328_125, "target width");
@@ -84,7 +84,7 @@ fn border_box_auto_height_uses_resolved_percentage_edges() -> Result<(), String>
     let mut session = start(BORDER_BOX_PERCENT_ABSOLUTE_DOCUMENT)?;
     let target = target_box(&mut session)?;
 
-    /* WHY: Chromeは(91.671875, 49, 95.328125, 48)であり、本文行高の差だけを許容する。 */
+    /* WHY: 明示した16px行高で、border-boxの%余白と下端を確認する。 */
     assert_close(target.x, 91.671_875, "target x");
     assert_close(target.y, 51.0, "target y");
     assert_close(target.width, 95.328_125, "target width");
@@ -210,7 +210,7 @@ fn assert_close(actual: f32, expected: f32, name: &str) {
 const PADDED_ABSOLUTE_DOCUMENT: &str = r#"<style>
 html, body { margin: 0; }
 #parent { position: relative; width: 200px; height: 100px; padding: 10px; }
-#target { position: absolute; right: 10px; bottom: 10px; background: #123456; }
+#target { position: absolute; right: 10px; bottom: 10px; line-height: 16px; background: #123456; }
 </style><div id=parent><div id=target>long word</div></div>"#;
 
 const TRANSFORMED_FIXED_DOCUMENT: &str = r#"<style>
@@ -224,7 +224,7 @@ html, body { margin: 0; }
 const PERCENT_ABSOLUTE_DOCUMENT: &str = r#"<style>
 html, body { margin: 0; }
 #parent { position: relative; width: 200px; height: 100px; padding: 10px; }
-#target { position: absolute; left: 10%; top: 10%; margin: 5%; padding: 5%; background: #123456; }
+#target { position: absolute; left: 10%; top: 10%; margin: 5%; padding: 5%; line-height: 16px; background: #123456; }
 </style><div id=parent><div id=target>long word</div></div>"#;
 
 const PERCENT_TRANSFORMED_FIXED_DOCUMENT: &str = r#"<style>
@@ -238,7 +238,7 @@ html, body { margin: 0; }
 const BORDER_BOX_PERCENT_ABSOLUTE_DOCUMENT: &str = r#"<style>
 html, body { margin: 0; }
 #parent { position: relative; width: 200px; height: 100px; padding: 10px; }
-#target { position: absolute; right: 10%; bottom: 10%; box-sizing: border-box; margin: 5%; padding: 5%; border: 4px solid #123456; background: #123456; }
+#target { position: absolute; right: 10%; bottom: 10%; box-sizing: border-box; margin: 5%; padding: 5%; border: 4px solid #123456; line-height: 16px; background: #123456; }
 </style><div id=parent><div id=target>long word</div></div>"#;
 
 const OPPOSING_PERCENT_ABSOLUTE_DOCUMENT: &str = r#"<style>
