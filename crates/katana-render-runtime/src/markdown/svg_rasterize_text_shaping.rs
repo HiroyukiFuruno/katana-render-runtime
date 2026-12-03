@@ -176,9 +176,9 @@ pub(super) mod harfrust;
 #[path = "svg_rasterize_text_shaping_test_font_data.rs"]
 pub(super) mod test_font_data;
 #[cfg(target_os = "macos")]
-pub(super) use harfrust::shape_run_character_metrics_with_trim;
-#[cfg(target_os = "macos")]
 pub(in crate::markdown::svg_rasterize) use harfrust::eligible_immutable_system_path;
+#[cfg(target_os = "macos")]
+pub(super) use harfrust::shape_run_character_metrics_with_trim;
 #[path = "svg_rasterize_text_shaping_svg_fragments.rs"]
 mod svg_fragments;
 #[path = "svg_rasterize_text_shaping_svg_metrics.rs"]

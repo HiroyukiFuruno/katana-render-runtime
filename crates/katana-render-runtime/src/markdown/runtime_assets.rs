@@ -20,11 +20,14 @@ pub const MERMAID_ZENUML_DOWNLOAD_URL: &str =
     "https://cdn.jsdelivr.net/npm/@mermaid-js/mermaid-zenuml@1.0.1/dist/mermaid-zenuml.min.js";
 
 pub const ZENUML_CORE_JS_VERSION: &str = "4.15.2";
-pub const ZENUML_CORE_JS_CHECKSUM: &str = "d7ca2b0c00573529851e95ee82eb8e36c12f8655bcc83484738f4cb98332e032";
-pub const ZENUML_CORE_DOWNLOAD_URL: &str = "https://cdn.jsdelivr.net/npm/@zenuml/core@4.15.2/dist/zenuml.js";
+pub const ZENUML_CORE_JS_CHECKSUM: &str =
+    "d7ca2b0c00573529851e95ee82eb8e36c12f8655bcc83484738f4cb98332e032";
+pub const ZENUML_CORE_DOWNLOAD_URL: &str =
+    "https://cdn.jsdelivr.net/npm/@zenuml/core@4.15.2/dist/zenuml.js";
 
 pub const DRAWIO_JS_VERSION: &str = "32.8.0";
-pub const DRAWIO_JS_CHECKSUM: &str = "c765b97e8ecb6474892cc0bb924b5482424160caf09a62fd98a1f6be72b3157a";
+pub const DRAWIO_JS_CHECKSUM: &str =
+    "c765b97e8ecb6474892cc0bb924b5482424160caf09a62fd98a1f6be72b3157a";
 pub const DRAWIO_DOWNLOAD_URL: &str = "https://github.com/jgraph/drawio/releases/tag/v32.8.0";
 
 pub const MATHJAX_JS_VERSION: &str = "4.1.3";
