@@ -811,7 +811,7 @@ html-performance-evidence-produce catalog_manifest max_conditions='' condition_i
     @set -euo pipefail; \
       manifest={{quote(catalog_manifest)}}; \
       if [[ ! -f "$manifest" || -L "$manifest" ]]; then echo "catalog stage90 capture manifest is missing or not a regular file: $manifest" >&2; exit 2; fi; \
-      report_path="{{REPO_ROOT}}/tmp/html-interaction-suite/krr.json"; \
+      report_path={{quote(HTML_INTERACTION_REPORT)}}; \
       if [[ "${GITHUB_ACTIONS:-}" == true ]]; then \
         binding_path="{{REPO_ROOT}}/tmp/html-performance-capacity/binding.json"; \
         binding_sha256="$(python3 scripts/build/initialize_ci_capacity_state.py --root "{{REPO_ROOT}}" --interaction-report "$report_path")"; \
