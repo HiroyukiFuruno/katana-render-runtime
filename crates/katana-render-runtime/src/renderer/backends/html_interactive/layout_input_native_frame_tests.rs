@@ -11,7 +11,7 @@ mod author_radius;
 #[path = "layout_input_native_frame_diagnostics.rs"]
 mod diagnostics;
 
-use author_radius::assert_author_radius_pixels;
+use author_radius::{AuthorRadius, assert_author_radius_pixels};
 use diagnostics::{
     assert_dynamic_input_frame, assert_focus_outline, dynamic_input_diagnostic,
     frame_visibility_diagnostic, native_frame_diagnostic, visible_sample_y,
@@ -65,12 +65,13 @@ fn native_input_frame_keeps_chrome_core_pixels_after_resize_and_scroll() -> Resu
 #[test]
 fn author_radius_pixels_are_preserved_before_and_after_focus() -> Result<(), String> {
     let mut session = start()?;
-    for id in ["radius-12", "radius-50"] {
-        assert_author_radius_pixels(&mut session, id, NATIVE_BORDER)?;
+    for radius in [AuthorRadius::Pixels, AuthorRadius::Percent] {
+        let id = radius.element_id();
+        assert_author_radius_pixels(&mut session, radius, NATIVE_BORDER)?;
         focus_input(&mut session, id)?;
         let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
         assert_eq!(session.focused_input, Some(node_id), "{id} focus target");
-        assert_author_radius_pixels(&mut session, id, NATIVE_BORDER)?;
+        assert_author_radius_pixels(&mut session, radius, NATIVE_BORDER)?;
         assert_focus_outline(&mut session, id)?;
     }
     Ok(())
