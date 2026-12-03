@@ -43,6 +43,47 @@ fn wrap(markup: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="24">{markup}</svg>"#)
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn selected_font_diagnostic_forces_verified_text_to_skia() -> Result<(), String> {
+    use crate::markdown::svg_rasterize::{
+        GeneratedClipProvenance, GlyphPaintDiagnostic, SvgRasterizeOps,
+    };
+
+    let mut provenance = GeneratedHtmlTextProvenance::default();
+    let svg = wrap(&recorded_markup(&mut provenance));
+    let tree = parse(&svg)?;
+    let document = resvg::usvg::roxmltree::Document::parse(&svg);
+    let id = document
+        .as_ref()
+        .map_err(|error| error.to_string())?
+        .descendants()
+        .find(|node| node.has_tag_name("text"))
+        .and_then(|node| node.attribute("id"))
+        .ok_or("generated text id missing")?;
+    assert!(routing(&provenance, &svg)?.ids.contains(id));
+    let diagnostic = GlyphPaintDiagnostic::for_svg_font("Label", id, "Noto Sans");
+    SvgRasterizeOps::render_html_tree_with_text_provenance(
+        &tree,
+        1.0,
+        &svg,
+        &GeneratedClipProvenance::default(),
+        &provenance,
+        &document,
+    )
+    .map_err(|error| error.to_string())?;
+    assert_forced_skia_routes(&diagnostic.route_projection());
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn assert_forced_skia_routes(routes: &serde_json::Value) {
+    assert_eq!(routes[0]["outcome"], "tree-force-skia");
+    assert_eq!(routes[0]["removedResvgTextCount"], 1);
+    assert_eq!(routes[1]["allTextVerified"], false);
+    assert_eq!(routes[1]["targetInResvgIds"], false);
+}
+
 fn validated(
     provenance: &GeneratedHtmlTextProvenance,
     svg: &str,

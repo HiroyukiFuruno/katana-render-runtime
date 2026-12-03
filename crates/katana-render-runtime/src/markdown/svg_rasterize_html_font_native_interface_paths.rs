@@ -55,4 +55,19 @@ mod tests {
         assert_eq!(actual, expected);
         Ok(())
     }
+
+    #[test]
+    fn matching_collection_symlink_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let target = directory.path().join("target");
+        std::fs::write(&target, b"not a font")?;
+        let link = directory.path().join(format!(
+            "{}3{}",
+            super::COLLECTION_PREFIX,
+            super::COLLECTION_SUFFIX
+        ));
+        std::os::unix::fs::symlink(target, link)?;
+        assert!(super::interface_collections(directory.path()).is_none());
+        Ok(())
+    }
 }

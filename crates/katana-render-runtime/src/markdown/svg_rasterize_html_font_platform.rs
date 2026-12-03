@@ -208,6 +208,23 @@ mod tests {
     }
 
     #[test]
+    fn default_paint_family_uses_first_family_and_rejects_empty() -> Result<(), &'static str> {
+        let mut database = Database::new();
+        database
+            .load_font_data(crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec());
+        let mut face = database
+            .faces()
+            .next()
+            .ok_or("fixture face missing")?
+            .clone();
+        let expected = face.families.first().ok_or("family missing")?.0.clone();
+        assert_eq!(DefaultPlatform.paint_family(&face), Some(expected));
+        face.families.clear();
+        assert_eq!(DefaultPlatform.paint_family(&face), None);
+        Ok(())
+    }
+
+    #[test]
     fn fontconfig_keeps_generic_system_alias_and_ordinary_face_selection() {
         let strategy = FontconfigFonts;
         assert_eq!(strategy.system_alias(), Family::SansSerif);

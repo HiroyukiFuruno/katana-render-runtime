@@ -61,3 +61,14 @@ fn hiragino_css_weight(post_script_name: &str, named_family: bool) -> Option<u16
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::hiragino_css_weight;
+
+    #[test]
+    fn named_hiragino_rejects_out_of_range_weight_index() {
+        assert_eq!(hiragino_css_weight("HiraginoSans-W9", true), Some(900));
+        assert_eq!(hiragino_css_weight("HiraginoSans-W10", true), None);
+    }
+}
