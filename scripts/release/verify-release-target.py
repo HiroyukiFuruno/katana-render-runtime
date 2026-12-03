@@ -39,8 +39,8 @@ REQUIRED_RELEASE_BASE = PUBLISHED_V0424_SNAPSHOT
 # Gate 修正はこの digest から除外するため、squash 後の gate repair によって
 # 自己参照しない。候補source固定後にmanifest updateで新digestへ同期する。
 # raw diff は path、file mode、base/target blob を含む。
-REQUIRED_RELEASE_MANIFEST_SHA256 = "04023c18161f071e4a61f64c856899a3794275be3a413ff5645b673add21cb33"
-RELEASE_VALIDATION_SNAPSHOT = "dbb49c2e40ee7da80b8377cc853c7052ada0eca0"
+REQUIRED_RELEASE_MANIFEST_SHA256 = "1c9480281bc8363ac5a8322fa5759afbdb8d13a4ce8eeea9ed14847448b02749"
+RELEASE_VALIDATION_SNAPSHOT = "3e2702c7a98e3f75665125c097f3f2604b693061"
 RELEASE_GATE_PATHS = frozenset(
     {
         "scripts/release/verify-release-target.py",
