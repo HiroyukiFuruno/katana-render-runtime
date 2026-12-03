@@ -40,7 +40,14 @@ fn family_paths(family: &str) -> BTreeSet<PathBuf> {
     {
         return paths;
     }
-    registered_family_paths(family)
+    let paths = registered_family_paths(family);
+    if paths.is_empty()
+        && family == super::interface_paths::FAMILY
+        && let Some(interface_paths) = super::interface_paths::resolve()
+    {
+        return interface_paths;
+    }
+    paths
 }
 
 fn system_ui_paths() -> Option<BTreeSet<PathBuf>> {
