@@ -1,21 +1,24 @@
+use super::super::text_shaping::harfrust::{
+    eligible_immutable_system_path, map_immutable_font_data,
+};
 use super::types::{CachedTypeface, FaceMetadata};
 use super::{CachedFace, HtmlGlyphRasterizer};
-use crate::resource_bytes::{ResourceBytes, ResourceSnapshot};
+use crate::resource_bytes::{FontSnapshot, ResourceBytes};
 use resvg::usvg;
 use skia_safe::Data;
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider};
 use std::{path::Path, sync::Arc};
 
-#[path = "svg_rasterize_html_glyph_physical_cache.rs"]
-mod physical_cache;
-
-struct FontBytes(Arc<ResourceSnapshot>);
+struct FontBytes(Arc<FontSnapshot>);
 
 impl AsRef<[u8]> for FontBytes {
     fn as_ref(&self) -> &[u8] {
-        self.0.bytes()
+        self.0.as_ref().as_ref()
     }
 }
+
+#[path = "svg_rasterize_html_glyph_physical_cache.rs"]
+mod physical_cache;
 
 impl HtmlGlyphRasterizer<'_> {
     pub(super) fn ensure_face(&self, id: usvg::fontdb::ID) -> Result<Option<CachedFace>, String> {
@@ -114,12 +117,17 @@ impl HtmlGlyphRasterizer<'_> {
         &self,
         id: usvg::fontdb::ID,
         path: &Path,
-    ) -> Result<Arc<ResourceSnapshot>, String> {
-        let snapshot = ResourceBytes::font_snapshot(path)
-            .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
+    ) -> Result<Arc<FontSnapshot>, String> {
+        let snapshot = ResourceBytes::font_snapshot(path, |length| {
+            eligible_immutable_system_path(path, length)
+                .ok()
+                .filter(|eligible| *eligible)?;
+            map_immutable_font_data(path, length).ok()
+        })
+        .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
         let Some(same_bytes) = self
             .database
-            .with_face_data(id, |bytes, _| bytes == snapshot.bytes())
+            .with_face_data(id, |bytes, _| bytes == snapshot.as_ref().as_ref())
         else {
             return Err(format!("SVG font face {id:?} data is unavailable"));
         };

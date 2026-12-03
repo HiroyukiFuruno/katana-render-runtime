@@ -171,14 +171,14 @@ pub(super) use font_runs::html_text_font_runs;
 pub(super) use native_html_runs::RunPlan as NativeHtmlRunPlan;
 
 #[path = "svg_rasterize_text_harfrust.rs"]
-mod harfrust;
+pub(super) mod harfrust;
 #[cfg(test)]
 #[path = "svg_rasterize_text_shaping_test_font_data.rs"]
 pub(super) mod test_font_data;
 #[cfg(target_os = "macos")]
-pub(in crate::markdown::svg_rasterize) use harfrust::eligible_immutable_system_path;
-#[cfg(target_os = "macos")]
 pub(super) use harfrust::shape_run_character_metrics_with_trim;
+#[cfg(target_os = "macos")]
+pub(in crate::markdown::svg_rasterize) use harfrust::eligible_immutable_system_path;
 #[path = "svg_rasterize_text_shaping_svg_fragments.rs"]
 mod svg_fragments;
 #[path = "svg_rasterize_text_shaping_svg_metrics.rs"]
