@@ -93,16 +93,6 @@ fn click_root(session: &mut HtmlInteractiveSession) -> Result<(), String> {
     Ok(())
 }
 
-fn element_box(session: &mut HtmlInteractiveSession, id: &str) -> Result<ElementBox, String> {
-    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
-    session
-        .element_boxes
-        .iter()
-        .find(|element| element.node_id == node_id)
-        .cloned()
-        .ok_or_else(|| format!("missing ElementBox: {id}"))
-}
-
 fn hit_target(session: &mut HtmlInteractiveSession, id: &str) -> Result<HitTarget, String> {
     let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
     session
@@ -120,3 +110,4 @@ fn assert_target_matches(element: &ElementBox, target: &HitTarget, display: &str
         "{display} sticky {kind} target diverged"
     );
 }
+use super::super::tests::support::current_element_box as element_box;

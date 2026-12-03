@@ -8,6 +8,19 @@ use crate::renderer::backends::html_interactive::types::ElementBox;
 
 pub(super) type TestResult<T = ()> = Result<T, String>;
 
+pub(in super::super) fn current_element_box(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+) -> TestResult<ElementBox> {
+    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
+    session
+        .element_boxes
+        .iter()
+        .find(|element| element.node_id == node_id)
+        .cloned()
+        .ok_or_else(|| format!("missing element box: {id}"))
+}
+
 pub(super) fn start(html: &str) -> TestResult<HtmlInteractiveSession> {
     start_with_viewport(html, 320, 240)
 }

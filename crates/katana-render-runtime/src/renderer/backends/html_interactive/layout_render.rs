@@ -58,43 +58,21 @@ impl HtmlLayoutRenderer {
         input_author_frame_sources: &HashMap<u64, String>,
         flow_measurements: Rc<RefCell<FlowMeasurementCache>>,
     ) -> Result<LayoutResult, String> {
-        render_cached_layout(
-            nodes,
+        let _measurement_scope = super::text_metrics::TextMeasurementCacheScope::enter();
+        let _style_declaration_scope = super::style_declaration_cache::Scope::enter_if_absent();
+        let mut renderer = HtmlLayoutRenderer::new_with_clickable_nodes_and_input_frame_sources(
             viewport,
-            scroll_offset,
+            scroll_offset.1,
             input_values,
             focused_input,
             clickable_nodes,
             input_author_frame_sources,
             flow_measurements,
-        )
+        );
+        renderer.scroll_x = scroll_offset.0;
+        let bottom = render_layout_body(&mut renderer, nodes, viewport);
+        renderer.into_layout_result(bottom)
     }
-}
-
-fn render_cached_layout(
-    nodes: &[HtmlDocumentNode],
-    viewport: HtmlBrowserViewport,
-    scroll_offset: (f32, f32),
-    input_values: &HashMap<u64, String>,
-    focused_input: Option<u64>,
-    clickable_nodes: &std::collections::HashSet<u64>,
-    input_author_frame_sources: &HashMap<u64, String>,
-    flow_measurements: Rc<RefCell<FlowMeasurementCache>>,
-) -> Result<LayoutResult, String> {
-    let _measurement_scope = super::text_metrics::TextMeasurementCacheScope::enter();
-    let _style_declaration_scope = super::style_declaration_cache::Scope::enter_if_absent();
-    let mut renderer = HtmlLayoutRenderer::new_with_clickable_nodes_and_input_frame_sources(
-        viewport,
-        scroll_offset.1,
-        input_values,
-        focused_input,
-        clickable_nodes,
-        input_author_frame_sources,
-        flow_measurements,
-    );
-    renderer.scroll_x = scroll_offset.0;
-    let bottom = render_layout_body(&mut renderer, nodes, viewport);
-    renderer.into_layout_result(bottom)
 }
 
 fn render_layout_body(

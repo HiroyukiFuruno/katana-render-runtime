@@ -1,4 +1,5 @@
 use super::super::HtmlInteractiveSession;
+use super::super::tests::support::current_element_box as box_for;
 use super::super::tests::test_error;
 use super::super::types::ElementBox;
 use crate::renderer::backends::html_browser::{
@@ -239,16 +240,6 @@ fn click(session: &mut HtmlInteractiveSession, id: &str) -> Result<(), String> {
         session.dispatch_input(input).map_err(test_error)?;
     }
     Ok(())
-}
-
-fn box_for(session: &mut HtmlInteractiveSession, id: &str) -> Result<ElementBox, String> {
-    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
-    session
-        .element_boxes
-        .iter()
-        .find(|element| element.node_id == node_id)
-        .cloned()
-        .ok_or(format!("missing input box: {id}"))
 }
 
 fn assert_control_box_matches_target(

@@ -1,3 +1,4 @@
+use super::super::tests::support::current_element_box as element_box;
 use super::details_height;
 use crate::renderer::backends::html_browser::{
     HtmlBrowserInput, HtmlBrowserSource, HtmlBrowserViewport,
@@ -59,16 +60,6 @@ fn start() -> Result<HtmlInteractiveSession, String> {
     let viewport = HtmlBrowserViewport::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, 1.0)
         .map_err(|error| error.to_string())?;
     HtmlInteractiveSession::start(source, viewport).map_err(|error| error.to_string())
-}
-
-fn element_box(session: &mut HtmlInteractiveSession, id: &str) -> Result<ElementBox, String> {
-    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
-    session
-        .element_boxes
-        .iter()
-        .find(|element| element.node_id == node_id)
-        .cloned()
-        .ok_or_else(|| format!("missing {id} layout box"))
 }
 
 fn assert_scroll_extent(
