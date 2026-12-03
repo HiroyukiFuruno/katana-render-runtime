@@ -1,10 +1,21 @@
-use super::super::physical_font_face as ttc;
 use super::types::{CachedTypeface, FaceMetadata};
-use super::{CachedFace, HTML_FONT_MANAGER, HtmlGlyphRasterizer};
+use super::{CachedFace, HtmlGlyphRasterizer};
+use crate::resource_bytes::{ResourceBytes, ResourceSnapshot};
 use resvg::usvg;
 use skia_safe::Data;
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider};
-use std::path::Path;
+use std::{path::Path, sync::Arc};
+
+#[path = "svg_rasterize_html_glyph_physical_cache.rs"]
+mod physical_cache;
+
+struct FontBytes(Arc<ResourceSnapshot>);
+
+impl AsRef<[u8]> for FontBytes {
+    fn as_ref(&self) -> &[u8] {
+        self.0.bytes()
+    }
+}
 
 impl HtmlGlyphRasterizer<'_> {
     pub(super) fn ensure_face(&self, id: usvg::fontdb::ID) -> Result<Option<CachedFace>, String> {
@@ -41,22 +52,23 @@ impl HtmlGlyphRasterizer<'_> {
         path: &Path,
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
-        let data = self.map_face_data(id, path)?;
-        self.create_backend_face(&data, index)
+        let snapshot = self.face_snapshot(id, path)?;
+        let digest = snapshot.digest().to_owned();
+        self.cached_backend_face(digest, index, || Data::new_with_owner(FontBytes(snapshot)))
     }
 
+    #[cfg(test)]
     pub(super) fn create_backend_face(
         &self,
         data: &Data,
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
-        let font_mgr = self
-            .font_mgr
-            .get_or_init(|| HTML_FONT_MANAGER.with(Clone::clone));
-        let Some(typeface) = ttc::create_physical_typeface(data, index, font_mgr)? else {
-            return Ok(None);
-        };
-        Ok(Some(CachedTypeface::Skia(typeface)))
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(data.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        self.cached_backend_face(digest, index, || data.clone())
     }
 
     pub(super) fn face_file(
@@ -91,13 +103,23 @@ impl HtmlGlyphRasterizer<'_> {
             .ok_or_else(|| format!("SVG font face {id:?} cannot be parsed"))
     }
 
+    #[cfg(test)]
     pub(super) fn map_face_data(&self, id: usvg::fontdb::ID, path: &Path) -> Result<Data, String> {
-        let Some(data) = Data::from_filename(path) else {
-            return Err(format!("SVG font file {} cannot be mapped", path.display()));
-        };
+        Ok(Data::new_with_owner(FontBytes(
+            self.face_snapshot(id, path)?,
+        )))
+    }
+
+    fn face_snapshot(
+        &self,
+        id: usvg::fontdb::ID,
+        path: &Path,
+    ) -> Result<Arc<ResourceSnapshot>, String> {
+        let snapshot = ResourceBytes::snapshot(path)
+            .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
         let Some(same_bytes) = self
             .database
-            .with_face_data(id, |bytes, _| bytes == data.as_bytes())
+            .with_face_data(id, |bytes, _| bytes == snapshot.bytes())
         else {
             return Err(format!("SVG font face {id:?} data is unavailable"));
         };
@@ -107,7 +129,7 @@ impl HtmlGlyphRasterizer<'_> {
                 path.display()
             ));
         }
-        Ok(data)
+        Ok(snapshot)
     }
 }
 

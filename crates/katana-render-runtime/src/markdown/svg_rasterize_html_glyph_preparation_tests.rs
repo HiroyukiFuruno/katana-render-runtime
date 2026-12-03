@@ -104,7 +104,13 @@ fn malformed_typeface_is_rejected_without_poisoning_font_manager() -> Result<(),
     assert!(rasterizer.create_backend_face(&malformed, 0)?.is_none());
 
     let valid = skia_safe::Data::new_copy(font_file_fixture::FONT_BYTES);
-    assert!(rasterizer.create_backend_face(&valid, 0)?.is_some());
+    let first = rasterizer
+        .create_backend_face(&valid, 0)?
+        .ok_or("valid face missing")?;
+    let second = HtmlGlyphRasterizer::new(&database)
+        .create_backend_face(&valid, 0)?
+        .ok_or("reused face missing")?;
+    assert_eq!(first.as_skia().unique_id(), second.as_skia().unique_id());
     Ok(())
 }
 
