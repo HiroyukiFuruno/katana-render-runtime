@@ -73,6 +73,7 @@ fn native_ttc_rejects_collection_without_name_table() -> Result<(), String> {
     for tag in [b"NONE", b"fvar"] {
         let mut candidate = bytes.clone();
         candidate[record..record + 4].copy_from_slice(tag);
+        sort_table_records(&mut candidate, face_offset)?;
         let face = rustybuzz::ttf_parser::Face::parse(&candidate, SECOND_FACE)
             .map_err(|error| format!("{error:?}"))?;
         assert!(
@@ -80,7 +81,42 @@ fn native_ttc_rejects_collection_without_name_table() -> Result<(), String> {
                 .table(rustybuzz::ttf_parser::Tag::from_bytes(b"name"))
                 .is_none()
         );
+        assert_eq!(
+            face.raw_face()
+                .table(rustybuzz::ttf_parser::Tag::from_bytes(b"fvar"))
+                .is_some(),
+            tag == b"fvar"
+        );
         reject_native_collection(&candidate);
+    }
+    Ok(())
+}
+
+fn sort_table_records(bytes: &mut [u8], offset: usize) -> Result<(), String> {
+    let count_offset = offset + SFNT_TABLE_COUNT_OFFSET;
+    let count = u16::from_be_bytes(
+        bytes
+            .get(count_offset..count_offset + size_of::<u16>())
+            .ok_or("missing count")?
+            .try_into()
+            .map_err(|_| "invalid count")?,
+    ) as usize;
+    let directory = bytes
+        .get_mut(
+            offset + SFNT_DIRECTORY_OFFSET
+                ..offset + SFNT_DIRECTORY_OFFSET + count * SFNT_TABLE_RECORD_SIZE,
+        )
+        .ok_or("missing table directory")?;
+    let mut records: Vec<_> = directory
+        .chunks_exact(SFNT_TABLE_RECORD_SIZE)
+        .map(<[u8]>::to_vec)
+        .collect();
+    records.sort_by(|a, b| a[..TAG_BYTES].cmp(&b[..TAG_BYTES]));
+    for (destination, record) in directory
+        .chunks_exact_mut(SFNT_TABLE_RECORD_SIZE)
+        .zip(records)
+    {
+        destination.copy_from_slice(&record);
     }
     Ok(())
 }
@@ -149,6 +185,10 @@ fn compare_native_face(
         face.post_script_name
     );
     assert!(native_ttc::typeface(&path, index, "wrong-name", &bytes).is_none());
+    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let alias = directory.path().join("font.ttc");
+    std::os::unix::fs::symlink(&path, &alias).map_err(|error| error.to_string())?;
+    assert!(native_ttc::typeface(&alias, index, &face.post_script_name, &bytes).is_none());
     Ok(())
 }
 

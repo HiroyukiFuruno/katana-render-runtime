@@ -55,15 +55,29 @@ fn font_from_url(path: &Path, postscript_name: &str) -> Option<CFRetained<CTFont
     /* SAFETY: 有効なファイルURLに対し、公開APIはCTFontDescriptorのみの配列を返す。 */
     let descriptors: CFRetained<CFArray<CTFontDescriptor>> =
         unsafe { CFRetained::cast_unchecked(CTFontManagerCreateFontDescriptorsFromURL(&url)?) };
-    let mut matching = (0..descriptors.len())
+    let matching = (0..descriptors.len())
         .filter_map(|index| descriptors.get(index))
         .filter(|item| descriptor_name(item).as_deref() == Some(postscript_name));
-    let descriptor = matching.next()?;
-    if matching.next().is_some() {
-        return None;
-    }
+    let descriptor = unique_descriptor(matching)?;
     /* SAFETY: 配列の有効なdescriptorを用い、nullで変換を省略する。 */
     Some(unsafe { CTFont::with_font_descriptor(&descriptor, TYPEFACE_SIZE, std::ptr::null()) })
+}
+
+fn unique_descriptor<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {
+    let descriptor = matches.next()?;
+    matches.next().is_none().then_some(descriptor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unique_descriptor;
+
+    #[test]
+    fn descriptor_selection_rejects_absent_and_ambiguous_matches() {
+        assert_eq!(unique_descriptor([].into_iter()), None::<u8>);
+        assert_eq!(unique_descriptor([7].into_iter()), Some(7));
+        assert_eq!(unique_descriptor([7, 8].into_iter()), None);
+    }
 }
 
 fn descriptor_name(descriptor: &CTFontDescriptor) -> Option<String> {

@@ -44,6 +44,36 @@ mod tests {
         PaintCaptureScope, selected_route_projection,
     };
 
+    struct RejectingRasterizer;
+
+    impl TextRasterizer for RejectingRasterizer {
+        fn render(
+            &self,
+            _: &usvg::Text,
+            _: Transform,
+            _: &mut tiny_skia::PixmapMut<'_>,
+        ) -> Result<bool, String> {
+            Err("test rasterizer rejected text".to_owned())
+        }
+    }
+
+    fn fixture_text(node: &usvg::Node) -> Result<&usvg::Text, String> {
+        let usvg::Node::Text(text) = node else {
+            return Err("fixture is not text".into());
+        };
+        Ok(text)
+    }
+
+    fn render_fixture(
+        node: &usvg::Node,
+        text: &usvg::Text,
+        pixmap: &mut tiny_skia::PixmapMut<'_>,
+        rasterizer: Option<&dyn TextRasterizer>,
+    ) -> Result<(), String> {
+        render_text_node(node, text, Transform::identity(), pixmap, rasterizer)?;
+        Ok(())
+    }
+
     #[test]
     fn composite_route_records_resvg_when_no_custom_rasterizer() -> Result<(), String> {
         let mut database = usvg::fontdb::Database::new();
@@ -53,22 +83,19 @@ mod tests {
             fontdb: std::sync::Arc::new(database),
             ..Default::default()
         };
-        let tree = usvg::Tree::from_str(r#"<svg xmlns="http://www.w3.org/2000/svg"><text id="capture" font-family="Noto Sans">AV</text></svg>"#, &options).map_err(|error| error.to_string())?;
+        let tree = usvg::Tree::from_str(r#"<svg xmlns="http://www.w3.org/2000/svg"><rect id="shape" width="1" height="1"/><text id="capture" font-family="Noto Sans">AV</text></svg>"#, &options).map_err(|error| error.to_string())?;
         let node = tree.node_by_id("capture").ok_or("fixture text missing")?;
-        let usvg::Node::Text(text) = node else {
-            return Err("fixture is not text".into());
-        };
+        let text = fixture_text(node)?;
+        let shape = tree.node_by_id("shape").ok_or("fixture shape missing")?;
+        assert!(fixture_text(shape).is_err());
         let scope = PaintCaptureScope::enter_for_svg_text("AV", "capture");
         let mut pixmap = tiny_skia::Pixmap::new(128, 64).ok_or("pixmap unavailable")?;
-        render_text_node(
-            node,
-            text,
-            Transform::identity(),
-            &mut pixmap.as_mut(),
-            None,
-        )?;
+        assert!(
+            render_fixture(node, text, &mut pixmap.as_mut(), Some(&RejectingRasterizer)).is_err()
+        );
+        render_fixture(node, text, &mut pixmap.as_mut(), None)?;
         assert_eq!(
-            selected_route_projection(&scope.snapshot())[0]["outcome"],
+            selected_route_projection(&scope.snapshot())[1]["outcome"],
             "composite-resvg"
         );
         Ok(())
