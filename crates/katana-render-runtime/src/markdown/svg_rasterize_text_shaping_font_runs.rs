@@ -22,6 +22,7 @@ pub(super) fn advance_runs(
         })
 }
 
+#[cfg(test)]
 pub(in crate::markdown::svg_rasterize) fn html_text_font_runs(
     text: &str,
     font_family: &str,

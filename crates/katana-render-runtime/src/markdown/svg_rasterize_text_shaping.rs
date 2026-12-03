@@ -165,6 +165,7 @@ pub(super) mod font_runs;
 #[path = "svg_rasterize_text_native_html_runs.rs"]
 mod native_html_runs;
 use font_runs::advance_runs;
+#[cfg(test)]
 pub(super) use font_runs::html_text_font_runs;
 #[cfg(target_os = "macos")]
 pub(super) use native_html_runs::RunPlan as NativeHtmlRunPlan;

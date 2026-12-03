@@ -139,6 +139,7 @@ impl SvgRasterizeOps {
         text_shaping::html_input_character_metrics(family, size, weight, italic)
     }
 
+    #[cfg(test)]
     pub(crate) fn html_text_font_runs(
         text: &str,
         font_family: &str,
