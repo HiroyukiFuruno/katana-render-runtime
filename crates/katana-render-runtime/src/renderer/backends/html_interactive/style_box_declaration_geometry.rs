@@ -218,6 +218,10 @@ mod tests {
             style.taffy_box_overrides.margin[3],
             Some(CssTaffyLengthAuto::Length(CssLength::Percent(0.25)))
         );
+        style.apply_margin_property("margin", "auto 2px 10%");
+        assert!(style.margin_top_auto);
+        assert_eq!(style.margin_right, 2.0);
+        assert_eq!(style.margin_left, 2.0);
     }
 
     #[test]

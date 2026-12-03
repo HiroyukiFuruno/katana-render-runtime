@@ -331,4 +331,27 @@ mod container_contract_tests {
 
         assert!(matches!(result, Err(error) if error == "existing failure"));
     }
+    #[test]
+    fn sticky_auto_height_override_rejects_missing_and_mismatched_owners() {
+        let viewport = HtmlBrowserViewport {
+            width: 320,
+            height: 240,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        renderer.pop_premeasured_auto_container_height(1);
+        assert_eq!(
+            renderer.layout_error.as_deref(),
+            Some("missing sticky auto-height override")
+        );
+        renderer.layout_error = None;
+        let style = CssStyle::browser_default();
+        let layout = super::LayoutContext::new(0.0, 0.0, 100.0, &style, DetailsContext::NONE);
+        renderer.push_premeasured_auto_container_height(1, &[], layout, &style, 20.0);
+        renderer.pop_premeasured_auto_container_height(2);
+        assert_eq!(
+            renderer.layout_error.as_deref(),
+            Some("mismatched sticky auto-height override")
+        );
+    }
 }

@@ -149,6 +149,20 @@ mod tests {
     use super::{CssBorderStyle, CssStyle};
 
     #[test]
+    fn duplicate_outline_components_leave_previous_declaration_intact() {
+        let mut style = CssStyle::browser_default();
+        style.apply("outline", "2px solid red");
+        let expected = style.outline.clone();
+        style.apply("outline", "2px 3px solid red");
+        assert_eq!(style.outline, expected);
+        style.apply("outline", "initial");
+        assert_eq!(
+            style.outline.as_ref().map(|outline| outline.style),
+            Some(CssBorderStyle::None)
+        );
+    }
+
+    #[test]
     fn outline_shorthand_is_atomic_and_not_inherited() {
         let mut parent = CssStyle::browser_default();
         parent.apply("outline", "3px solid #2878c8");

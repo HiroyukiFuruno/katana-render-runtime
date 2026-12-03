@@ -94,3 +94,25 @@ fn element_flow_item<'a>(
 fn is_direct_list_item(node: &HtmlDocumentNode) -> bool {
     matches!(node, HtmlDocumentNode::Element { tag, .. } if tag == "li")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, HtmlDocumentNode, partition_flow_items};
+
+    #[test]
+    fn ordered_flow_list_does_not_number_formatting_whitespace() {
+        let nodes = [
+            HtmlDocumentNode::Text(" \n ".into()),
+            HtmlDocumentNode::Element {
+                node_id: 1,
+                tag: "li".into(),
+                attributes: Vec::new(),
+                children: Vec::new(),
+            },
+        ];
+        let flow = partition_flow_items(&nodes, &CssStyle::browser_default(), Some(true));
+        assert_eq!(flow.in_flow.len(), 1);
+        assert_eq!(flow.in_flow[0].marker.map(|marker| marker.index), Some(1));
+        assert!(flow.positioned.is_empty());
+    }
+}

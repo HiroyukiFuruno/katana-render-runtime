@@ -1,8 +1,8 @@
 use super::super::layout::PremeasuredAutoContainerHeight;
 use super::{
     ContainerGeometry, CssStyle, DetailsContext, HtmlBrowserViewport, HtmlDocumentNode,
-    HtmlLayoutRenderer, LayoutContext, Rc, container_geometry, container_height,
-    inline_container_width, used_border_box_geometry,
+    HtmlLayoutRenderer, LayoutContext, Rc, accept_flow_result, container_geometry,
+    container_height, inline_container_width, used_border_box_geometry,
 };
 use crate::renderer::backends::html_interactive::types::UsedBorderBox;
 
@@ -52,18 +52,13 @@ impl HtmlLayoutRenderer {
         details: DetailsContext,
         used: &UsedBorderBox,
     ) -> f32 {
-        self.measure_auto_container_bottom(children, geometry, style, details)
-            .map_or_else(
-                |error| {
-                    self.layout_error = Some(error);
-                    used.height
-                },
-                |bottom| {
-                    let trailing_edge =
-                        used.height - (used.content_y - used.y) - used.content_height;
-                    bottom - geometry.start + trailing_edge
-                },
-            )
+        let measured = self
+            .measure_auto_container_bottom(children, geometry, style, details)
+            .map(|bottom| {
+                let trailing_edge = used.height - (used.content_y - used.y) - used.content_height;
+                bottom - geometry.start + trailing_edge
+            });
+        accept_flow_result(&mut self.layout_error, measured, used.height)
     }
 
     pub(in crate::renderer::backends::html_interactive) fn push_premeasured_auto_container_height(

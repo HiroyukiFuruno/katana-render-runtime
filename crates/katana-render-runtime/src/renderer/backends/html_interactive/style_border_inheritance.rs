@@ -100,6 +100,13 @@ mod tests {
     use super::{CssBorderStyle, CssStyle};
 
     #[test]
+    fn unrelated_inherit_property_is_not_claimed_as_a_border() {
+        let parent = CssStyle::browser_default();
+        let mut child = CssStyle::browser_default();
+        assert!(!child.apply_inherited_border_declaration("color", "inherit", &parent));
+    }
+
+    #[test]
     fn inherited_sides_resolve_edge_overrides_and_current_color() {
         let mut parent = CssStyle::browser_default();
         parent.border_width = 3.0;

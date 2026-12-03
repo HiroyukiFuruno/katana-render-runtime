@@ -121,3 +121,37 @@ fn apply_flow_padding(style: &mut CssStyle, layout: LayoutContext<'_>) {
         style.resolve_padding_against_inline_size(layout.percentage_padding_inline_size);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext, ListItemMarker};
+    use crate::renderer::backends::html_browser::HtmlBrowserViewport;
+    use crate::renderer::backends::html_interactive::types::DetailsContext;
+    use std::collections::HashMap;
+
+    #[test]
+    fn positioned_list_padding_resolves_against_parent_and_rejects_text_as_item() {
+        let style = CssStyle::browser_default();
+        let viewport = HtmlBrowserViewport {
+            width: 320,
+            height: 240,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        let layout = LayoutContext::new(0.0, 0.0, 200.0, &style, DetailsContext::NONE);
+        let marker = ListItemMarker {
+            ordered: true,
+            index: 1,
+        };
+        let text = HtmlDocumentNode::Text("not a list item".into());
+        let original_svg = renderer.svg.clone();
+        renderer.render_positioned_list_item(&text, layout, marker);
+        assert_eq!(renderer.svg, original_svg);
+        assert!(renderer.element_boxes.is_empty());
+        let mut item_style =
+            CssStyle::from_attributes(&[("style".into(), "padding:5%".into())], &style);
+        super::apply_flow_padding(&mut item_style, layout);
+        assert_eq!(item_style.padding_top, 10.0);
+        assert_eq!(item_style.padding_left, 10.0);
+    }
+}

@@ -95,9 +95,6 @@ impl VerticalInlinePlan {
             self.add_text_segment(&text[start..end], style);
             start = end;
         }
-        if start < text.len() {
-            self.add_text_segment(&text[start..], style);
-        }
         if trailing_space {
             self.remember_space(style);
         }

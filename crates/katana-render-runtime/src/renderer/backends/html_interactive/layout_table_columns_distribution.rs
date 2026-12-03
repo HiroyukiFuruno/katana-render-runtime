@@ -170,9 +170,6 @@ pub(super) fn distribute_span_requirement(
     required: f32,
 ) {
     let end = (start + span).min(widths.len());
-    if start >= end {
-        return;
-    }
     let current = widths[start..end].iter().sum::<f32>();
     if required <= current {
         return;

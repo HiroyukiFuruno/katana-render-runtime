@@ -102,3 +102,18 @@ impl InlineFlowState {
         if self.has_items { self.bottom } else { self.y }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssClear, CssFloat, InlineFlowState};
+
+    #[test]
+    fn clearance_tracks_left_and_right_floats_independently() {
+        let mut state = InlineFlowState::new(0.0, 10.0, 100.0);
+        state.remember_float(CssFloat::Left, 30.0);
+        state.remember_float(CssFloat::Right, 50.0);
+        assert_eq!(state.clearance_y(CssClear::Left), Some(30.0));
+        assert_eq!(state.clearance_y(CssClear::Right), Some(50.0));
+        assert_eq!(state.clearance_y(CssClear::Both), Some(50.0));
+    }
+}

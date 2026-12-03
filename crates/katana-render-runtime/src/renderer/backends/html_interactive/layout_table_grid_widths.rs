@@ -12,11 +12,7 @@ pub(super) fn resolve(
 ) -> Vec<f32> {
     let declared = declared_widths(rows, grid, available, inherited);
     let (minimums, max_content) = intrinsic_widths(rows, grid, inherited);
-    let preferred = preferred_widths(&declared, &minimums, &max_content);
-    if preferred.iter().sum::<f32>() > available {
-        return enforce_minimum_widths(preferred, minimums, available);
-    }
-    flexible_distribution(declared, minimums, preferred, available)
+    resolve_grid_flexible_widths(declared, minimums, max_content, available)
 }
 
 fn intrinsic_widths(
@@ -125,7 +121,6 @@ fn resolve_flexible_width(
     remainder * preferred / flexible_total
 }
 
-#[cfg(test)]
 pub(super) fn resolve_grid_flexible_widths(
     declared: Vec<Option<f32>>,
     minimums: Vec<f32>,

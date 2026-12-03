@@ -120,3 +120,20 @@ fn length_percentage_auto(value: CssLength) -> LengthPercentageAuto {
         CssLength::Percent(value) => LengthPercentageAuto::percent(value),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, LengthPercentageAuto, initial_leaf_minimum_width};
+
+    #[test]
+    fn content_box_flex_leaf_preserves_percentage_minimum_width() {
+        let style = CssStyle::from_attributes(
+            &[("style".into(), "min-width:35%".into())],
+            &CssStyle::browser_default(),
+        );
+        assert_eq!(
+            initial_leaf_minimum_width(&style, 200.0),
+            LengthPercentageAuto::percent(0.35)
+        );
+    }
+}

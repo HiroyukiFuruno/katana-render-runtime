@@ -115,3 +115,21 @@ fn first_inline_character(
     }
     FirstInlineCharacter::Empty
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, FirstInlineCharacter, HtmlDocumentNode, first_inline_character};
+    use std::collections::HashSet;
+
+    #[test]
+    fn empty_text_is_skipped_when_looking_for_next_inline_character() {
+        let nodes = [
+            HtmlDocumentNode::Text(String::new()),
+            HtmlDocumentNode::Text("次".to_string()),
+        ];
+        assert!(matches!(
+            first_inline_character(&nodes, &CssStyle::browser_default(), &HashSet::new(), 100.0),
+            FirstInlineCharacter::Text('次')
+        ));
+    }
+}

@@ -249,6 +249,20 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn nowrap_boundary_spaces_contribute_to_both_intrinsic_widths() -> Result<(), String> {
+        let inherited = style("white-space:nowrap");
+        let children = [
+            node("white-space:nowrap", "A "),
+            node("white-space:nowrap", "B"),
+        ];
+        let widths = positioned_intrinsic_widths(&children, &inherited).ok_or("nowrap widths")?;
+        let (expected, _, _) = inline_boundary_metrics(&inherited);
+        assert!((widths.min_content - expected).abs() <= f32::EPSILON);
+        assert!((widths.max_content - expected).abs() <= f32::EPSILON);
+        Ok(())
+    }
+
     fn inline_boundary_metrics(style: &CssStyle) -> (f32, f32, f32) {
         let first = InlineMeasurement::text_width("A", style);
         let space = InlineMeasurement::text_width(" ", style);
@@ -264,9 +278,8 @@ mod tests {
         no_space: f32,
         space: f32,
     ) -> Result<(), String> {
-        let widths = positioned_intrinsic_widths(children, style).ok_or_else(|| {
-            format!("ordinary inline boundary whitespace must be supported: {name}")
-        })?;
+        let context = format!("ordinary inline boundary whitespace must be supported: {name}");
+        let widths = positioned_intrinsic_widths(children, style).ok_or(context)?;
         assert!((widths.max_content - expected).abs() <= f32::EPSILON);
         assert!(widths.max_content > no_space && widths.max_content < expected + space);
         Ok(())

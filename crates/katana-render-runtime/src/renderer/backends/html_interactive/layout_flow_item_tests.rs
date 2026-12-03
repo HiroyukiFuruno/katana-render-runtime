@@ -36,6 +36,22 @@ fn a_failed_flow_measurement_does_not_cache_a_height() -> Result<(), String> {
 }
 
 #[test]
+fn flow_select_style_applies_disabled_opacity() {
+    let renderer = test_renderer();
+    let inherited = CssStyle::browser_default();
+    let layout = LayoutContext::new(0.0, 0.0, 100.0, &inherited, DetailsContext::NONE);
+    let attributes = [("disabled".to_string(), String::new())];
+    let element = ElementRenderContext {
+        node_id: 1,
+        tag: "select",
+        attributes: &attributes,
+        children: &[],
+    };
+    let style = renderer.prepare_flow_style(element, layout, None);
+    assert!(style.opacity < 1.0);
+}
+
+#[test]
 fn used_padding_partitions_same_width_flow_measurements() {
     let renderer = test_renderer();
     let narrow = FlowMeasurementKey::new(

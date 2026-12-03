@@ -84,3 +84,31 @@ fn margins_with_children(
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, block_margins_for_style};
+
+    #[test]
+    fn block_margin_candidates_depend_on_display_and_normal_flow() {
+        for (declarations, expected) in [
+            ("display:flow-root;margin:4px 0", Some(4.0)),
+            ("display:grid;margin:4px 0", Some(4.0)),
+            ("display:inline-flex;margin:4px 0", None),
+            ("display:none;margin:4px 0", None),
+            ("position:absolute;margin:4px 0", None),
+            ("float:left;margin:4px 0", None),
+        ] {
+            let style = CssStyle::from_attributes(
+                &[("style".into(), declarations.into())],
+                &CssStyle::browser_default(),
+            );
+            let margins = block_margins_for_style(&[], &style, 220.0);
+            assert_eq!(
+                margins.map(|margin| margin.bottom),
+                expected,
+                "{declarations}"
+            );
+        }
+    }
+}

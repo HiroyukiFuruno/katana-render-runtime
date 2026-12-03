@@ -143,6 +143,34 @@ mod tests {
     const ANCHOR_SCROLL_Y: f32 = 0.0;
 
     #[test]
+    fn hidden_styled_elements_and_unknown_leaves_do_not_create_geometry() {
+        let viewport = HtmlBrowserViewport {
+            width: ANCHOR_VIEWPORT_WIDTH,
+            height: ANCHOR_VIEWPORT_HEIGHT,
+            device_scale_factor: ANCHOR_VIEWPORT_SCALE,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        let previous_svg = renderer.svg.clone();
+        let mut style =
+            crate::renderer::backends::html_interactive::style::CssStyle::browser_default();
+        style.apply("display", "none");
+        let element = super::ElementRenderContext {
+            node_id: 1,
+            tag: "div",
+            attributes: &[],
+            children: &[],
+        };
+        let layout =
+            super::LayoutContext::new(0.0, 25.0, 100.0, &style, super::DetailsContext::NONE);
+        assert_eq!(
+            super::render_styled_element(&mut renderer, element, layout),
+            25.0
+        );
+        renderer.record_leaf_box_geometry(1, 0.0, 25.0, 100.0, 15.0);
+        assert!(renderer.element_boxes.is_empty());
+        assert_eq!(renderer.svg, previous_svg);
+    }
+    #[test]
     fn anchors_match_signed_margin_boxes_and_preserve_first_duplicate_owner() -> Result<(), String>
     {
         let (layout, positive_id, negative_id, duplicate_id) = render_margin_fixture()?;
