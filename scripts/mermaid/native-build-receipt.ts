@@ -1501,10 +1501,20 @@ export function canonicalRegularFile(filePath: string, label: string): string {
     throw new Error(`${label} path is not absolute and canonical`);
   }
   const stats = fs.lstatSync(filePath);
-  if (stats.isSymbolicLink() || !stats.isFile() || fs.realpathSync(filePath) !== filePath) {
+  if (!stats.isFile() || !isCanonicalFileName(filePath, stats.nlink)) {
     throw new Error(`${label} is not a canonical regular file`);
   }
   return filePath;
+}
+
+function isCanonicalFileName(filePath: string, linkCount: number): boolean {
+  if (fs.realpathSync(filePath) === filePath) return true;
+  if (process.platform !== "darwin" || linkCount < 2) return false;
+  // Bun は macOS で同じ inode を指す別のハードリンク名を返すことがある。
+  const parent = path.dirname(filePath);
+  return (
+    fs.realpathSync(parent) === parent && fs.readdirSync(parent).includes(path.basename(filePath))
+  );
 }
 
 function fileRecord(value: JsonValue | undefined, label: string): FileRecord {
