@@ -4444,6 +4444,18 @@ test.each([
   write(root, performanceManifest, source.replace(before, after));
   expect(codes(root)).toContain(`performance-harness-manifest-unverified:${performanceManifest}`);
 });
+test("standalone performance retains the verified URL version of its immutable reference", () => {
+  const root = performanceHarnessFixture();
+  const lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");
+  const updated = lock
+    .replace('name = "url"\nversion = "2.5.8"', 'name = "url"\nversion = "2.5.9"')
+    .replace(
+      "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+      "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
+    );
+  write(root, "Cargo.lock", updated);
+  expect(inspectStandalonePerformanceRoute(root).issues).toEqual([]);
+});
 test.each([
   [
     "image root lock version",

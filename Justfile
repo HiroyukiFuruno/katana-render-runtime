@@ -177,6 +177,7 @@ html-performance-lock-pin-check:
 # 検証コードの管理・解析範囲・標準導線の登録漏れを拒否する。
 html-harness-contract-check:
     bun scripts/html/harness-contract-cli.ts
+    bun test --path-ignore-patterns 'tmp/**' ./scripts/html/writing-mode-evidence_test.ts
 
 # 所有ソース全体の解析対象と標準テスト登録の欠落を検出する。
 owned-validation-contract-check:
@@ -562,7 +563,7 @@ html-fidelity-release95-check run_root='':
       {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$base/release95/toc-test-build.jsonl"; \
       status=0; \
       just browser-contract-test || status=1; \
-      bun test --path-ignore-patterns 'tmp/**' ./scripts/html/interim-feature-results_test.ts ./scripts/html/writing-mode-evidence_test.ts || status=1; \
+      bun test --path-ignore-patterns 'tmp/**' ./scripts/html/interim-feature-results_test.ts || status=1; \
       bun scripts/html/fidelity-suite.ts --binary {{quote(HTML_PROBE_BIN)}} --toc-build-report "$base/release95/toc-test-build.jsonl" --output "$base/release95" --phase release95 --min-score 95 || status=1; \
       just html-diagram-consumer-check release95 "$base/release95/diagram-consumer" || status=1; \
       if [[ "$status" -eq 0 ]]; then just html-dynamic-fidelity-release95-check "$root" || status=1; fi; \
