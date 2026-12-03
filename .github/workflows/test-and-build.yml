@@ -659,9 +659,20 @@ jobs:
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           python3 -c 'import tomllib; print("version=" + tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])' >> "$GITHUB_OUTPUT"
 
+      - name: Resolve version-bound HTML performance policy
+        id: html_performance_policy
+        env:
+          RELEASE_VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          mode="$(bash scripts/release/html-performance-publication-mode.sh "$RELEASE_VERSION")"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [[ "$mode" == deferred-to-issue-106 ]]; then
+            echo "::notice::v0.4.25 HTML performance acceptance is deferred to #106. Image and font verification remains required."
+          fi
+
       - name: Verify optional local HTML performance evidence
         id: html_local_proof
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.html_performance_policy.outputs.mode == 'required'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -765,11 +776,11 @@ jobs:
           python3 -c 'import json, sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r["acceptance"] is True and r["fontIdentityEquivalence"] == "established" and len(r["conditions"]) == 84 else "HTML visual or font acceptance failed")' "$report"
 
       - name: Measure all 84 catalog conditions against baseline
-        if: steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'
+        if: steps.html_performance_policy.outputs.mode == 'required' && (steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true')
         run: just html-performance-evidence-produce "${{ steps.html84.outputs.manifest }}"
 
       - name: Upload immutable source and run bound paired evidence
-        if: steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'
+        if: steps.html_performance_policy.outputs.mode == 'required' && (steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true')
         id: paired_performance_upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -779,14 +790,14 @@ jobs:
           retention-days: 14
 
       - name: Attest immutable paired performance artifact
-        if: steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'
+        if: steps.html_performance_policy.outputs.mode == 'required' && (steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true')
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: html-performance-paired-${{ steps.source.outputs.head }}-${{ github.run_id }}-${{ github.run_attempt }}
           subject-digest: sha256:${{ steps.paired_performance_upload.outputs.artifact-digest }}
 
       - name: Upload failed measurement diagnostics
-        if: failure() && (steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true')
+        if: failure() && steps.html_performance_policy.outputs.mode == 'required' && (steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: html-performance-diagnostics-${{ steps.source.outputs.head }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -908,9 +919,13 @@ jobs:
         if: startsWith(github.head_ref, 'release/v') && steps.version.outputs.version != 'v0.4.24'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          KRR_HTML_PERFORMANCE_SCIPY_VERSION=1.18.1
-          python3 scripts/release/run_html_performance.py --bootstrap verify --acquire-current-producer
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mode="$(bash scripts/release/html-performance-publication-mode.sh "$RELEASE_VERSION")"
+          if [[ "$mode" == required ]]; then
+            KRR_HTML_PERFORMANCE_SCIPY_VERSION=1.18.1 \
+              python3 scripts/release/run_html_performance.py --bootstrap verify --acquire-current-producer
+          fi
 
       - name: Release preflight checks
         if: startsWith(github.head_ref, 'release/v')

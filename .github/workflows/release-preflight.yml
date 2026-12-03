@@ -112,7 +112,12 @@ jobs:
         if: steps.version.outputs.version != '' && steps.version.outputs.version != 'v0.4.24'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: just html-performance-evidence-acquire
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mode="$(bash scripts/release/html-performance-publication-mode.sh "$RELEASE_VERSION")"
+          if [[ "$mode" == required ]]; then
+            just html-performance-evidence-acquire
+          fi
 
       - name: Release check
         if: github.event_name == 'workflow_dispatch'

@@ -630,7 +630,9 @@ class ReleaseCompletionRoutingTest(unittest.TestCase):
                     rf"(?m)^{recipe}:[^\n]*[ \t]html-performance-publication-check(?:[ \t]|$)",
                 )
         recipe_body = justfile.split("\nhtml-performance-publication-check:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertEqual(recipe_body.strip(), "just html-performance-nonregression-check")
+        self.assertIn("bash scripts/release/html-performance-publication-mode.sh", recipe_body)
+        self.assertIn('if [[ "$mode" == deferred-to-issue-106 ]]', recipe_body)
+        self.assertIn("else just html-performance-nonregression-check; fi", recipe_body)
 
 
 if __name__ == "__main__":

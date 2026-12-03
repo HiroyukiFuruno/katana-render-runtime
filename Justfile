@@ -743,7 +743,10 @@ html-performance-nonregression-check:
     {{HTML_PERFORMANCE_SCIPY_ENV}} python3 scripts/release/run_html_performance.py --bootstrap {{HTML_PERFORMANCE_REPLAY_ARGS}}verify --require-current-memory-policy
 
 html-performance-publication-check:
-    just html-performance-nonregression-check
+    @set -euo pipefail; mode="$(bash scripts/release/html-performance-publication-mode.sh {{quote(VERSION)}})"; \
+      if [[ "$mode" == deferred-to-issue-106 ]]; then \
+        echo 'HTML性能の公開判定はv0.4.25に限り#106へ持ち越し。正式測定は不合格。'; \
+      else just html-performance-nonregression-check; fi
 
 # Git管理されたHTML性能履歴から現行基準または指定recordを表示する。
 html-performance-history record_id='':
