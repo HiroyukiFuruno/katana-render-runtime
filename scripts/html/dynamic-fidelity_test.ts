@@ -1658,7 +1658,13 @@ describe("fixed fidelity acceptance CLI routes", () => {
     ],
     ["dynamic-final", "dynamic", "tmp/html-fidelity/dynamic", 99, undefined],
     ["dynamic-interim", "dynamic", "tmp/html-fidelity/dynamic-interim", 90, { phase: "interim" }],
-    ["dynamic-release95", "dynamic", "tmp/html-fidelity/dynamic-release95", 95, { phase: "release95" }],
+    [
+      "dynamic-release95",
+      "dynamic",
+      "tmp/html-fidelity/dynamic-release95",
+      95,
+      { phase: "release95" },
+    ],
   ] as const)(
     "%s binds its fixed input, output, score and phase",
     (mode, kind, output, threshold, options) => {

@@ -39,11 +39,19 @@ test("release95 consumer requires its explicit phase envelope", () => {
   try {
     fs.writeFileSync(
       visualPath,
-      JSON.stringify({ phase: "release95", threshold: 95, results: catalog.visualAspects.map(result) }),
+      JSON.stringify({
+        phase: "release95",
+        threshold: 95,
+        results: catalog.visualAspects.map(result),
+      }),
     );
     fs.writeFileSync(
       scriptPath,
-      JSON.stringify({ phase: "release95", threshold: 95, results: catalog.scriptCases.map(result) }),
+      JSON.stringify({
+        phase: "release95",
+        threshold: 95,
+        results: catalog.scriptCases.map(result),
+      }),
     );
     expect(() =>
       assertRelease95FeatureResultReportsComplete(catalog, visualPath, scriptPath),

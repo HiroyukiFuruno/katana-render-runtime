@@ -281,7 +281,8 @@ function reportsModePlan(
   mode: z.infer<typeof modeSchema>,
   argv: readonly string[],
 ): ReportsPlan | undefined {
-  if (mode !== "reports-final" && mode !== "reports-interim" && mode !== "reports-release95") return undefined;
+  if (mode !== "reports-final" && mode !== "reports-interim" && mode !== "reports-release95")
+    return undefined;
   const root = acceptanceRunRoot(argv, 1);
   const plan: ReportsPlan =
     mode === "reports-final"
@@ -293,16 +294,17 @@ function reportsModePlan(
         }
       : mode === "reports-interim"
         ? {
-          kind: "reports",
-          phase: "interim",
-          visualReport: "tmp/html-fidelity/interim/interim-visual-feature-results.json",
-          scriptReport: "tmp/html-fidelity/dynamic-interim/interim-script-feature-results.json",
-        }
+            kind: "reports",
+            phase: "interim",
+            visualReport: "tmp/html-fidelity/interim/interim-visual-feature-results.json",
+            scriptReport: "tmp/html-fidelity/dynamic-interim/interim-script-feature-results.json",
+          }
         : {
             kind: "reports",
             phase: "release95",
             visualReport: "tmp/html-fidelity/release95/release95-visual-feature-results.json",
-            scriptReport: "tmp/html-fidelity/dynamic-release95/release95-script-feature-results.json",
+            scriptReport:
+              "tmp/html-fidelity/dynamic-release95/release95-script-feature-results.json",
           };
   return root
     ? {
@@ -413,15 +415,19 @@ function catalogObserverCapturePlan(argv: readonly string[]): CatalogCapturePlan
   return { ...plan, chromeExecutable: { ...plan.chromeExecutable, fontObserver: true } };
 }
 
+function validateReports(plan: Extract<FidelityAcceptancePlan, { kind: "reports" }>): void {
+  const catalog = loadFeatureCatalog();
+  if (plan.phase === "final")
+    assertFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
+  else if (plan.phase === "interim")
+    assertInterimFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
+  else assertRelease95FeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
+}
+
 export async function runFidelityAcceptance(argv: readonly string[]): Promise<void> {
   const plan = fidelityAcceptancePlan(argv);
   if (plan.kind === "reports") {
-    const catalog = loadFeatureCatalog();
-    if (plan.phase === "final")
-      assertFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
-    else if (plan.phase === "interim")
-      assertInterimFeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
-    else assertRelease95FeatureResultReportsComplete(catalog, plan.visualReport, plan.scriptReport);
+    validateReports(plan);
     return;
   }
   if (plan.kind === "catalog-stage90-validate") {
