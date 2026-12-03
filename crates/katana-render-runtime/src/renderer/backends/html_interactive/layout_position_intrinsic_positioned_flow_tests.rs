@@ -95,3 +95,20 @@ fn positioned_ordered_list_item_preserves_intrinsic_shrink_to_fit_width() -> Res
     );
     assert_frame_contains_color(&session, LIST_MARKER_RED)
 }
+
+#[test]
+fn positioned_list_item_retains_marker_when_inline_insets_are_auto() -> Result<(), String> {
+    let html = positioned_ordered_list_document()
+        .replace("right: 0; bottom: 0;", "top: 0;")
+        .replace("margin: 0; padding: 0;", "margin: 0 0 0 40px; padding: 0;");
+    let mut session = start(&html)?;
+    let item = element_box(&mut session, "list-absolute")?;
+    assert_close(item.x, 40.0, "auto-inline inset list start");
+    assert_close(item.y, 0.0, "auto-inline inset list top");
+    assert_close(
+        item.width,
+        POSITIONED_LIST_ABSOLUTE.2,
+        "auto-inline inset list width",
+    );
+    assert_frame_contains_color(&session, LIST_MARKER_RED)
+}

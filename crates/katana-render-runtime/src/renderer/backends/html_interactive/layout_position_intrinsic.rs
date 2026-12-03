@@ -49,26 +49,30 @@ fn positioned_child_widths(
     node: &HtmlDocumentNode,
     inherited: &CssStyle,
 ) -> Option<Option<(PositionedIntrinsicWidths, bool, InlineEdges)>> {
-    if matches!(node, HtmlDocumentNode::Text(_)) {
-        return Some(Some(positioned_text_widths(node, inherited)));
+    match node {
+        HtmlDocumentNode::Text(text) => Some(Some(positioned_text_widths(node, text, inherited))),
+        HtmlDocumentNode::Element {
+            tag,
+            attributes,
+            children,
+            ..
+        } => positioned_element_node_widths(tag, attributes, children, inherited),
     }
-    let HtmlDocumentNode::Element {
-        tag,
-        attributes,
-        children,
-        ..
-    } = node
-    else {
-        return Some(None);
-    };
-    positioned_element_node_widths(tag, attributes, children, inherited)
 }
 
 fn positioned_text_widths(
     node: &HtmlDocumentNode,
+    text: &str,
     style: &CssStyle,
 ) -> (PositionedIntrinsicWidths, bool, InlineEdges) {
-    (text_widths(node, style), true, text_edges(node, style))
+    (
+        PositionedIntrinsicWidths {
+            min_content: longest_unbreakable_width(text, style),
+            max_content: intrinsic_text_width(node, style),
+        },
+        true,
+        text_edges(text, style),
+    )
 }
 
 fn positioned_element_node_widths(
@@ -90,24 +94,7 @@ fn positioned_element_node_widths(
     positioned_element_widths(tag, children, style)
 }
 
-fn text_widths(node: &HtmlDocumentNode, style: &CssStyle) -> PositionedIntrinsicWidths {
-    PositionedIntrinsicWidths {
-        min_content: text_min_content_width(node, style),
-        max_content: intrinsic_text_width(node, style),
-    }
-}
-
-fn text_min_content_width(node: &HtmlDocumentNode, style: &CssStyle) -> f32 {
-    match node {
-        HtmlDocumentNode::Text(text) => longest_unbreakable_width(text, style),
-        HtmlDocumentNode::Element { .. } => 0.0,
-    }
-}
-
-fn text_edges(node: &HtmlDocumentNode, style: &CssStyle) -> InlineEdges {
-    let HtmlDocumentNode::Text(text) = node else {
-        return InlineEdges::default();
-    };
+fn text_edges(text: &str, style: &CssStyle) -> InlineEdges {
     let space_width = || InlineMeasurement::text_width(" ", style);
     InlineEdges {
         leading_space: text
