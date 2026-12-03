@@ -25,7 +25,7 @@ BASE = "b" * 40
 HEAD = "a" * 40
 HEAD_REF = "release/v0.4.22"
 RUN_ID = 123
-PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2"
+PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
 
 
 WORKFLOW_RUNS_PATH = (
@@ -179,7 +179,9 @@ class HtmlPhaseArtifactTests(unittest.TestCase):
         mapping_field(mapping_field(responses, "repos/owner/repository/pulls/90"), "head")["ref"] = ref
         with zipfile.ZipFile(io.BytesIO(fixture_download(responses, ARTIFACT_URL))) as bundle:
             evidence = json.loads(bundle.read(MODULE.IMMUTABLE_BASE_EVIDENCE_FILE))
-        evidence["html_fidelity"] = MODULE.HTML_POLICY.select_html_policy("0.4.24", ref)
+        evidence["html_fidelity"] = MODULE.HTML_POLICY.select_html_policy(
+            MODULE.HTML_POLICY.workspace_version(), ref,
+        )
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as bundle:
             bundle.writestr(MODULE.IMMUTABLE_BASE_EVIDENCE_FILE, json.dumps(evidence))
