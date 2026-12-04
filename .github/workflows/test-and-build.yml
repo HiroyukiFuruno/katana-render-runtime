@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: f1b69117e799b445c0775e0136de72f64855817a
+          ref: d13f24729de4a8569fc7609094aa7bfa4f80800f
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -189,6 +189,16 @@ jobs:
               --input "tests/fixtures/html-diagram-consumer/$fixture.html" \
               --output "tmp/verify-linux-html-diagram/$fixture" --phase release95 --min-score 95 "${viewport[@]}" || result=1
           done
+          exit "$result"
+      - name: Verify the font selection and the HTML checks downstream of diagram comparison
+        if: inputs.verify_filter == 'all-viewports'
+        run: |
+          just --command cargo test --release --locked -p katana-render-runtime --lib \
+            linux_helvetica_shapes_with_the_family_selected_by_fontconfig -- --nocapture
+          result=0
+          just html-dynamic-fidelity-release95-check || result=1
+          just html-input-state-fidelity-release95-check || result=1
+          just html-interaction-check || result=1
           exit "$result"
       - name: Preserve the public fixture comparison images
         if: always()
