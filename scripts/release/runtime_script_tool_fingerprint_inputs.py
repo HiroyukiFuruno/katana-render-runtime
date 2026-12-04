@@ -224,8 +224,10 @@ def collect_quality_inputs(repo: Path, environment: Mapping[str, str]) -> str:
             or python != _quality_python(environment)
             or packages != _quality_packages(repo)):
         raise ValueError("quality_inputs_changed")
+    # Codexのツール呼び出しIDは実行ごとに変わり、検査の入力には使われない。
+    orchestration_metadata = ORCHESTRATION_METADATA | {"CODEX_TOOL_CALL_ID"}
     selected = {name: value for name, value in environment.items()
-                if name not in ORCHESTRATION_METADATA or name == "CARGO_CAPACITY_PROTECTED_REFS"}
+                if name not in orchestration_metadata or name == "CARGO_CAPACITY_PROTECTED_REFS"}
     return _digest({"git": git, "python": python, "packages": packages, "absence": absence,
                     "ruffAbsence": ruff_absence,
                     "environmentSha256": _digest(selected)})
