@@ -344,9 +344,10 @@ jobs:
             --krr "$output/krr/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
             --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
       - name: Capture rendering routes for the reproduced frame
-        if: inputs.verify_filter == 'requirements-routes' || inputs.verify_filter == 'requirements-scaled-glyph'
+        if: inputs.verify_filter == 'requirements-routes' || inputs.verify_filter == 'requirements-scaled-glyph' || inputs.verify_filter == 'requirements-wrap'
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
+          KRR_REQUIREMENTS_SVG: ${{ runner.temp }}/requirements-frame.svg
         run: |
           python3 - <<'PY'
           import os
@@ -418,6 +419,15 @@ jobs:
               'let Some(bounds) = text_bounds(text, map, pixmap) else { eprintln!("KRR_REQUIREMENTS_ROUTE offscreen"); return None; };\n    eprintln!("KRR_REQUIREMENTS_ROUTE onscreen");',
           )
           path.write_text(source)
+          if os.environ["VERIFY_FILTER"] == "requirements-wrap":
+              path = root.parent / "renderer/backends/html_interactive/session_render_layout.rs"
+              source = replace_once(
+                  path.read_text(),
+                  "        let raster = SvgRasterizeOps::rasterize_html_svg_with_text_provenance(",
+                  '        if generation == 2 { std::fs::write(std::env::var_os("KRR_REQUIREMENTS_SVG").unwrap(), svg).unwrap(); }\n'
+                  "        let raster = SvgRasterizeOps::rasterize_html_svg_with_text_provenance(",
+              )
+              path.write_text(source)
           PY
           just html-fidelity-probe-build
           output=tmp/verify-linux-html-diagram/requirements-frame
@@ -426,6 +436,42 @@ jobs:
             --output "$output/diagnostic" --width 620 --height 900 --scale 1 --scroll-y 3701 \
             2>"$output/routes.log"
           sort "$output/routes.log" | uniq -c | grep -E 'KRR_REQUIREMENTS_(FACE|ROUTE)'
+          if [[ "$VERIFY_FILTER" == "requirements-wrap" ]]; then
+            cp "$KRR_REQUIREMENTS_SVG" "$output/layout.svg"
+            node --input-type=module >"$output/chrome-lines.json" <<'JS'
+          import { chromium } from "playwright";
+          import { resolve } from "node:path";
+          import { pathToFileURL } from "node:url";
+          const browser = await chromium.launch({ channel: "chrome", headless: true });
+          try {
+            const page = await browser.newPage({ viewport: { width: 620, height: 900 }, deviceScaleFactor: 1 });
+            await page.goto(pathToFileURL(resolve("tests/fixtures/html/anonymized-requirements.html")).href);
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            const result = await page.locator("#s21 .policy-val").evaluateAll((boxes) =>
+              boxes.map((box) => {
+                const lines = new Map();
+                const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+                const range = document.createRange();
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                  for (let index = 0; index < node.length; index++) {
+                    range.setStart(node, index);
+                    range.setEnd(node, index + 1);
+                    const rect = range.getBoundingClientRect();
+                    const key = Math.round(rect.bottom);
+                    const line = lines.get(key) ?? [];
+                    line.push([node.data[index], rect.left, rect.right]);
+                    lines.set(key, line);
+                  }
+                }
+                return { rect: box.getBoundingClientRect().toJSON(), lines: [...lines] };
+              }),
+            );
+            console.log(JSON.stringify(result));
+          } finally {
+            await browser.close();
+          }
+          JS
+          fi
           if [[ "$VERIFY_FILTER" == "requirements-scaled-glyph" ]]; then
             bun scripts/html/reference-capture.ts --html tests/fixtures/html/anonymized-requirements.html \
               --krr "$output/diagnostic/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
@@ -498,6 +544,8 @@ jobs:
             tmp/verify-linux-html-diagram/**/*.png
             tmp/verify-linux-html-diagram/requirements-frame/reference/scores.json
             tmp/verify-linux-html-diagram/requirements-frame/routes.log
+            tmp/verify-linux-html-diagram/requirements-frame/layout.svg
+            tmp/verify-linux-html-diagram/requirements-frame/chrome-lines.json
             tmp/html-fidelity/input-state-release95/**/*.png
           if-no-files-found: ignore
 
