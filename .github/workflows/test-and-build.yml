@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a4ceb385bc12953c2b20ea4947abf94cd4535dd0
+          ref: 85962da6d1136a691475fb43e0fc04ceb60ca01c
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -223,8 +223,10 @@ jobs:
         run: |
           result=0
           just html-input-state-fidelity-release95-check || result=1
-          jq '{total:(.results|length), failures:[.results[]|select(.passed==false)|{operation,viewport,score:.score.score,stateMatches}]}' \
+          jq '{total:(.results|length), minimum:([.results[].score.score]|min), matchingStates:([.results[]|select(.stateMatches)]|length), failures:[.results[]|select(.passed==false)|{operation,viewport,score:.score.score,stateMatches}]}' \
             tmp/html-fidelity/input-state-release95/release95-fidelity-results.json
+          just --command cargo test --release --locked -p katana-render-runtime --lib \
+            empty_inline_input_and_label_share_the_measured_line_height -- --nocapture || result=1
           exit "$result"
       - name: Compare public input fixture geometry on Linux
         if: inputs.verify_filter == 'input-geometry'
