@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: d2e32c1275753484c0384e566b5cd6e77ee28383
+          ref: d4817f956aa5e253ad9cd9e5e3f8fdeb31a06b0a
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -115,10 +115,23 @@ jobs:
         run: |
           git rev-parse HEAD
           sw_vers -productVersion
+          requirements=renderer::backends::html_browser::session::requirements_tests::requirements_fixture_returns_fragment_frame_with_sticky_sidebar_and_closes_within_budget
+          sample_log="$RUNNER_TEMP/requirements-sample.txt"
           just --command cargo nextest run --workspace --all-targets --all-features --locked \
             --no-fail-fast --retries 0 --no-tests fail --test-threads "$TEST_THREADS" \
             --user-config-file scripts/release/nextest-local-user.toml \
-            -E 'test(::layout_select_appearance_tests::) | test(=renderer::backends::html_browser::session::requirements_tests::requirements_fixture_returns_fragment_frame_with_sticky_sidebar_and_closes_within_budget)'
+            -E "test(::layout_select_appearance_tests::) | test(=$requirements)" &
+          test_pid=$!
+          while kill -0 "$test_pid" 2>/dev/null; do
+            if child_pid=$(pgrep -n -f " --exact $requirements --nocapture$"); then
+              if sample "$child_pid" 8 10 -file "$sample_log"; then
+                sed -n '/Call graph:/,+100p' "$sample_log"
+              fi
+              break
+            fi
+            sleep 0.5
+          done
+          wait "$test_pid"
 
   verify-linux-browser:
     name: Linux Chrome writing mode verification
