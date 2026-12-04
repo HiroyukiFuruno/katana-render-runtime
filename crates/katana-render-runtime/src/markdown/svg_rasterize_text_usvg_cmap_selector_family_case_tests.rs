@@ -25,7 +25,8 @@ fn embedded_svg_helvetica_uses_the_fontconfig_face() -> Result<(), String> {
     };
     let actual = render("Helvetica")?;
     let explicit = render(family)?;
-    assert!(actual.rgba.chunks_exact(4).any(|pixel| pixel[0] < 128));
+    let (pixels, _) = actual.rgba.as_chunks::<4>();
+    assert!(pixels.iter().any(|pixel| pixel[0] < 128));
     assert!(
         actual.rgba == explicit.rgba,
         "Helvetica glyph pixels differ"
