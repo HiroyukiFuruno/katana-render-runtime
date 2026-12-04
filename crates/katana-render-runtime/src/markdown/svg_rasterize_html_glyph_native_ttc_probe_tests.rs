@@ -107,17 +107,10 @@ fn sort_table_records(bytes: &mut [u8], offset: usize) -> Result<(), String> {
                 ..offset + SFNT_DIRECTORY_OFFSET + count * SFNT_TABLE_RECORD_SIZE,
         )
         .ok_or("missing table directory")?;
-    let mut records: Vec<_> = directory
-        .chunks_exact(SFNT_TABLE_RECORD_SIZE)
-        .map(<[u8]>::to_vec)
-        .collect();
+    let (directory_records, _) = directory.as_chunks_mut::<SFNT_TABLE_RECORD_SIZE>();
+    let mut records = directory_records.to_vec();
     records.sort_by(|a, b| a[..TAG_BYTES].cmp(&b[..TAG_BYTES]));
-    for (destination, record) in directory
-        .chunks_exact_mut(SFNT_TABLE_RECORD_SIZE)
-        .zip(records)
-    {
-        destination.copy_from_slice(&record);
-    }
+    directory_records.copy_from_slice(&records);
     Ok(())
 }
 
