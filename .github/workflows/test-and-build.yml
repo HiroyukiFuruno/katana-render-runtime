@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 74756b3ddc04088dda0f38fab949650da4eed02d
+          ref: 0f5fbfc1f6e62afebd6ec1fd3761b4e2d1c7b8ee
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
