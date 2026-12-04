@@ -35,6 +35,8 @@ fn html_lcd_text_leaves_unsupported_or_offscreen_text_to_resvg() -> Result<(), S
     for (attributes, transform) in [
         ("", Transform::from_translate(64.0, 0.0)),
         ("", Transform::from_scale(1.0, 2.0)),
+        (r#"rotate="10""#, Transform::identity()),
+        (r#"fill="url(#shade)""#, Transform::identity()),
         (r#"fill-opacity="0.5""#, Transform::identity()),
         (r#"stroke="black""#, Transform::identity()),
     ] {
@@ -49,6 +51,21 @@ fn html_lcd_text_leaves_unsupported_or_offscreen_text_to_resvg() -> Result<(), S
     Ok(())
 }
 
+#[test]
+fn html_lcd_text_loads_the_selected_font_file() -> Result<(), String> {
+    let font_file =
+        tempfile::NamedTempFile::with_suffix(".ttf").map_err(|error| error.to_string())?;
+    std::fs::write(font_file.path(), FONT_BYTES).map_err(|error| error.to_string())?;
+    let mut database = fontdb::Database::new();
+    database
+        .load_font_file(font_file.path())
+        .map_err(|error| error.to_string())?;
+    let face = database.faces().next().ok_or("missing test font face")?;
+    assert!(matches!(face.source, fontdb::Source::File(_)));
+    assert!(LinuxLcdText::new(&database).face(face.id).is_some());
+    Ok(())
+}
+
 fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
     let mut database = fontdb::Database::new();
     database.load_font_data(FONT_BYTES.to_vec());
@@ -57,7 +74,9 @@ fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
         ..Default::default()
     };
     let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><text font-family="Noto Sans" x="5" y="20" font-size="16" {attributes}>AV</text></svg>"#
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">
+        <defs><linearGradient id="shade"><stop stop-color="black"/><stop offset="1" stop-color="white"/></linearGradient></defs>
+        <text font-family="Noto Sans" x="5" y="20" font-size="16" {attributes}>AV</text></svg>"##
     );
     usvg::Tree::from_str(&svg, &options).map_err(|error| error.to_string())
 }

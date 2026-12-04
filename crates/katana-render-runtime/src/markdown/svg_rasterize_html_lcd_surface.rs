@@ -27,9 +27,11 @@ pub(super) fn paint_opaque_text(
     let pitch = pixmap.width() as usize * RGBA_CHANNELS;
     let offset = bounds.y * pitch + bounds.x * RGBA_CHANNELS;
     let pixels = pixmap.data_mut().get_mut(offset..).ok_or("LCD pixels")?;
-    if !surface.canvas().write_pixels(&input, pixels, pitch, (0, 0)) {
-        return Err("LCD background copy failed".into());
-    }
+    surface
+        .canvas()
+        .write_pixels(&input, pixels, pitch, (0, 0))
+        .then_some(())
+        .ok_or("LCD background copy failed")?;
     surface
         .canvas()
         .translate((-(bounds.x as f32), -(bounds.y as f32)));
@@ -37,7 +39,7 @@ pub(super) fn paint_opaque_text(
     surface
         .read_pixels(&input, pixels, pitch, (0, 0))
         .then_some(())
-        .ok_or_else(|| "LCD text copy failed".into())
+        .ok_or("LCD text copy failed".into())
 }
 
 pub(super) fn opaque_bounds(

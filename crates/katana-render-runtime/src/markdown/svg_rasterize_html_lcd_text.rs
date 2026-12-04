@@ -95,8 +95,8 @@ impl TextRasterizer for LinuxLcdText<'_> {
             for span in spans {
                 span.draw(canvas);
             }
-        })?;
-        Ok(true)
+        })
+        .map(|()| true)
     }
 }
 
