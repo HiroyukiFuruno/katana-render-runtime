@@ -81,6 +81,10 @@ pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
         None
     }
 
+    fn html_layout_font_size(&self, size: f32) -> f32 {
+        size
+    }
+
     fn face_override(
         &self,
         _: &Database,
