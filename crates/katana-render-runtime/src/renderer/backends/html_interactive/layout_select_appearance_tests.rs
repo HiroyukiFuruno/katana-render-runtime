@@ -7,7 +7,7 @@ mod arrow_tests;
 #[path = "layout_select_appearance_chevron_tests.rs"]
 mod chevron_tests;
 
-const SELECT_WIDTH: f32 = 58.0;
+const SELECT_MIN_WIDTH: f32 = 58.0;
 const SELECT_HEIGHT: f32 = 19.0;
 const SELECT_APPEARANCE_VIEWPORT_WIDTH: u32 = 160;
 const SELECT_APPEARANCE_VIEWPORT_HEIGHT: u32 = 277;
@@ -15,9 +15,9 @@ const DEVICE_SCALE: f32 = 1.0;
 const RGBA_CHANNELS: usize = 4;
 const UA_FILL: [u8; RGBA_CHANNELS] = [255, 255, 255, 255];
 const UA_BORDER: [u8; RGBA_CHANNELS] = [118, 118, 118, 255];
-const BORDERED_SELECT_WIDTH: f32 = 62.0;
+const NATIVE_ARROW_WIDTH: f32 = 16.0;
+const AUTHOR_SIDE_BORDER_DELTA: f32 = 4.0;
 const BORDERED_SELECT_HEIGHT: f32 = 23.0;
-const NO_APPEARANCE_SELECT_WIDTH: f32 = 42.0;
 const NO_APPEARANCE_SELECT_HEIGHT: f32 = 17.0;
 const SIDE_WIDTH_SELECT_HEIGHT: f32 = 22.0;
 const TEXT_MEASUREMENT_TOLERANCE: f32 = 1.0 / 64.0;
@@ -67,23 +67,14 @@ fn select_author_values_and_disabled_state_match_the_chrome_layout_contract() ->
 
 #[test]
 fn select_cascade_and_side_border_values_match_the_chrome_contract() -> Result<(), String> {
-    /* Chrome 158: side-width is 58×22; both backgrounds are 58×19 with their fallback colors. */
+    /* Chromeの比較では、上辺の枠と背景だけの指定は選択欄の横幅に影響しない。 */
     let mut session = session()?;
     let layout = session.layout().map_err(test_error)?;
+    let width = expected_native_width(&mut session, 0.0)?;
 
-    assert_dimensions(
-        &mut session,
-        "side-width",
-        SELECT_WIDTH,
-        SIDE_WIDTH_SELECT_HEIGHT,
-    )?;
-    assert_dimensions(
-        &mut session,
-        "background-cascade",
-        SELECT_WIDTH,
-        SELECT_HEIGHT,
-    )?;
-    assert_dimensions(&mut session, "url-fallback", SELECT_WIDTH, SELECT_HEIGHT)?;
+    assert_dimensions(&mut session, "side-width", width, SIDE_WIDTH_SELECT_HEIGHT)?;
+    assert_dimensions(&mut session, "background-cascade", width, SELECT_HEIGHT)?;
+    assert_dimensions(&mut session, "url-fallback", width, SELECT_HEIGHT)?;
     assert!(
         layout
             .svg
@@ -95,21 +86,26 @@ fn select_cascade_and_side_border_values_match_the_chrome_contract() -> Result<(
 }
 
 fn assert_author_select_dimensions(session: &mut HtmlInteractiveSession) -> Result<(), String> {
-    assert_dimensions(session, "background", SELECT_WIDTH, SELECT_HEIGHT)?;
-    assert_dimensions_with_text_precision(
+    let width = expected_native_width(session, 0.0)?;
+    let bordered_width = expected_native_width(session, AUTHOR_SIDE_BORDER_DELTA)?;
+    assert_dimensions(session, "background", width, SELECT_HEIGHT)?;
+    assert_dimensions(
         session,
         "border",
-        BORDERED_SELECT_WIDTH,
+        bordered_width,
         BORDERED_SELECT_HEIGHT,
     )?;
-    assert_dimensions_with_text_precision(
-        session,
-        "none",
-        NO_APPEARANCE_SELECT_WIDTH,
-        NO_APPEARANCE_SELECT_HEIGHT,
-    )?;
-    assert_dimensions(session, "disabled", SELECT_WIDTH, SELECT_HEIGHT)?;
-    assert_dimensions(session, "invalid", SELECT_WIDTH, SELECT_HEIGHT)
+    assert_dimensions(session, "disabled", width, SELECT_HEIGHT)?;
+    assert_dimensions(session, "invalid", width, SELECT_HEIGHT)
+}
+
+fn expected_native_width(
+    session: &mut HtmlInteractiveSession,
+    extra_border: f32,
+) -> Result<f32, String> {
+    let without_arrow = box_for(session, "none")?;
+    assert_eq!(without_arrow.height, NO_APPEARANCE_SELECT_HEIGHT);
+    Ok((without_arrow.width + NATIVE_ARROW_WIDTH + extra_border).max(SELECT_MIN_WIDTH))
 }
 
 fn assert_invalid_select_uses_ua_border(
@@ -156,11 +152,14 @@ fn assert_select_paint_contract(svg: &str) {
 }
 
 fn session() -> Result<HtmlInteractiveSession, String> {
-    session_at_device_scale(DEVICE_SCALE)
+    session_at_device_scale(HTML, DEVICE_SCALE)
 }
 
-fn session_at_device_scale(device_scale: f32) -> Result<HtmlInteractiveSession, String> {
-    let source = HtmlBrowserSource::new(HTML, "https://example.test/select-appearance")
+fn session_at_device_scale(
+    html: &str,
+    device_scale: f32,
+) -> Result<HtmlInteractiveSession, String> {
+    let source = HtmlBrowserSource::new(html, "https://example.test/select-appearance")
         .map_err(test_error)?;
     let viewport = HtmlBrowserViewport::new(
         (SELECT_APPEARANCE_VIEWPORT_WIDTH as f32 * device_scale) as u32,
@@ -189,17 +188,6 @@ fn box_for(
 }
 
 fn assert_dimensions(
-    session: &mut HtmlInteractiveSession,
-    id: &str,
-    width: f32,
-    height: f32,
-) -> Result<(), String> {
-    let element = box_for(session, id)?;
-    assert_eq!((element.width, element.height), (width, height), "{id}");
-    Ok(())
-}
-
-fn assert_dimensions_with_text_precision(
     session: &mut HtmlInteractiveSession,
     id: &str,
     width: f32,

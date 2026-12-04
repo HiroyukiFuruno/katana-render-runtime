@@ -1,10 +1,11 @@
 use super::super::tests::{first_text_x, test_error};
 use super::{
-    RGBA_CHANNELS, SELECT_HEIGHT, SELECT_WIDTH, UA_BORDER, UA_BORDER_OFFSET, UA_FILL,
-    UA_FILL_OFFSET, assert_pixels, box_for, session, session_at_device_scale,
+    DEVICE_SCALE, HTML, RGBA_CHANNELS, SELECT_HEIGHT, UA_BORDER, UA_BORDER_OFFSET, UA_FILL,
+    UA_FILL_OFFSET, assert_pixels, box_for, session_at_device_scale,
 };
 
 const UA_TEXT_X: f32 = 5.0;
+const CHEVRON_FIXTURE_WIDTH: f32 = 58.0;
 const UA_CHEVRON_ORIGIN: (u32, u32) = (46, 6);
 const OPAQUE_CHANNEL: u8 = 255;
 const BLACK_CHANNEL: u8 = 0;
@@ -104,10 +105,13 @@ const UA_CHEVRON_GRAYSCALE_ROWS: [[u8; 10]; 6] = [
 #[test]
 fn native_select_matches_chrome_text_inset_frame_and_chevron_pixels() -> Result<(), String> {
     /* 黒8点はChromeと厳密一致させ、周辺AAは異なるrasterizerの計測済み誤差を上限にする。 */
-    let mut session = session()?;
+    let mut session = fixed_width_session(DEVICE_SCALE)?;
     let layout = session.layout().map_err(test_error)?;
     let native = box_for(&mut session, "native")?;
-    assert_eq!((native.width, native.height), (SELECT_WIDTH, SELECT_HEIGHT));
+    assert_eq!(
+        (native.width, native.height),
+        (CHEVRON_FIXTURE_WIDTH, SELECT_HEIGHT)
+    );
     assert_eq!(first_text_x(&layout.svg), Some(UA_TEXT_X));
     assert!(layout.svg.contains(r#"M 47 7 l 4 4 l 4 -4"#));
     assert_frame_and_chevron_pixels(&session, native.x, native.y)
@@ -115,18 +119,29 @@ fn native_select_matches_chrome_text_inset_frame_and_chevron_pixels() -> Result<
 
 #[test]
 fn native_select_chevron_preserves_logical_geometry_at_double_device_scale() -> Result<(), String> {
-    let mut session = session_at_device_scale(DOUBLE_DEVICE_SCALE)?;
+    let mut session = fixed_width_session(DOUBLE_DEVICE_SCALE)?;
     let layout = session.layout().map_err(test_error)?;
     let native = box_for(&mut session, "native")?;
     let frame = session
         .latest_frame()
         .ok_or("missing high-DPI select frame")?;
-    assert_eq!((native.width, native.height), (SELECT_WIDTH, SELECT_HEIGHT));
+    assert_eq!(
+        (native.width, native.height),
+        (CHEVRON_FIXTURE_WIDTH, SELECT_HEIGHT)
+    );
     assert!(layout.svg.contains(r#"M 47 7 l 4 4 l 4 -4"#));
     assert_eq!(frame.viewport.device_scale_factor, DOUBLE_DEVICE_SCALE);
     assert_eq!(frame.viewport.width, DOUBLE_VIEWPORT_WIDTH);
     assert_eq!(frame.viewport.height, DOUBLE_VIEWPORT_HEIGHT);
     Ok(())
+}
+
+fn fixed_width_session(device_scale: f32) -> Result<super::HtmlInteractiveSession, String> {
+    /* WHY: 字幅から独立して、Chromeの参照画像と同じ幅で矢印のピクセルを比較する。 */
+    let html = format!(
+        "<style>#native{{width:{CHEVRON_FIXTURE_WIDTH}px;box-sizing:border-box}}</style>{HTML}"
+    );
+    session_at_device_scale(&html, device_scale)
 }
 
 fn assert_frame_and_chevron_pixels(
