@@ -76,9 +76,12 @@ impl TextRasterizer for LinuxLcdText<'_> {
         pixmap: &mut PixmapMut<'_>,
     ) -> Result<bool, String> {
         let map = transform.pre_concat(text.flattened().transform());
-        if !axis_aligned(map) || !surface::opaque_bounds(text, map, pixmap) {
+        if !axis_aligned(map) {
             return Ok(false);
         }
+        let Some(bounds) = surface::opaque_bounds(text, map, pixmap) else {
+            return Ok(false);
+        };
         /* WHY: 描画開始後にresvgへ戻ると部分的に描いた字が二重になる。 */
         let Some(spans) = text
             .layouted()
@@ -88,10 +91,11 @@ impl TextRasterizer for LinuxLcdText<'_> {
         else {
             return Ok(false);
         };
-        let mut surface = surface::lcd_surface(pixmap)?;
-        for span in spans {
-            span.draw(surface.canvas());
-        }
+        surface::paint_opaque_text(pixmap, bounds, |canvas| {
+            for span in spans {
+                span.draw(canvas);
+            }
+        })?;
         Ok(true)
     }
 }

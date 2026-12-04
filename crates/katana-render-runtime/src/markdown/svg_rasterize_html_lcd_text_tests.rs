@@ -38,7 +38,7 @@ fn html_lcd_text_requires_opaque_pixels() -> Result<(), String> {
 fn assert_supported_text(render: &LinuxLcdText<'_>, text: &usvg::Text, canvas: &mut Pixmap) {
     let map = text.flattened().transform();
     assert!(super::axis_aligned(map), "text transform {map:?}");
-    assert!(super::surface::opaque_bounds(text, map, &canvas.as_mut()));
+    assert!(super::surface::opaque_bounds(text, map, &canvas.as_mut()).is_some());
     for span in text.layouted() {
         assert!(super::span_paint(span).is_some(), "span paint {span:?}");
         for glyph in &span.positioned_glyphs {
