@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 0f5fbfc1f6e62afebd6ec1fd3761b4e2d1c7b8ee
+          ref: f1b69117e799b445c0775e0136de72f64855817a
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -113,7 +113,7 @@ jobs:
       - name: Set up the same browser inputs as the Linux test lane
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk fontconfig libfontconfig-dev libfreetype-dev
+          sudo apt-get install -y fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
           bun install --frozen-lockfile
           bunx playwright install --with-deps chrome chromium
           google-chrome --version
@@ -132,7 +132,50 @@ jobs:
           mkdir -p bin
           ln -s ../squashfs-root/AppRun bin/magick
           echo "$IMAGEMAGICK_DIR/bin" >> "$GITHUB_PATH"
-      - name: Compare the Mermaid class diagram in the selected viewport
+      - name: Inspect the inline SVG label paths in Chrome
+        if: inputs.verify_filter == 'drawio-font'
+        run: |
+          for family in Helvetica Arial sans-serif; do
+            echo "$family"
+            fc-match -f '%{family[0]} %{postscriptname}\n' "$family"
+          done
+          mkdir -p tmp/verify-linux-html-diagram
+          node --input-type=module <<'JS'
+          import { chromium } from "playwright";
+          import { pathToFileURL } from "node:url";
+          import path from "node:path";
+          const browser = await chromium.launch({ channel: "chrome", headless: true });
+          try {
+            const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+            const cdp = await page.context().newCDPSession(page);
+            await cdp.send("DOM.enable");
+            await cdp.send("CSS.enable");
+            await page.goto(pathToFileURL(path.resolve("tests/fixtures/html-diagram-consumer/drawio-class-diagram.html")).href);
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            const labels = [
+              ["foreign-object", "svg switch foreignObject > div > div > div"],
+              ["fallback-text", "svg switch text"],
+            ];
+            for (const [name, selector] of labels) {
+              if (name === "fallback-text") {
+                await page.evaluate(() => document.querySelectorAll("svg switch foreignObject").forEach(node => node.remove()));
+              }
+              const layout = await page.locator(selector).first().evaluate(element => {
+                const bounds = element.getBoundingClientRect();
+                return { font: getComputedStyle(element).font, x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+              });
+              const { root } = await cdp.send("DOM.getDocument");
+              const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+              const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+              console.log(JSON.stringify({ name, layout, fonts }));
+              await page.screenshot({ path: `tmp/verify-linux-html-diagram/${name}.png` });
+            }
+          } finally {
+            await browser.close();
+          }
+          JS
+      - name: Compare the inline diagrams in the selected viewport
+        if: inputs.verify_filter != 'drawio-font'
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
@@ -140,9 +183,13 @@ jobs:
           just html-fidelity-probe-build
           viewport=(--viewport 1280x900)
           if [[ "$VERIFY_FILTER" == "all-viewports" ]]; then viewport=(); fi
-          bun scripts/html/fidelity-suite.ts --binary target/release/examples/html_fidelity_probe \
-            --input tests/fixtures/html-diagram-consumer/mermaid-class-diagram.html \
-            --output tmp/verify-linux-html-diagram --phase release95 --min-score 95 "${viewport[@]}"
+          result=0
+          for fixture in mermaid-class-diagram drawio-class-diagram; do
+            bun scripts/html/fidelity-suite.ts --binary target/release/examples/html_fidelity_probe \
+              --input "tests/fixtures/html-diagram-consumer/$fixture.html" \
+              --output "tmp/verify-linux-html-diagram/$fixture" --phase release95 --min-score 95 "${viewport[@]}" || result=1
+          done
+          exit "$result"
       - name: Preserve the public fixture comparison images
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
