@@ -351,6 +351,11 @@ jobs:
           root = Path("crates/katana-render-runtime/src/markdown")
           path = root / "svg_rasterize_html_lcd_text.rs"
           source = path.read_text()
+          def replace_once(text, old, new):
+              if text.count(old) != 1:
+                  raise ValueError(old)
+              return text.replace(old, new)
+
           for condition, label in (
               ("if !axis_aligned(map) {", "transform"),
               ("let Some(bounds) = surface::opaque_bounds(text, map, pixmap) else {", "background"),
@@ -366,12 +371,28 @@ jobs:
                   start, body = condition.split("{", 1)
                   replacement = start + "{\n            " + marker + body
               source = source.replace(condition, replacement)
-          face = "    let data = match &face.source {"
-          if source.count(face) != 1:
-              raise ValueError("face source")
-          source = source.replace(
-              face,
-              '    eprintln!("KRR_REQUIREMENTS_FACE {}", face.post_script_name);\n' + face,
+          accepted_face = ".then_some(font)"
+          source = replace_once(
+              source,
+              accepted_face,
+              '.then(|| { eprintln!("KRR_REQUIREMENTS_FACE {}", face.post_script_name); font })',
+          )
+          source = replace_once(
+              source,
+              "let mut runs: Vec<GlyphRun> = Vec::new();",
+              'eprintln!("KRR_REQUIREMENTS_ROUTE span-paint-accepted");\n        let mut runs: Vec<GlyphRun> = Vec::new();',
+          )
+          source = replace_once(
+              source,
+              "let face = self.face(glyph.font)?;",
+              'let Some(face) = self.face(glyph.font) else { eprintln!("KRR_REQUIREMENTS_ROUTE face-rejected"); return None; };',
+          )
+          path.write_text(source)
+          path = root / "svg_rasterize_html_lcd_surface.rs"
+          source = replace_once(
+              path.read_text(),
+              "let bounds = text_bounds(text, map, pixmap)?;",
+              'let Some(bounds) = text_bounds(text, map, pixmap) else { eprintln!("KRR_REQUIREMENTS_ROUTE offscreen"); return None; };\n    eprintln!("KRR_REQUIREMENTS_ROUTE onscreen");',
           )
           path.write_text(source)
           PY
