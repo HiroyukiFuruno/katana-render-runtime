@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly release_input_head=01f1cfd3f9cacb840010810bb26a4004c8d785ca
+readonly release_input_head=b3e0cd0be00e9b00ec21004aee3c93d336aaeed7
 readonly version="${1#v}"
 render_inputs=(Cargo.toml Cargo.lock rust-toolchain.toml crates scripts/build scripts/html tests/fixtures/html package.json bun.lock)
 
