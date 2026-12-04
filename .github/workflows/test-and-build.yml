@@ -217,7 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ startsWith(inputs.verify_filter, 'requirements-') && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
+          ref: ${{ inputs.verify_filter == 'requirements-sweep' && '2860223a683f4ec71c098f7549e8791f1fbf2a78' || startsWith(inputs.verify_filter, 'requirements-') && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -343,6 +343,28 @@ jobs:
           bun scripts/html/reference-capture.ts --html "$fixture" \
             --krr "$output/krr/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
             --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
+      - name: Score the requirements fixture on the pinned release candidate
+        if: inputs.verify_filter == 'requirements-sweep'
+        run: |
+          git rev-parse HEAD
+          just html-fidelity-probe-build
+          mkdir -p tmp/verify-requirements-sweep
+          just --command cargo test --release --locked -p katana-render-runtime --lib --no-run \
+            --message-format=json-render-diagnostics >"$RUNNER_TEMP/requirements-toc-build.jsonl"
+          bun scripts/html/fidelity-suite.ts --binary target/release/examples/html_fidelity_probe \
+            --input tests/fixtures/html/anonymized-requirements.html \
+            --output tmp/verify-requirements-sweep --phase release95 --min-score 95 \
+            --toc-build-report "$RUNNER_TEMP/requirements-toc-build.jsonl"
+      - name: Preserve the requirements sweep scores
+        if: always() && inputs.verify_filter == 'requirements-sweep'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-requirements-sweep
+          path: |
+            tmp/verify-requirements-sweep/release95-scores.json
+            tmp/verify-requirements-sweep/capture-build.json
+            tmp/verify-requirements-sweep/*/scores.json
+          if-no-files-found: error
       - name: Capture rendering routes for the reproduced frame
         if: inputs.verify_filter == 'requirements-routes' || inputs.verify_filter == 'requirements-scaled-glyph' || inputs.verify_filter == 'requirements-wrap' || inputs.verify_filter == 'requirements-layout-size'
         env:
