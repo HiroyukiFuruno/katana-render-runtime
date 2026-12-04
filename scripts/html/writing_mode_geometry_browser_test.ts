@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "playwright/test";
 
 type CharacterBox = { x: number; y: number; width: number; height: number };
@@ -12,24 +13,37 @@ const cases = [
   { name: "vertical-lr", writingMode: "vertical-lr", columnDirection: "ltr" },
 ] as const;
 
+const oracleFont = readFileSync(
+  new URL(
+    "../../tests/fixtures/svg-engine/upstream/resvg/tests/fonts/MPLUS1p-Regular.ttf",
+    import.meta.url,
+  ),
+).toString("base64");
+
 async function readWritingModeGeometry(page: Page, writingMode: string) {
   await page.setContent(`
     <style>
+      @font-face {
+        font-family: WritingOracle;
+        src: url(data:font/ttf;base64,${oracleFont}) format("truetype");
+      }
       #writing-oracle {
         width: 120px;
         height: 82px;
-        font: 20px/20px sans-serif;
+        font: 20px/20px WritingOracle;
         text-orientation: upright;
         writing-mode: ${writingMode};
       }
     </style>
     <div id="writing-oracle">天地玄黄宇宙洪荒</div>
   `);
-  return page.evaluate((): WritingModeGeometry => {
+  return page.evaluate(async (): Promise<WritingModeGeometry> => {
     const element = document.querySelector<HTMLElement>("#writing-oracle");
     const textNode = element?.firstChild;
     if (!(element && textNode instanceof Text))
       throw new Error("writing oracle text node is missing");
+    const [font] = await document.fonts.load("20px WritingOracle", textNode.data);
+    if (font?.status !== "loaded") throw new Error("writing oracle font did not load");
     const range = document.createRange();
     const characters: CharacterBox[] = [];
     for (let index = 0; index < textNode.length; index += 1) {
