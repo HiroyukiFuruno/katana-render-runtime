@@ -79,7 +79,8 @@ impl HtmlGlyphRasterizer<'_> {
     ) -> Result<(), String> {
         /* WHY: BlinkのSVG文字と同様に、等方倍率をfont sizeへ移してstrike選択を揃える。 */
         let (raster_scale, canvas_transform) = skia_transforms(full_transform);
-        let mut skia_surface = wrap_pixmap(pixmap)?;
+        let surface_props = surface::html_surface_props(full_transform, crop, pixmap, &prepared);
+        let mut skia_surface = wrap_pixmap_with_props(pixmap, surface_props.as_ref())?;
         /* WHY: 旧crop surfaceのdevice境界を、変換設定前の整数clipで維持する。 */
         clip_crop(skia_surface.canvas(), crop);
         let matrix = surface::skia_matrix(canvas_transform, 0.0, 0.0);
@@ -109,8 +110,16 @@ impl HtmlGlyphRasterizer<'_> {
     }
 }
 
+#[cfg(all(test, target_os = "macos"))]
 pub(super) fn wrap_pixmap<'a>(
     pixmap: &'a mut PixmapMut<'_>,
+) -> Result<Borrows<'a, Surface>, String> {
+    wrap_pixmap_with_props(pixmap, None)
+}
+
+fn wrap_pixmap_with_props<'a>(
+    pixmap: &'a mut PixmapMut<'_>,
+    surface_props: Option<&skia_safe::SurfaceProps>,
 ) -> Result<Borrows<'a, Surface>, String> {
     let info = ImageInfo::new(
         (pixmap.width() as i32, pixmap.height() as i32),
@@ -118,11 +127,13 @@ pub(super) fn wrap_pixmap<'a>(
         AlphaType::Premul,
         None,
     );
-    super::super::render::wrap_skia_surface(
+    skia_safe::surfaces::wrap_pixels(
         &info,
         pixmap.data_mut(),
-        "Skia text surface allocation failed",
+        info.min_row_bytes(),
+        surface_props,
     )
+    .ok_or_else(|| "Skia text surface allocation failed".to_owned())
 }
 
 fn clip_crop(canvas: &Canvas, crop: &surface::Crop) {

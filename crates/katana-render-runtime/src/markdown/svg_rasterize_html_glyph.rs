@@ -51,7 +51,9 @@ use types::SpanInput;
 #[path = "svg_rasterize_html_glyph_render.rs"]
 mod render;
 #[cfg(test)]
-use render::{uniform_raster_scale, wrap_pixmap};
+use render::uniform_raster_scale;
+#[cfg(all(test, target_os = "macos"))]
+use render::wrap_pixmap;
 #[path = "svg_rasterize_html_glyph_face.rs"]
 mod face;
 #[path = "svg_rasterize_html_glyph_instances.rs"]

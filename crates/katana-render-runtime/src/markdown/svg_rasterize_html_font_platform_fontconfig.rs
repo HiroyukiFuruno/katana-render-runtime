@@ -4,6 +4,14 @@ use std::{collections::BTreeSet, path::PathBuf};
 pub(super) struct FontconfigFonts;
 
 impl PlatformFontStrategy for FontconfigFonts {
+    #[cfg(target_os = "linux")]
+    fn html_surface_props(&self) -> Option<skia_safe::SurfaceProps> {
+        Some(skia_safe::SurfaceProps::new(
+            skia_safe::SurfacePropsFlags::empty(),
+            skia_safe::PixelGeometry::RGBH,
+        ))
+    }
+
     fn installed_paths(&self, families: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
         super::super::fontconfig_font_paths(families)
     }
