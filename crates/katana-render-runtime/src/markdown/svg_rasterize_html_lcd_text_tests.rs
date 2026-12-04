@@ -51,6 +51,16 @@ fn html_lcd_text_preserves_nonuniform_glyph_scaling() -> Result<(), String> {
 }
 
 #[test]
+fn html_lcd_text_rejects_unrepresentable_glyph_scaling() {
+    for transform in [
+        Transform::from_scale(f32::MAX, f32::MIN_POSITIVE),
+        Transform::from_scale(f32::MIN_POSITIVE, f32::MAX),
+    ] {
+        assert!(super::glyph_horizontal_scale(transform).is_none());
+    }
+}
+
+#[test]
 fn html_lcd_text_leaves_unsupported_or_offscreen_text_to_resvg() -> Result<(), String> {
     let mut canvas = Pixmap::new(64, 32).ok_or("missing test canvas")?;
     canvas.fill(Color::WHITE);
