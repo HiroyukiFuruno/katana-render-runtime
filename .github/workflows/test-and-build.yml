@@ -193,7 +193,7 @@ jobs:
             printf '\n'
           done
       - name: Compare the inline diagrams in the selected viewport
-        if: inputs.verify_filter != 'drawio-font'
+        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only'
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
@@ -218,12 +218,22 @@ jobs:
           just html-input-state-fidelity-release95-check || result=1
           just html-interaction-check || result=1
           exit "$result"
+      - name: Diagnose only the Linux input-state comparison
+        if: inputs.verify_filter == 'input-only'
+        run: |
+          result=0
+          just html-input-state-fidelity-release95-check || result=1
+          jq '{total:(.results|length), failures:[.results[]|select(.passed==false)|{operation,viewport,score:.score.score,stateMatches}]}' \
+            tmp/html-fidelity/input-state-release95/release95-fidelity-results.json
+          exit "$result"
       - name: Preserve the public fixture comparison images
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-html-diagram-comparison-images
-          path: tmp/verify-linux-html-diagram/**/*.png
+          path: |
+            tmp/verify-linux-html-diagram/**/*.png
+            tmp/html-fidelity/input-state-release95/**/*.png
           if-no-files-found: ignore
 
   verify-macos-native:
