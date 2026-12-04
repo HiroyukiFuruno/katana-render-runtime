@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: d13f24729de4a8569fc7609094aa7bfa4f80800f
+          ref: f1b69117e799b445c0775e0136de72f64855817a
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -154,11 +154,18 @@ jobs:
             await page.evaluate(() => document.fonts.ready.then(() => true));
             const labels = [
               ["foreign-object", "svg switch foreignObject > div > div > div"],
-              ["fallback-text", "svg switch text"],
+              ["fallback-text", "svg text[data-diagnostic-fallback]"],
             ];
             for (const [name, selector] of labels) {
               if (name === "fallback-text") {
-                await page.evaluate(() => document.querySelectorAll("svg switch foreignObject").forEach(node => node.remove()));
+                await page.evaluate(() => {
+                  for (const node of document.querySelectorAll("svg switch")) {
+                    const fallback = node.querySelector(":scope > text");
+                    if (!fallback) continue;
+                    fallback.setAttribute("data-diagnostic-fallback", "");
+                    node.replaceWith(fallback);
+                  }
+                });
               }
               const layout = await page.locator(selector).first().evaluate(element => {
                 const bounds = element.getBoundingClientRect();
@@ -174,6 +181,17 @@ jobs:
             await browser.close();
           }
           JS
+          just html-fidelity-probe-build
+          source=tests/fixtures/html-diagram-consumer/drawio-class-diagram.html
+          output=tmp/verify-linux-html-diagram
+          sed 's/font-family="Helvetica"/font-family="Liberation Sans"/g' "$source" > "$output/explicit-font.html"
+          target/release/examples/html_fidelity_probe --input "$source" --output "$output/original" --scroll-y 0
+          target/release/examples/html_fidelity_probe --input "$output/explicit-font.html" --output "$output/physical-font" --scroll-y 0
+          for result in "$output/original/"*.png "$output/physical-font/"*.png "$output/fallback-text.png"; do
+            echo "$result"
+            magick compare -metric RMSE "$output/foreign-object.png" "$result" null: || test "$?" = 1
+            printf '\n'
+          done
       - name: Compare the inline diagrams in the selected viewport
         if: inputs.verify_filter != 'drawio-font'
         env:
