@@ -6,14 +6,7 @@ use tiny_skia::{Color, Pixmap, Transform};
 
 #[test]
 fn html_lcd_text_requires_opaque_pixels() -> Result<(), String> {
-    let mut database = fontdb::Database::new();
-    database.load_font_data(FONT_BYTES.to_vec());
-    let options = usvg::Options {
-        fontdb: Arc::new(database),
-        ..Default::default()
-    };
-    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><text font-family="Noto Sans" x="5" y="20" font-size="16">AV</text></svg>"#;
-    let tree = usvg::Tree::from_str(svg, &options).map_err(|error| error.to_string())?;
+    let tree = text_tree("")?;
     let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
         return Err("missing test text".into());
     };
@@ -33,6 +26,40 @@ fn html_lcd_text_requires_opaque_pixels() -> Result<(), String> {
             .any(|pixel| pixel.red() != pixel.blue())
     );
     Ok(())
+}
+
+#[test]
+fn html_lcd_text_leaves_unsupported_or_offscreen_text_to_resvg() -> Result<(), String> {
+    let mut canvas = Pixmap::new(64, 32).ok_or("missing test canvas")?;
+    canvas.fill(Color::WHITE);
+    for (attributes, transform) in [
+        ("", Transform::from_translate(64.0, 0.0)),
+        ("", Transform::from_scale(1.0, 2.0)),
+        (r#"fill-opacity="0.5""#, Transform::identity()),
+        (r#"stroke="black""#, Transform::identity()),
+    ] {
+        let tree = text_tree(attributes)?;
+        let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
+            return Err("missing test text".into());
+        };
+        let render = LinuxLcdText::new(tree.fontdb());
+        assert!(!render.render(text, transform, &mut canvas.as_mut())?);
+    }
+    assert!(canvas.pixels().iter().all(|pixel| pixel.red() == 255));
+    Ok(())
+}
+
+fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
+    let mut database = fontdb::Database::new();
+    database.load_font_data(FONT_BYTES.to_vec());
+    let options = usvg::Options {
+        fontdb: Arc::new(database),
+        ..Default::default()
+    };
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><text font-family="Noto Sans" x="5" y="20" font-size="16" {attributes}>AV</text></svg>"#
+    );
+    usvg::Tree::from_str(&svg, &options).map_err(|error| error.to_string())
 }
 
 fn assert_supported_text(render: &LinuxLcdText<'_>, text: &usvg::Text, canvas: &mut Pixmap) {
