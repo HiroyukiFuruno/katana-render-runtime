@@ -45,17 +45,16 @@ impl<'a> LinuxLcdText<'a> {
         let mut runs: Vec<GlyphRun> = Vec::new();
         for glyph in &span.positioned_glyphs {
             let transform = glyph.transform();
-            if !axis_aligned(transform) {
-                return None;
-            }
+            let scale_x = glyph_horizontal_scale(transform)?;
             let face = self.face(glyph.font)?;
-            let size = face.units_per_em()? as f32 * transform.sx * map.sx;
+            let size = face.units_per_em()? as f32 * transform.sy * map.sy;
             let id = GlyphId::try_from(glyph.id.0).ok()?;
-            if runs
-                .last()
-                .is_none_or(|run| run.face_id != glyph.font || run.font.size() != size)
-            {
-                runs.push(GlyphRun::new(glyph.font, face, size));
+            if runs.last().is_none_or(|run| {
+                run.face_id != glyph.font
+                    || run.font.size() != size
+                    || run.font.scale_x() != scale_x
+            }) {
+                runs.push(GlyphRun::new(glyph.font, face, size, scale_x));
             }
             let run = runs.last_mut()?;
             run.glyphs.push(id);
@@ -115,9 +114,10 @@ impl PaintSpan {
 }
 
 impl GlyphRun {
-    fn new(face_id: fontdb::ID, face: Typeface, size: f32) -> Self {
+    fn new(face_id: fontdb::ID, face: Typeface, size: f32, scale_x: f32) -> Self {
         let mut font = Font::new(face, size);
-        font.set_subpixel(true)
+        font.set_scale_x(scale_x)
+            .set_subpixel(true)
             .set_linear_metrics(true)
             .set_baseline_snap(true)
             .set_hinting(FontHinting::Normal)
@@ -168,11 +168,25 @@ fn span_paint(span: &usvg::layout::Span) -> Option<SkiaPaint> {
 }
 
 fn axis_aligned(transform: Transform) -> bool {
+    transform.sx == transform.sy && has_positive_diagonal(transform)
+}
+
+fn glyph_horizontal_scale(transform: Transform) -> Option<f32> {
+    if !has_positive_diagonal(transform) {
+        return None;
+    }
+    /* WHY: SVGのlengthAdjustで字幅だけを調整しても、グリフの高さと配置は維持する。 */
+    let scale = transform.sx / transform.sy;
+    (scale.is_finite() && scale > 0.0).then_some(scale)
+}
+
+fn has_positive_diagonal(transform: Transform) -> bool {
     transform.kx == 0.0
         && transform.ky == 0.0
         && transform.sx.is_finite()
         && transform.sx > 0.0
-        && transform.sx == transform.sy
+        && transform.sy.is_finite()
+        && transform.sy > 0.0
         && transform.tx.is_finite()
         && transform.ty.is_finite()
 }

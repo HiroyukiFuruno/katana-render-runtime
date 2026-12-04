@@ -29,6 +29,28 @@ fn html_lcd_text_requires_opaque_pixels() -> Result<(), String> {
 }
 
 #[test]
+fn html_lcd_text_preserves_nonuniform_glyph_scaling() -> Result<(), String> {
+    let tree = text_tree(r#"textLength="48" lengthAdjust="spacingAndGlyphs""#)?;
+    let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
+        return Err("missing test text".into());
+    };
+    assert!(
+        text.layouted()
+            .iter()
+            .flat_map(|span| &span.positioned_glyphs)
+            .map(|glyph| glyph.transform())
+            .any(|transform| transform.sx != transform.sy)
+    );
+
+    let mut canvas = Pixmap::new(64, 32).ok_or("missing test canvas")?;
+    canvas.fill(Color::WHITE);
+    let renderer = LinuxLcdText::new(tree.fontdb());
+    assert!(renderer.render(text, Transform::identity(), &mut canvas.as_mut())?);
+    assert!(canvas.pixels().iter().any(|pixel| pixel.red() < 200));
+    Ok(())
+}
+
+#[test]
 fn html_lcd_text_leaves_unsupported_or_offscreen_text_to_resvg() -> Result<(), String> {
     let mut canvas = Pixmap::new(64, 32).ok_or("missing test canvas")?;
     canvas.fill(Color::WHITE);
