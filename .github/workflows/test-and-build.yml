@@ -45,6 +45,7 @@ on:
           - linux-html-diagram
           - linux-contracts
           - linux-fidelity
+          - linux-writing-mode
           - linux-observer-access
           - linux-root-coverage
           - linux-validation-contract
@@ -88,6 +89,78 @@ env:
   TEST_THREADS: "1"
 
 jobs:
+  verify-linux-writing-mode:
+    name: Linux Chrome writing-mode diagnosis
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' &&
+      inputs.verify_platform == 'linux-writing-mode'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 365c2071c9fc10f555f41f0a2bbcf439fd7eeef6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: Inspect the current Chrome font and geometry
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chrome chromium
+          google-chrome --version
+          fc-match -f '%{family} %{style} %{postscriptname}\n' 'sans-serif:lang=ja'
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { pathToFileURL } from 'node:url';
+          import { chromium } from 'playwright';
+
+          const directory = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'krr-vertical-'));
+          const browser = await chromium.launch({ channel: 'chrome', headless: true });
+          try {
+            const page = await browser.newPage({ viewport: { width: 240, height: 160 }, deviceScaleFactor: 1 });
+            const cdp = await page.context().newCDPSession(page);
+            await cdp.send('DOM.enable');
+            await cdp.send('CSS.enable');
+            const rows = [
+              ['generic', 'vertical-rl', 'sans-serif', '日本語文'],
+              ['generic-lr', 'vertical-lr', 'sans-serif', '日本語文'],
+              ['noto', 'vertical-rl', '"Noto Sans CJK JP"', '日本語文'],
+              ['ipa', 'vertical-rl', 'IPAGothic', '日本語文'],
+              ['latin', 'vertical-rl', 'sans-serif', 'ABCD'],
+              ['horizontal', 'horizontal-tb', 'sans-serif', '日本語文'],
+            ];
+            for (const [label, mode, font, text] of rows) {
+              const items = [...text].map((character, index) => `<span id="${'abcd'[index]}">${character}</span>`);
+              const input = path.join(directory, `${label}.html`);
+              fs.writeFileSync(input, `<!doctype html><meta charset="utf-8"><style>
+          html,body{margin:0}
+          #vertical{writing-mode:${mode};text-orientation:upright;height:40px;padding:8px;border:1px solid;font:20px/20px ${font}}
+          </style><div id="vertical">${items.join('')}</div>`);
+              await page.goto(pathToFileURL(input).href);
+              await page.evaluate(() => document.fonts.ready.then(() => true));
+              const geometry = await page.evaluate(() => {
+                const root = document.querySelector('#vertical');
+                const children = [...root.children].map((element) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(element);
+                  return { text: element.textContent, bounds: element.getBoundingClientRect().toJSON(), range: range.getBoundingClientRect().toJSON() };
+                });
+                return { root: root.getBoundingClientRect().toJSON(), font: getComputedStyle(root).font, children };
+              });
+              const { root } = await cdp.send('DOM.getDocument');
+              const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#a' });
+              const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+              console.log(JSON.stringify({ label, geometry, fonts }));
+            }
+          } finally {
+            await browser.close();
+            fs.rmSync(directory, { recursive: true, force: true });
+          }
+          JS
+
   verify-linux-html-diagram:
     name: Linux HTML diagram comparison
     if: >-
