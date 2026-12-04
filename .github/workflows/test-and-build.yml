@@ -48,6 +48,7 @@ on:
           - linux-root-coverage
           - linux-validation-contract
           - macos-stage90
+          - macos-native
           - windows
       verify_filter:
         description: Optional nextest filter, linux-assets test pattern, full-runtime-assets or remaining-runtime-assets, or linux-fidelity selection, or system-fonts for macos-stage90.
@@ -86,6 +87,39 @@ env:
   TEST_THREADS: "1"
 
 jobs:
+  verify-macos-native:
+    name: macOS selected native HTML tests
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' &&
+      inputs.verify_platform == 'macos-native'
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: d2e32c1275753484c0384e566b5cd6e77ee28383
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: "1.99.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci-v2-macos-latest-stable-default
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-nextest@0.9.148
+      - uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just
+      - name: Run the five selected HTML regression tests
+        env:
+          DEBUG: "true"
+          NEXTEST_SUCCESS_OUTPUT: immediate
+        run: |
+          git rev-parse HEAD
+          sw_vers -productVersion
+          just --command cargo nextest run --workspace --all-targets --all-features --locked \
+            --no-fail-fast --retries 0 --no-tests fail --test-threads "$TEST_THREADS" \
+            --user-config-file scripts/release/nextest-local-user.toml \
+            -E 'test(::layout_select_appearance_tests::) | test(=renderer::backends::html_browser::session::requirements_tests::requirements_fixture_returns_fragment_frame_with_sticky_sidebar_and_closes_within_budget)'
+
   verify-linux-browser:
     name: Linux Chrome writing mode verification
     if: >-
