@@ -193,7 +193,7 @@ jobs:
             printf '\n'
           done
       - name: Compare the inline diagrams in the selected viewport
-        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only'
+        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only' && inputs.verify_filter != 'input-geometry'
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
@@ -226,6 +226,44 @@ jobs:
           jq '{total:(.results|length), failures:[.results[]|select(.passed==false)|{operation,viewport,score:.score.score,stateMatches}]}' \
             tmp/html-fidelity/input-state-release95/release95-fidelity-results.json
           exit "$result"
+      - name: Compare public input fixture geometry on Linux
+        if: inputs.verify_filter == 'input-geometry'
+        run: |
+          mkdir -p tmp/verify-linux-html-diagram
+          cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > tmp/verify-linux-html-diagram/build.jsonl
+          bun - <<'JS'
+          import { chromium } from "playwright";
+          import { pathToFileURL } from "node:url";
+          import path from "node:path";
+          import { captureKrrState } from "./scripts/html/dynamic-fidelity.ts";
+          import { tocBinaryFromBuildReport } from "./scripts/html/toc-fidelity.ts";
+          const fixture = path.resolve("tests/fixtures/html/aspects/input-state.html");
+          const output = path.resolve("tmp/verify-linux-html-diagram");
+          const binary = tocBinaryFromBuildReport(path.join(output, "build.jsonl"));
+          const selectors = ["body", "h1", "form", "form > label:first-child", "#name", "form > label:nth-child(2)", "#category", "#save", "#accordion", "details", "#state-summary"];
+          const expression = `Object.fromEntries(${JSON.stringify(selectors)}.map(selector => {
+            const rect = document.querySelector(selector).getBoundingClientRect();
+            return [selector, [rect.x, rect.y, rect.width, rect.height]];
+          }))`;
+          const browser = await chromium.launch({ channel: "chrome", headless: true });
+          try {
+            const viewport = { width: 620, height: 900 };
+            const page = await browser.newPage({ viewport });
+            await page.goto(pathToFileURL(fixture).href);
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            const chrome = await page.evaluate(expression);
+            const krr = captureKrrState(binary, fixture, expression, path.join(output, "geometry.json"), "input-state:empty", viewport);
+            for (const selector of selectors) {
+              const css = await page.locator(selector).evaluate(element => {
+                const style = getComputedStyle(element);
+                return { font: style.font, margin: style.margin, padding: style.padding, border: style.borderWidth };
+              });
+              console.log(JSON.stringify({ selector, chrome: chrome[selector], krr: krr[selector], css }));
+            }
+          } finally {
+            await browser.close();
+          }
+          JS
       - name: Preserve the public fixture comparison images
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
