@@ -344,9 +344,12 @@ jobs:
             --krr "$output/krr/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
             --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
       - name: Capture rendering routes for the reproduced frame
-        if: inputs.verify_filter == 'requirements-routes'
+        if: inputs.verify_filter == 'requirements-routes' || inputs.verify_filter == 'requirements-scaled-glyph'
+        env:
+          VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
           root = Path("crates/katana-render-runtime/src/markdown")
           path = root / "svg_rasterize_html_lcd_text.rs"
@@ -387,6 +390,26 @@ jobs:
               "let face = self.face(glyph.font)?;",
               'let Some(face) = self.face(glyph.font) else { eprintln!("KRR_REQUIREMENTS_ROUTE face-rejected"); return None; };',
           )
+          source = replace_once(
+              source,
+              "if !axis_aligned(transform) {",
+              '''if !axis_aligned(transform) {
+                  if transform.kx == 0.0 && transform.ky == 0.0 && transform.sx != transform.sy {
+                      eprintln!("KRR_REQUIREMENTS_ROUTE unequal-glyph-scale");
+                  }''',
+          )
+          if os.environ["VERIFY_FILTER"] == "requirements-scaled-glyph":
+              for old, new in (
+                  ("if !axis_aligned(transform) {", "if !positive_diagonal(transform) {"),
+                  ("transform.sx * map.sx;", "transform.sy * map.sy;\n            let scale_x = transform.sx / transform.sy;"),
+                  ("run.font.size() != size)", "run.font.size() != size || run.font.scale_x() != scale_x)"),
+                  ("GlyphRun::new(glyph.font, face, size)", "GlyphRun::new(glyph.font, face, size, scale_x)"),
+                  ("face: Typeface, size: f32) -> Self", "face: Typeface, size: f32, scale_x: f32) -> Self"),
+                  ("font.set_subpixel(true)", "font.set_scale_x(scale_x).set_subpixel(true)"),
+                  ("    transform.kx == 0.0", "    transform.sx == transform.sy && positive_diagonal(transform)\n}\n\nfn positive_diagonal(transform: Transform) -> bool {\n    transform.kx == 0.0"),
+                  ("&& transform.sx == transform.sy", "&& transform.sy.is_finite() && transform.sy > 0.0"),
+              ):
+                  source = replace_once(source, old, new)
           path.write_text(source)
           path = root / "svg_rasterize_html_lcd_surface.rs"
           source = replace_once(
@@ -403,6 +426,11 @@ jobs:
             --output "$output/diagnostic" --width 620 --height 900 --scale 1 --scroll-y 3701 \
             2>"$output/routes.log"
           sort "$output/routes.log" | uniq -c | grep -E 'KRR_REQUIREMENTS_(FACE|ROUTE)'
+          if [[ "$VERIFY_FILTER" == "requirements-scaled-glyph" ]]; then
+            bun scripts/html/reference-capture.ts --html tests/fixtures/html/anonymized-requirements.html \
+              --krr "$output/diagnostic/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
+              --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
+          fi
       - name: Verify the font selection and the HTML checks downstream of diagram comparison
         if: inputs.verify_filter == 'all-viewports'
         run: |
