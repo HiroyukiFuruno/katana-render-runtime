@@ -42,6 +42,7 @@ on:
           - linux
           - linux-assets
           - linux-browser
+          - linux-html-diagram
           - linux-contracts
           - linux-fidelity
           - linux-observer-access
@@ -87,6 +88,65 @@ env:
   TEST_THREADS: "1"
 
 jobs:
+  verify-linux-html-diagram:
+    name: Linux HTML diagram comparison
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' &&
+      inputs.verify_platform == 'linux-html-diagram'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 071c8d3bacda44a720eaa0267b191e7c7620d32d
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: "1.99.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci-v2-ubuntu-latest-stable-default
+          cache-on-failure: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just
+      - name: Set up the same browser inputs as the Linux test lane
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk fontconfig libfontconfig-dev libfreetype-dev
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chrome chromium
+          google-chrome --version
+          fc-match -f '%{family} %{style}\n' 'system-ui:lang=ja'
+          python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
+      - name: Install the pinned ImageMagick used by the Linux test lane
+        env:
+          IMAGEMAGICK_DIR: ${{ runner.temp }}/imagemagick
+        run: |
+          mkdir -p "$IMAGEMAGICK_DIR"
+          cd "$IMAGEMAGICK_DIR"
+          curl --fail --location --retry 3 --output imagemagick.AppImage https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-33/ImageMagick-7.1.2-33-gcc-x86_64.AppImage
+          printf '%s  %s\n' af598b07ab4dd8b8123623602dc9fc69d5e32185a36fd3739795a0deb02c1fb7 imagemagick.AppImage | sha256sum --check
+          chmod +x imagemagick.AppImage
+          ./imagemagick.AppImage --appimage-extract > /dev/null
+          mkdir -p bin
+          ln -s ../squashfs-root/AppRun bin/magick
+          echo "$IMAGEMAGICK_DIR/bin" >> "$GITHUB_PATH"
+      - name: Compare the Mermaid class diagram in the selected viewport
+        run: |
+          git rev-parse HEAD
+          just html-fidelity-probe-build
+          bun scripts/html/fidelity-suite.ts --binary target/release/examples/html_fidelity_probe \
+            --input tests/fixtures/html-diagram-consumer/mermaid-class-diagram.html \
+            --output tmp/verify-linux-html-diagram --phase release95 --min-score 95 --viewport 1280x900
+      - name: Preserve the public fixture comparison images
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-html-diagram-comparison-images
+          path: tmp/verify-linux-html-diagram/**/*.png
+          if-no-files-found: ignore
+
   verify-macos-native:
     name: macOS selected native HTML tests
     if: >-
@@ -104,28 +164,34 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci-v2-macos-latest-stable-default
+          cache-on-failure: true
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
           tool: cargo-nextest@0.9.148
       - uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just
-      - name: Run the five selected HTML regression tests
+      - name: Run selected HTML regression tests
         env:
           DEBUG: "true"
           NEXTEST_SUCCESS_OUTPUT: immediate
+          VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
           git rev-parse HEAD
           sw_vers -productVersion
           requirements=renderer::backends::html_browser::session::requirements_tests::requirements_fixture_returns_fragment_frame_with_sticky_sidebar_and_closes_within_budget
           sample_log="$RUNNER_TEMP/requirements-sample.txt"
+          filter="test(=$requirements)"
+          if [[ "$VERIFY_FILTER" != "requirements-only" ]]; then
+            filter="test(::layout_select_appearance_tests::) | $filter"
+          fi
           just --command cargo nextest run --workspace --all-targets --all-features --locked \
             --no-fail-fast --retries 0 --no-tests fail --test-threads "$TEST_THREADS" \
             --user-config-file scripts/release/nextest-local-user.toml \
-            -E "test(::layout_select_appearance_tests::) | test(=$requirements)" &
+            -E "$filter" &
           test_pid=$!
           while kill -0 "$test_pid" 2>/dev/null; do
             if child_pid=$(pgrep -n -f " --exact $requirements --nocapture$"); then
               if sample "$child_pid" 8 10 -file "$sample_log"; then
-                sed -n '/Call graph:/,+100p' "$sample_log"
+                awk '/^Sort by top of stack/{show=1} /^Binary Images:/{show=0} show' "$sample_log" | sed -n '1,50p'
               fi
               break
             fi
