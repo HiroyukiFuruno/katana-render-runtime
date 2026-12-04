@@ -344,7 +344,7 @@ jobs:
             --krr "$output/krr/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
             --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
       - name: Capture rendering routes for the reproduced frame
-        if: inputs.verify_filter == 'requirements-routes' || inputs.verify_filter == 'requirements-scaled-glyph' || inputs.verify_filter == 'requirements-wrap'
+        if: inputs.verify_filter == 'requirements-routes' || inputs.verify_filter == 'requirements-scaled-glyph' || inputs.verify_filter == 'requirements-wrap' || inputs.verify_filter == 'requirements-layout-size'
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
           KRR_REQUIREMENTS_SVG: ${{ runner.temp }}/requirements-frame.svg
@@ -399,7 +399,7 @@ jobs:
                       eprintln!("KRR_REQUIREMENTS_ROUTE unequal-glyph-scale");
                   }''',
           )
-          if os.environ["VERIFY_FILTER"] == "requirements-scaled-glyph":
+          if os.environ["VERIFY_FILTER"] in ("requirements-scaled-glyph", "requirements-layout-size"):
               for old, new in (
                   ("if !axis_aligned(transform) {", "if !positive_diagonal(transform) {"),
                   ("transform.sx * map.sx;", "transform.sy * map.sy;\n            let scale_x = transform.sx / transform.sy;"),
@@ -412,6 +412,10 @@ jobs:
               ):
                   source = replace_once(source, old, new)
           path.write_text(source)
+          if os.environ["VERIFY_FILTER"] == "requirements-layout-size":
+              path = root.parent / "renderer/backends/html_interactive/text_metrics_width.rs"
+              source = replace_once(path.read_text(), "        style.font_size,", "        (style.font_size * 64.0).floor() / 64.0,")
+              path.write_text(source)
           path = root / "svg_rasterize_html_lcd_surface.rs"
           source = replace_once(
               path.read_text(),
@@ -472,7 +476,7 @@ jobs:
           }
           JS
           fi
-          if [[ "$VERIFY_FILTER" == "requirements-scaled-glyph" ]]; then
+          if [[ "$VERIFY_FILTER" == "requirements-scaled-glyph" || "$VERIFY_FILTER" == "requirements-layout-size" ]]; then
             bun scripts/html/reference-capture.ts --html tests/fixtures/html/anonymized-requirements.html \
               --krr "$output/diagnostic/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
               --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
