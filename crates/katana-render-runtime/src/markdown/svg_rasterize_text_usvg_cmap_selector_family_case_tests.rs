@@ -6,6 +6,33 @@ use std::sync::Arc;
 
 const FONT_BYTES: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
 
+#[cfg(target_os = "linux")]
+#[test]
+fn embedded_svg_helvetica_uses_the_fontconfig_face() -> Result<(), String> {
+    use crate::markdown::svg_rasterize::{
+        SvgRasterizeOps,
+        font::platform::{PlatformFontStrategy, font_platform},
+    };
+
+    let family = font_platform()
+        .compatible_named_family("Helvetica")
+        .ok_or("fontconfig Helvetica match missing")?;
+    let render = |family| {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="30"><rect width="120" height="30" fill="white"/><text x="5" y="21" font-family="{family}" font-size="12">Component Diagram</text></svg>"#
+        );
+        SvgRasterizeOps::rasterize_html_svg(&svg, 1.0).map_err(|error| error.to_string())
+    };
+    let actual = render("Helvetica")?;
+    let explicit = render(family)?;
+    assert!(actual.rgba.chunks_exact(4).any(|pixel| pixel[0] < 128));
+    assert!(
+        actual.rgba == explicit.rgba,
+        "Helvetica glyph pixels differ"
+    );
+    Ok(())
+}
+
 #[test]
 fn selector_uses_loaded_noto_and_returns_none_for_empty_database() -> Result<(), String> {
     let mut loaded = Database::new();

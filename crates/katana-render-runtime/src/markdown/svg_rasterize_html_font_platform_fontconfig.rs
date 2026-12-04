@@ -15,6 +15,12 @@ impl PlatformFontStrategy for FontconfigFonts {
 
     #[cfg(target_os = "linux")]
     fn compatible_named_family(&self, requested: &str) -> Option<&'static str> {
+        if requested.eq_ignore_ascii_case("Helvetica") {
+            static FAMILY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+            return FAMILY
+                .get_or_init(|| fontconfig_matched_family("Helvetica"))
+                .as_deref();
+        }
         /* WHY: FontconfigのArial互換書体を日本語用の汎用書体より先に試し、明示された書体の優先順を保つ。 */
         requested
             .eq_ignore_ascii_case("Arial")
