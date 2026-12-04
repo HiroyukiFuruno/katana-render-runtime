@@ -58,6 +58,14 @@ impl CssStyle {
         &mut self,
         children: &[super::super::super::html_document::HtmlDocumentNode],
     ) {
+        self.resolve_text_line_height_for_children(children, false);
+    }
+
+    pub(in super::super) fn resolve_text_line_height_for_children(
+        &mut self,
+        children: &[super::super::super::html_document::HtmlDocumentNode],
+        has_empty_inline_text_control: bool,
+    ) {
         if !self.normal_line_height {
             self.line_height = self.used_explicit_line_height();
             return;
@@ -73,14 +81,21 @@ impl CssStyle {
         .map_or(self.line_height, |(ascent, descent)| {
             (ascent + descent).round()
         });
-        self.line_height = Self::inline_line_box_height(children, self).unwrap_or(measured);
+        /* WHY: 空の入力欄は内部の編集行を持たず、周囲の実測行高を下限にする。 */
+        let base = if has_empty_inline_text_control {
+            measured
+        } else {
+            self.line_height
+        };
+        self.line_height = Self::inline_line_box_height(children, self, base).unwrap_or(measured);
     }
 
     fn inline_line_box_height(
         children: &[super::super::super::html_document::HtmlDocumentNode],
         inherited: &Self,
+        base: f32,
     ) -> Option<f32> {
-        let mut line_height = inherited.line_height;
+        let mut line_height = base;
         let mut has_inline_item = false;
         for child in children {
             if let Some(item_height) = Self::inline_item_height(child, inherited) {
@@ -140,7 +155,7 @@ impl CssStyle {
             control.italic,
         )
         .map(|(ascent, descent)| (ascent + descent).round());
-        Self::inline_line_box_height(children, &control)
+        Self::inline_line_box_height(children, &control, control.line_height)
             .map(|nested| nested.max(measured.unwrap_or(0.0)))
             .or(measured)
     }
@@ -212,7 +227,7 @@ mod tests {
             Some(40.0)
         );
         assert_eq!(
-            CssStyle::inline_line_box_height(&children, &style),
+            CssStyle::inline_line_box_height(&children, &style, style.line_height),
             Some(40.0)
         );
         style.resolve_text_line_height(&children);

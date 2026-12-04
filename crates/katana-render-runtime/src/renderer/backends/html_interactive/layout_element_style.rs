@@ -1,4 +1,6 @@
-use super::super::style::CssStyle;
+use super::super::super::html_document::HtmlDocumentNode;
+use super::super::document::attribute;
+use super::super::style::{CssPosition, CssStyle};
 use super::super::types::ElementRenderContext;
 use super::HtmlLayoutRenderer;
 
@@ -17,7 +19,39 @@ impl HtmlLayoutRenderer {
             );
         }
         style.resolve_min_content_width(element.children);
-        style.resolve_text_line_height(element.children);
+        let empty_inline_text_control = style.normal_line_height
+            && element
+                .children
+                .iter()
+                .any(|child| self.is_empty_inline_text_control(child, &style));
+        style.resolve_text_line_height_for_children(element.children, empty_inline_text_control);
         style
+    }
+
+    fn is_empty_inline_text_control(&self, child: &HtmlDocumentNode, inherited: &CssStyle) -> bool {
+        let HtmlDocumentNode::Element {
+            node_id,
+            tag,
+            attributes,
+            ..
+        } = child
+        else {
+            return false;
+        };
+        if tag != "input"
+            || attribute(attributes, "type").is_some_and(|kind| !kind.eq_ignore_ascii_case("text"))
+        {
+            return false;
+        }
+        let value = self
+            .input_values
+            .get(node_id)
+            .map(String::as_str)
+            .or_else(|| attribute(attributes, "value"));
+        let control = CssStyle::from_element(tag, attributes, inherited);
+        value.is_none_or(str::is_empty)
+            && control.inline_block
+            && control.display != taffy::style::Display::None
+            && !matches!(control.position, CssPosition::Absolute | CssPosition::Fixed)
     }
 }

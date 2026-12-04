@@ -31,6 +31,22 @@ const INNER_FRAME_X_OFFSET: usize = 1;
 const HTML: &str = r#"<style>html,body{margin:0;height:500px}input{display:block;margin:0 0 8px}</style>
 <input id="native-top"><input id="native-data" data-krr-input-author-frame><input id="invalid" style="border-radius:bogus"><input id="checkbox" type="checkbox"><input id="dynamic"><button id="mutate">change</button><input id="disabled" disabled><input id="radius" style="border-radius:0"><input id="radius-12" style="border-radius:12px"><input id="radius-50" style="border-radius:50%"><input id="native-scroll"><div style="height:80px"></div><script>document.getElementById('mutate').addEventListener('click',function(){document.getElementById('dynamic').setAttribute('style','border-radius:13px');this.setAttribute('id','mutated')})</script>"#;
 
+#[cfg(target_os = "linux")]
+#[test]
+fn empty_inline_input_and_label_share_the_measured_line_height() -> Result<(), String> {
+    let html = r#"<style>body{font-family:system-ui} label{display:block}</style>
+<label id="row">名称<input id="name" placeholder="架空の名称"></label>"#;
+    let source =
+        HtmlBrowserSource::new(html, "https://example.test/inline-input").map_err(test_error)?;
+    let viewport = HtmlBrowserViewport::new(620, 900, DEVICE_SCALE_FACTOR).map_err(test_error)?;
+    let mut session = HtmlInteractiveSession::start(source, viewport).map_err(test_error)?;
+    let row = box_for(&mut session, "row")?;
+    let input = box_for(&mut session, "name")?;
+    assert_eq!(input.y, row.y);
+    assert_eq!(input.height, row.height);
+    Ok(())
+}
+
 #[test]
 fn native_input_frame_keeps_chrome_core_pixels_after_resize_and_scroll() -> Result<(), String> {
     let mut session = start()?;
