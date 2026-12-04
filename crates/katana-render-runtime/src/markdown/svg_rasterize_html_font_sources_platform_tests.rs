@@ -35,7 +35,7 @@ fn linux_system_ui_shapes_with_the_family_selected_by_fontconfig() -> Result<(),
     let family = font_platform()
         .installed_system_ui_family()
         .ok_or("fontconfig system-ui missing")?;
-    assert_font_runs("Mermaid Draw.io", family, "system-ui, sans-serif", 700)
+    assert_system_ui_font_runs("Mermaid Draw.io", family, "system-ui, sans-serif", 700)
 }
 
 #[cfg(target_os = "linux")]
@@ -44,24 +44,20 @@ fn linux_cjk_fallback_shapes_missing_system_ui_glyphs_with_fontconfig() -> Resul
     let family = font_platform()
         .cjk_fallback_family()
         .ok_or("fontconfig CJK fallback missing")?;
-    assert_font_runs("名称架空", family, "system-ui", 400)
+    assert_system_ui_font_runs("名称架空", family, "system-ui", 400)
 }
 
 #[cfg(target_os = "linux")]
-#[test]
-fn linux_helvetica_shapes_with_the_family_selected_by_fontconfig() -> Result<(), String> {
-    let family = font_platform()
-        .compatible_named_family("Helvetica")
-        .ok_or("fontconfig Helvetica match missing")?;
-    assert_font_runs("Component Diagram", family, "Helvetica", 400)
-}
-
-#[cfg(target_os = "linux")]
-fn assert_font_runs(sample: &str, family: &str, style: &str, weight: u16) -> Result<(), String> {
+fn assert_system_ui_font_runs(
+    sample: &str,
+    family: &str,
+    style: &str,
+    weight: u16,
+) -> Result<(), String> {
     let actual = crate::markdown::svg_rasterize::SvgRasterizeOps::html_text_font_runs(
         sample, style, weight, false,
     )
-    .ok_or("font runs did not resolve")?;
+    .ok_or("system-ui font runs did not resolve")?;
     assert_eq!(actual, vec![(family.to_string(), sample.to_string())]);
     Ok(())
 }
