@@ -58,7 +58,7 @@ fn select_author_values_and_disabled_state_match_the_chrome_layout_contract() ->
     assert_author_select_dimensions(&mut session)?;
     assert_invalid_select_uses_ua_border(&mut session)?;
     assert_select_paint_contract(&layout.svg);
-    arrow_tests::assert_select_arrow_colors(&mut session, &layout.svg)?;
+    arrow_tests::assert_select_arrow_colors(&mut session, &layout)?;
     assert!(target_for(&mut session, "disabled").is_none());
     assert!(target_for(&mut session, "disabled-color").is_none());
     assert!(target_for(&mut session, "disabled-color-cascade").is_none());
@@ -89,12 +89,7 @@ fn assert_author_select_dimensions(session: &mut HtmlInteractiveSession) -> Resu
     let width = expected_native_width(session, 0.0)?;
     let bordered_width = expected_native_width(session, AUTHOR_SIDE_BORDER_DELTA)?;
     assert_dimensions(session, "background", width, SELECT_HEIGHT)?;
-    assert_dimensions(
-        session,
-        "border",
-        bordered_width,
-        BORDERED_SELECT_HEIGHT,
-    )?;
+    assert_dimensions(session, "border", bordered_width, BORDERED_SELECT_HEIGHT)?;
     assert_dimensions(session, "disabled", width, SELECT_HEIGHT)?;
     assert_dimensions(session, "invalid", width, SELECT_HEIGHT)
 }
@@ -174,17 +169,27 @@ fn box_for(
     session: &mut HtmlInteractiveSession,
     id: &str,
 ) -> Result<super::types::ElementBox, String> {
-    let node_id = session
+    let node_id = select_node_id(session, id)?;
+    select_box(&session.element_boxes, node_id, id).cloned()
+}
+
+fn select_node_id(session: &mut HtmlInteractiveSession, id: &str) -> Result<u64, String> {
+    session
         .runtime
         .node_for_element_id(id)
-        .ok_or(format!("missing select {id}"))?
-        .0;
-    session
-        .element_boxes
+        .map(|node| node.0)
+        .ok_or_else(|| format!("missing select {id}"))
+}
+
+fn select_box<'a>(
+    boxes: &'a [super::types::ElementBox],
+    node_id: u64,
+    id: &str,
+) -> Result<&'a super::types::ElementBox, String> {
+    boxes
         .iter()
         .find(|element| element.node_id == node_id)
-        .cloned()
-        .ok_or(format!("missing select box {id}"))
+        .ok_or_else(|| format!("missing select box {id}"))
 }
 
 fn assert_dimensions(

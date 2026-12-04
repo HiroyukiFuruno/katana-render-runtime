@@ -1,4 +1,5 @@
-use super::{HtmlInteractiveSession, box_for};
+use super::super::types::LayoutResult;
+use super::{HtmlInteractiveSession, select_box, select_node_id};
 
 const SELECT_ARROW_LEFT_INSET: f32 = 11.0;
 const SELECT_ARROW_HEIGHT: f32 = 4.0;
@@ -20,9 +21,10 @@ const EXPECTED_SELECT_ARROW_COLORS: [(&str, &str); 11] = [
 
 pub(super) fn assert_select_arrow_colors(
     session: &mut HtmlInteractiveSession,
-    svg: &str,
+    layout: &LayoutResult,
 ) -> Result<(), String> {
-    let arrow_count = svg
+    let arrow_count = layout
+        .svg
         .matches(r##"l 4 4 l 4 -4" fill="none" stroke=""##)
         .count();
     if arrow_count != EXPECTED_SELECT_ARROW_COLORS.len() {
@@ -32,9 +34,10 @@ pub(super) fn assert_select_arrow_colors(
         ));
     }
     for (id, color) in EXPECTED_SELECT_ARROW_COLORS {
-        let element = box_for(session, id)?;
+        let node_id = select_node_id(session, id)?;
+        let element = select_box(&layout.element_boxes, node_id, id)?;
         let path = select_arrow_path(element.x, element.y, element.width, element.height, color);
-        if !svg.contains(&path) {
+        if !layout.svg.contains(&path) {
             return Err(format!("{id} arrow path or color is missing: {path}"));
         }
     }
