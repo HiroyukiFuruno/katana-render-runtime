@@ -95,7 +95,7 @@ jobs:
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' &&
       inputs.verify_platform == 'linux-writing-mode'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,6 +160,52 @@ jobs:
             fs.rmSync(directory, { recursive: true, force: true });
           }
           JS
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: inputs.verify_filter == 'pinned-font'
+        with:
+          toolchain: "1.99.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: inputs.verify_filter == 'pinned-font'
+        with:
+          shared-key: ci-v2-ubuntu-latest-stable-default
+          cache-on-failure: true
+      - uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just
+        if: inputs.verify_filter == 'pinned-font'
+      - name: Compare both vertical writing directions with the same IPA font preference
+        if: inputs.verify_filter == 'pinned-font'
+        run: |
+          test "$(fc-match -f '%{family[0]}' IPAGothic)" = IPAGothic
+          python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
+          just --command cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$RUNNER_TEMP/vertical-test-build.jsonl"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('scripts/html/writing-mode-geometry-capture.ts')
+          source = p.read_text()
+          before = 'font:20px/20px sans-serif}'
+          after = 'font:20px/20px IPAGothic,sans-serif}'
+          assert source.count(before) == 1
+          p.write_text(source.replace(before, after))
+          PY
+          bun -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            import { captureWritingModeEvidence } from "./scripts/html/writing-mode-geometry-capture";
+            const file = path.join(process.env.RUNNER_TEMP, "vertical-test-build.jsonl");
+            const artifacts = fs.readFileSync(file, "utf8").trim().split("\n").map(line => JSON.parse(line));
+            const binary = artifacts.find(row => row.reason === "compiler-artifact" && row.target?.name === "katana_render_runtime" && row.profile?.test && row.executable)?.executable;
+            if (!binary) throw new Error("Missing test binary");
+            const output = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, "krr-vertical-evidence-"));
+            await captureWritingModeEvidence(binary, output);
+            for (const mode of ["vertical-rl", "vertical-lr"]) {
+              const directory = fs.readdirSync(output).find(name => name.startsWith("writing-mode-"));
+              const root = path.join(output, directory);
+              const roles = Object.fromEntries(["krr", "chrome"].map(role => {
+                const { root: bounds, elements } = JSON.parse(fs.readFileSync(path.join(root, `${mode}-${role}.json`), "utf8"));
+                return [role, { bounds, elements }];
+              }));
+              console.log(JSON.stringify({ mode, ...roles }));
+            }
+          '
 
   verify-linux-html-diagram:
     name: Linux HTML diagram comparison
