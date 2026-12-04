@@ -217,7 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 85962da6d1136a691475fb43e0fc04ceb60ca01c
+          ref: ${{ inputs.verify_filter == 'requirements-frame' && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -230,9 +230,13 @@ jobs:
           bun-version: 1.4.4
       - uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just
       - name: Set up the same browser inputs as the Linux test lane
+        env:
+          VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+          fonts=(fonts-noto-cjk)
+          if [[ "$VERIFY_FILTER" == "requirements-frame" ]]; then fonts+=(fonts-ipafont-gothic); fi
+          sudo apt-get install -y "${fonts[@]}" graphviz libfontconfig-dev libfreetype-dev
           bun install --frozen-lockfile
           bunx playwright install --with-deps chrome chromium
           google-chrome --version
@@ -312,7 +316,7 @@ jobs:
             printf '\n'
           done
       - name: Compare the inline diagrams in the selected viewport
-        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only' && inputs.verify_filter != 'input-geometry'
+        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only' && inputs.verify_filter != 'input-geometry' && inputs.verify_filter != 'requirements-frame'
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
@@ -327,6 +331,18 @@ jobs:
               --output "tmp/verify-linux-html-diagram/$fixture" --phase release95 --min-score 95 "${viewport[@]}" || result=1
           done
           exit "$result"
+      - name: Reproduce one failing requirements frame
+        if: inputs.verify_filter == 'requirements-frame'
+        run: |
+          just html-fidelity-probe-build
+          fixture=tests/fixtures/html/anonymized-requirements.html
+          output=tmp/verify-linux-html-diagram/requirements-frame
+          mkdir -p "$output/krr"
+          target/release/examples/html_fidelity_probe --input "$fixture" --output "$output/krr" \
+            --width 620 --height 900 --scale 1 --scroll-y 3701
+          bun scripts/html/reference-capture.ts --html "$fixture" \
+            --krr "$output/krr/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
+            --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
       - name: Verify the font selection and the HTML checks downstream of diagram comparison
         if: inputs.verify_filter == 'all-viewports'
         run: |
@@ -392,6 +408,7 @@ jobs:
           name: linux-html-diagram-comparison-images
           path: |
             tmp/verify-linux-html-diagram/**/*.png
+            tmp/verify-linux-html-diagram/requirements-frame/reference/scores.json
             tmp/html-fidelity/input-state-release95/**/*.png
           if-no-files-found: ignore
 
