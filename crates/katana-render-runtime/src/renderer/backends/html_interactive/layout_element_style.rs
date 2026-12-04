@@ -40,17 +40,12 @@ impl HtmlLayoutRenderer {
         };
         if tag != "input"
             || attribute(attributes, "type").is_some_and(|kind| !kind.eq_ignore_ascii_case("text"))
+            || !self.input_values.get(node_id).is_some_and(String::is_empty)
         {
             return false;
         }
-        let value = self
-            .input_values
-            .get(node_id)
-            .map(String::as_str)
-            .or_else(|| attribute(attributes, "value"));
         let control = CssStyle::from_element(tag, attributes, inherited);
-        value.is_none_or(str::is_empty)
-            && control.inline_block
+        control.inline_block
             && control.display != taffy::style::Display::None
             && !matches!(control.position, CssPosition::Absolute | CssPosition::Fixed)
     }
