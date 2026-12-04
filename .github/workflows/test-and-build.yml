@@ -217,7 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.verify_filter == 'requirements-frame' && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
+          ref: ${{ startsWith(inputs.verify_filter, 'requirements-') && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -235,7 +235,7 @@ jobs:
         run: |
           sudo apt-get update
           fonts=(fonts-noto-cjk)
-          if [[ "$VERIFY_FILTER" == "requirements-frame" ]]; then fonts+=(fonts-ipafont-gothic); fi
+          if [[ "$VERIFY_FILTER" == requirements-* ]]; then fonts+=(fonts-ipafont-gothic); fi
           sudo apt-get install -y "${fonts[@]}" graphviz libfontconfig-dev libfreetype-dev
           bun install --frozen-lockfile
           bunx playwright install --with-deps chrome chromium
@@ -316,7 +316,7 @@ jobs:
             printf '\n'
           done
       - name: Compare the inline diagrams in the selected viewport
-        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only' && inputs.verify_filter != 'input-geometry' && inputs.verify_filter != 'requirements-frame'
+        if: inputs.verify_filter != 'drawio-font' && inputs.verify_filter != 'input-only' && inputs.verify_filter != 'input-geometry' && !startsWith(inputs.verify_filter, 'requirements-')
         env:
           VERIFY_FILTER: ${{ inputs.verify_filter }}
         run: |
@@ -343,6 +343,45 @@ jobs:
           bun scripts/html/reference-capture.ts --html "$fixture" \
             --krr "$output/krr/620x900-scale-1-scroll-3701.png" --output "$output/reference" \
             --width 620 --height 900 --scale 1 --mode scroll --scroll-y 3701 --min-score 95
+      - name: Capture rendering routes for the reproduced frame
+        if: inputs.verify_filter == 'requirements-routes'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("crates/katana-render-runtime/src/markdown")
+          path = root / "svg_rasterize_html_lcd_text.rs"
+          source = path.read_text()
+          for condition, label in (
+              ("if !axis_aligned(map) {", "transform"),
+              ("let Some(bounds) = surface::opaque_bounds(text, map, pixmap) else {", "background"),
+              ("else {\n            return Ok(false);\n        };\n        surface::paint_opaque_text", "glyph"),
+              ("surface::paint_opaque_text(pixmap, bounds, |canvas| {", "lcd"),
+          ):
+              if source.count(condition) != 1:
+                  raise ValueError(label)
+              marker = f'eprintln!("KRR_REQUIREMENTS_ROUTE {label}");'
+              if label == "lcd":
+                  replacement = marker + "\n        " + condition
+              else:
+                  start, body = condition.split("{", 1)
+                  replacement = start + "{\n            " + marker + body
+              source = source.replace(condition, replacement)
+          face = "    let data = match &face.source {"
+          if source.count(face) != 1:
+              raise ValueError("face source")
+          source = source.replace(
+              face,
+              '    eprintln!("KRR_REQUIREMENTS_FACE {}", face.post_script_name);\n' + face,
+          )
+          path.write_text(source)
+          PY
+          just html-fidelity-probe-build
+          output=tmp/verify-linux-html-diagram/requirements-frame
+          mkdir -p "$output"
+          target/release/examples/html_fidelity_probe --input tests/fixtures/html/anonymized-requirements.html \
+            --output "$output/diagnostic" --width 620 --height 900 --scale 1 --scroll-y 3701 \
+            2>"$output/routes.log"
+          sort "$output/routes.log" | uniq -c | grep -E 'KRR_REQUIREMENTS_(FACE|ROUTE)'
       - name: Verify the font selection and the HTML checks downstream of diagram comparison
         if: inputs.verify_filter == 'all-viewports'
         run: |
@@ -409,6 +448,7 @@ jobs:
           path: |
             tmp/verify-linux-html-diagram/**/*.png
             tmp/verify-linux-html-diagram/requirements-frame/reference/scores.json
+            tmp/verify-linux-html-diagram/requirements-frame/routes.log
             tmp/html-fidelity/input-state-release95/**/*.png
           if-no-files-found: ignore
 
