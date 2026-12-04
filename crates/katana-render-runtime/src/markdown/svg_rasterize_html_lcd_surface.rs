@@ -39,7 +39,8 @@ pub(super) fn paint_opaque_text(
     surface
         .read_pixels(&input, pixels, pitch, (0, 0))
         .then_some(())
-        .ok_or("LCD text copy failed".into())
+        .ok_or("LCD text copy failed")
+        .map_err(String::from)
 }
 
 pub(super) fn opaque_bounds(
