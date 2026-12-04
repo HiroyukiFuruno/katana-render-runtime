@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 071c8d3bacda44a720eaa0267b191e7c7620d32d
+          ref: d3cb96fd77b37c77781907e9611caf02d6dc6194
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -180,13 +180,20 @@ jobs:
           requirements=renderer::backends::html_browser::session::requirements_tests::requirements_fixture_returns_fragment_frame_with_sticky_sidebar_and_closes_within_budget
           sample_log="$RUNNER_TEMP/requirements-sample.txt"
           filter="test(=$requirements)"
-          if [[ "$VERIFY_FILTER" != "requirements-only" ]]; then
-            filter="test(::layout_select_appearance_tests::) | $filter"
-          fi
+          cargo_options=()
+          case "$VERIFY_FILTER" in
+            requirements-optimized-shaper)
+              cargo_options+=(--config profile.dev.package.harfrust.opt-level=2)
+              cargo_options+=(--config profile.dev.package.read-fonts.opt-level=2)
+              cargo_options+=(--config profile.dev.package.font-types.opt-level=2)
+              ;;
+            requirements-only) ;;
+            *) filter="test(::layout_select_appearance_tests::) | $filter" ;;
+          esac
           just --command cargo nextest run --workspace --all-targets --all-features --locked \
             --no-fail-fast --retries 0 --no-tests fail --test-threads "$TEST_THREADS" \
             --user-config-file scripts/release/nextest-local-user.toml \
-            -E "$filter" &
+            -E "$filter" "${cargo_options[@]}" &
           test_pid=$!
           while kill -0 "$test_pid" 2>/dev/null; do
             if child_pid=$(pgrep -n -f " --exact $requirements --nocapture$"); then
