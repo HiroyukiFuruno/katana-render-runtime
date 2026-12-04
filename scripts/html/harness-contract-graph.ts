@@ -2852,7 +2852,7 @@ const HTML_NATIVE_CONSUMERS: Array<{
     caller: "scripts/html/writing-mode-geometry-capture.ts",
     function: "captureKrr",
     selector: undefined,
-    sourceSha256: "185bee886def8f8deda4be72de453a542af281064f260109b428b5dcdf8ff9bb",
+    sourceSha256: "fe67ee3f8057404c6a97469e7efee3015c8446361514be6da12b4f0a1e07ae2e",
     argvClass: "html-feature-lib-test",
     entrypoint: "src/lib.rs",
     producer:

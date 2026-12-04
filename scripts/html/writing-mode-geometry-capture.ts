@@ -13,9 +13,10 @@ const PRODUCER =
   "renderer::backends::html_interactive::tests::feature_diagnostic::writing_mode_geometry::writes_writing_mode_geometry";
 
 function fixture(mode: WritingMode): string {
+  // 縦組みの比較では、Linux Chromeの汎用書体で縦方向の文字送りが0になる環境を避ける。
   return `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0}
-#vertical{writing-mode:${mode};text-orientation:upright;height:40px;padding:8px;border:1px solid;font:20px/20px sans-serif}
+#vertical{writing-mode:${mode};text-orientation:upright;height:40px;padding:8px;border:1px solid;font:20px/20px IPAGothic,sans-serif}
 </style><div id="vertical"><span id="a">日</span><span id="b">本</span><span id="c">語</span><span id="d">文</span></div>`;
 }
 
