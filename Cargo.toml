@@ -11,6 +11,16 @@ resolver = "2"
 [profile.dev]
 debug = 1
 
+# WHY: 要件書の検証で繰り返し通る字形処理だけを最適化し、デバッグビルドでも初回表示の期限を維持する。
+[profile.dev.package.harfrust]
+opt-level = 2
+
+[profile.dev.package.read-fonts]
+opt-level = 2
+
+[profile.dev.package.font-types]
+opt-level = 2
+
 # WHY: 通常の開発用行情報を維持し、coverage専用の生成物だけ縮小する。
 [profile.krr-coverage]
 inherits = "dev"
