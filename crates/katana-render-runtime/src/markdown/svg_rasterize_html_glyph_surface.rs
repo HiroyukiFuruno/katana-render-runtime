@@ -1,9 +1,7 @@
-use super::super::font::platform::{PlatformFontStrategy, font_platform};
 pub(super) use super::paint::draw_span;
-use super::{ALPHA_CHANNEL, PreparedSpan};
 use resvg::usvg;
 use skia_safe::Matrix;
-use tiny_skia::{IntRect, PixmapMut, Point, Transform};
+use tiny_skia::{IntRect, Point, Transform};
 
 const BBOX_CORNER_COUNT: usize = 4;
 
@@ -12,42 +10,6 @@ pub(super) struct Crop {
     pub(super) y: i32,
     pub(super) width: u32,
     pub(super) height: u32,
-}
-
-pub(super) fn html_surface_props(
-    transform: Transform,
-    crop: &Crop,
-    pixmap: &PixmapMut<'_>,
-    prepared: &[PreparedSpan],
-) -> Option<skia_safe::SurfaceProps> {
-    let props = font_platform().html_surface_props()?;
-    let axis_aligned = transform.kx == 0.0
-        && transform.ky == 0.0
-        && transform.sx.is_finite()
-        && transform.sy.is_finite()
-        && transform.sx > 0.0
-        && transform.sy > 0.0;
-    let opaque_ink = prepared
-        .iter()
-        .all(|span| span.fill[ALPHA_CHANNEL] == u8::MAX && span.effects.is_none());
-    (axis_aligned && opaque_ink && opaque_crop(crop, pixmap)).then_some(props)
-}
-
-fn opaque_crop(crop: &Crop, pixmap: &PixmapMut<'_>) -> bool {
-    let pixels = pixmap.as_ref().pixels();
-    let width = pixmap.width() as usize;
-    let x = crop.x.max(0) as usize;
-    let y = crop.y.max(0) as usize;
-    let right = (crop.x.saturating_add(crop.width as i32).max(0) as usize).min(width);
-    let height = pixmap.height() as usize;
-    let bottom = (crop.y.saturating_add(crop.height as i32).max(0) as usize).min(height);
-    x < right
-        && y < bottom
-        && (y..bottom).all(|row| {
-            pixels
-                .get(row * width + x..row * width + right)
-                .is_some_and(|line| line.iter().all(|pixel| pixel.alpha() == u8::MAX))
-        })
 }
 
 pub(super) fn text_crop(

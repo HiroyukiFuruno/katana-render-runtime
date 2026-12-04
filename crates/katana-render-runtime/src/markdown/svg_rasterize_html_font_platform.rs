@@ -19,10 +19,6 @@ unsafe extern "C" {}
 pub(in crate::markdown::svg_rasterize) const INTERFACE_BOLD_WEIGHT: u16 = 700;
 
 pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
-    fn html_surface_props(&self) -> Option<skia_safe::SurfaceProps> {
-        None
-    }
-
     fn paint_family(&self, face: &FaceInfo) -> Option<String> {
         Some(face.families.first()?.0.clone())
     }
