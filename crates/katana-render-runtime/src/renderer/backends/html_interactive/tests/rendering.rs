@@ -1470,20 +1470,33 @@ fn styled_inline_text_can_fragment_across_browser_line_boundaries() -> TestResul
     let emphasized = text_fragments_for_fill(&layout.svg, "#2c4ac6")?;
 
     assert!(emphasized.len() >= 2, "{}", layout.svg);
-    let rendered = emphasized
-        .iter()
-        .map(|part| part.text.as_str())
-        .collect::<String>();
     let expected = "Local Index が分類候補の表示を停止";
-    if rendered != expected {
-        /* WHY: 改行位置の空白はSVGのテキスト断片に含まれない。 */
-        let boundary = emphasized
+    assert_wrapped_text_fragments(&emphasized, expected)
+}
+
+fn assert_wrapped_text_fragments(emphasized: &[TextFragment], expected: &str) -> TestResult {
+    assert!(
+        emphasized
             .windows(2)
-            .find(|pair| pair[0].text.ends_with("Local") && pair[1].text.starts_with("Index"))
+            .any(|pair| pair[0].baseline < pair[1].baseline)
+    );
+    let mut remaining = expected;
+    for (index, part) in emphasized.iter().enumerate() {
+        // 改行位置でのみ、SVGから省かれた元の空白を許容する。
+        if index > 0
+            && emphasized[index - 1].baseline < part.baseline
+            && !part.text.starts_with(' ')
+        {
+            remaining = remaining.strip_prefix(' ').unwrap_or(remaining);
+        }
+        remaining = remaining
+            .strip_prefix(part.text.as_str())
             .ok_or_else(|| format!("unexpected text fragments: {emphasized:?}"))?;
-        assert!(boundary[0].baseline < boundary[1].baseline);
-        assert_eq!(rendered.replacen("LocalIndex", "Local Index", 1), expected);
     }
+    assert!(
+        remaining.is_empty(),
+        "unexpected text fragments: {emphasized:?}"
+    );
     Ok(())
 }
 
