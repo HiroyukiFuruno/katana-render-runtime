@@ -1470,11 +1470,32 @@ fn styled_inline_text_can_fragment_across_browser_line_boundaries() -> TestResul
     let emphasized = text_fragments_for_fill(&layout.svg, "#2c4ac6")?;
 
     assert!(emphasized.len() >= 2, "{}", layout.svg);
-    assert_eq!(
-        emphasized.concat(),
-        "Local Index が分類候補の表示を停止",
-        "{}",
-        layout.svg
+    let expected = "Local Index が分類候補の表示を停止";
+    assert_wrapped_text_fragments(&emphasized, expected)
+}
+
+fn assert_wrapped_text_fragments(emphasized: &[TextFragment], expected: &str) -> TestResult {
+    assert!(
+        emphasized
+            .windows(2)
+            .any(|pair| pair[0].baseline < pair[1].baseline)
+    );
+    let mut remaining = expected;
+    for (index, part) in emphasized.iter().enumerate() {
+        // 改行位置でのみ、SVGから省かれた元の空白を許容する。
+        if index > 0
+            && emphasized[index - 1].baseline < part.baseline
+            && !part.text.starts_with(' ')
+        {
+            remaining = remaining.strip_prefix(' ').unwrap_or(remaining);
+        }
+        remaining = remaining
+            .strip_prefix(part.text.as_str())
+            .ok_or_else(|| format!("unexpected text fragments: {emphasized:?}"))?;
+    }
+    assert!(
+        remaining.is_empty(),
+        "unexpected text fragments: {emphasized:?}"
     );
     Ok(())
 }
@@ -1874,7 +1895,13 @@ fn rect_y_for_fill(svg: &str, fill: &str) -> TestResult<f32> {
     rect_attribute_for_fill(svg, fill, "y")
 }
 
-fn text_fragments_for_fill(svg: &str, fill: &str) -> TestResult<Vec<String>> {
+#[derive(Debug)]
+struct TextFragment {
+    text: String,
+    baseline: f32,
+}
+
+fn text_fragments_for_fill(svg: &str, fill: &str) -> TestResult<Vec<TextFragment>> {
     let root = xmltree::Element::parse(svg.as_bytes()).map_err(|error| error.to_string())?;
     let mut fragments = Vec::new();
     collect_text_fragments_for_fill(&root, fill, &mut fragments)?;
@@ -1884,7 +1911,7 @@ fn text_fragments_for_fill(svg: &str, fill: &str) -> TestResult<Vec<String>> {
 fn collect_text_fragments_for_fill(
     element: &xmltree::Element,
     fill: &str,
-    fragments: &mut Vec<String>,
+    fragments: &mut Vec<TextFragment>,
 ) -> TestResult {
     if element.name == "text"
         && element
@@ -1896,7 +1923,13 @@ fn collect_text_fragments_for_fill(
         if text.is_empty() {
             return Err(format!("text element with fill {fill} has no content"));
         }
-        fragments.push(text);
+        let baseline = element
+            .attributes
+            .get("y")
+            .ok_or("text fragment is missing its baseline")?
+            .parse::<f32>()
+            .map_err(to_string)?;
+        fragments.push(TextFragment { text, baseline });
     }
     for child in &element.children {
         if let xmltree::XMLNode::Element(child) = child {
@@ -2132,6 +2165,10 @@ fn border_color_uses_the_color_component_not_the_border_style() {
         Some("rgba(175, 47, 47, 0.2)".to_string())
     );
     assert_eq!(super::super::document::border_color("solid"), None);
+    assert_eq!(
+        super::super::document::border_color("url(missing.png) center"),
+        None
+    );
 }
 
 fn metadata_document() -> &'static str {

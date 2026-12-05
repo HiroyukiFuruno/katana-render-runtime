@@ -187,6 +187,8 @@ owned-validation-contract-check:
     {{CARGO}} metadata --locked --no-default-features --features candidate --format-version 1 --manifest-path "{{REPO_ROOT}}/scripts/html/performance-harness/Cargo.toml" > /dev/null
 
 shell-lint:
+    bash -n scripts/release/install-linux-runtime-prerequisites.sh
+    shellcheck --external-sources --source-path=SCRIPTDIR --severity=info scripts/release/install-linux-runtime-prerequisites.sh
     bash -n scripts/runtime-assets/mermaid-12.2.0-krr.pr6823.1.build.sh
     bash -n scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh
     shellcheck --external-sources --source-path=SCRIPTDIR --severity=info scripts/runtime-assets/mermaid-12.2.0-krr.pr6823.1.build.sh

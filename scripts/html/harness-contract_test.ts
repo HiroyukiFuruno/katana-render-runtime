@@ -2595,10 +2595,29 @@ describe("fixed moon quality graph and managed language scopes", () => {
       "Python Ruff + strict type check registration unavailable: scripts/html/managed.py",
     );
   });
+  const entry = "scripts/runtime-assets/mermaid-12.2.0-krr.pr6823.1.build.sh";
+  const input = "scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh";
+  const recipe = `\nshell-lint:\n    bash -n ${entry}\n    bash -n ${input}\n    shellcheck --external-sources --source-path=SCRIPTDIR --severity=info ${entry}\n`;
+  const configureShellFixture = (
+    snapshot: HarnessSnapshot,
+    recipeBody: string,
+    name: string,
+    entrySource = '# shellcheck source=mermaid-12.3.0-krr.pr6823.1.inputs.sh\nsource "$repo_root/scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh"\n',
+    extraSources: Record<string, string> = {},
+  ): void => {
+    replaceSources(snapshot, {
+      Justfile: `${snapshot.read("Justfile")}${recipeBody}`,
+      [entry]: entrySource,
+      [input]: "# inputs\n",
+      ...extraSources,
+    });
+    snapshot.declaredCode = [name];
+    snapshot.tracked.add(name);
+    snapshot.tracked.add(entry);
+    snapshot.tracked.add(input);
+  };
+
   test("Bash registration requires both syntax checks, strict ShellCheck and CI reachability", () => {
-    const entry = "scripts/runtime-assets/mermaid-12.2.0-krr.pr6823.1.build.sh";
-    const input = "scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh";
-    const recipe = `\nshell-lint:\n    bash -n ${entry}\n    bash -n ${input}\n    shellcheck --external-sources --source-path=SCRIPTDIR --severity=info ${entry}\n`;
     for (const [label, source, local, ci, name, accepted] of [
       ["valid", recipe, true, true, entry, true],
       ["source file", recipe, true, true, input, true],
@@ -2629,16 +2648,7 @@ describe("fixed moon quality graph and managed language scopes", () => {
       ["missing syntax", recipe.replace(`    bash -n ${input}\n`, ""), true, true, entry, false],
     ] as const) {
       const snapshot = moonFixture();
-      replaceSources(snapshot, {
-        Justfile: `${snapshot.read("Justfile")}${source}`,
-        [entry]:
-          '# shellcheck source=mermaid-12.3.0-krr.pr6823.1.inputs.sh\nsource "$repo_root/scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh"\n',
-        [input]: "# inputs\n",
-      });
-      snapshot.declaredCode = [name];
-      snapshot.tracked.add(name);
-      snapshot.tracked.add(entry);
-      snapshot.tracked.add(input);
+      configureShellFixture(snapshot, source, name);
       if (local) snapshot.graph.localRecipes?.add("shell-lint");
       if (ci) snapshot.graph.ciRecipes?.add("shell-lint");
       expect(
@@ -2649,28 +2659,66 @@ describe("fixed moon quality graph and managed language scopes", () => {
       ).toBe(!accepted);
     }
   });
+
+  test("Bash registration includes the shared Linux prerequisite and existing Mermaid checks", () => {
+    const runtime = "scripts/release/install-linux-runtime-prerequisites.sh";
+    const runtimeRecipe = recipe.replace(
+      "\nshell-lint:\n",
+      `\nshell-lint:\n    bash -n ${runtime}\n` +
+        `    shellcheck --external-sources --source-path=SCRIPTDIR --severity=info ${runtime}\n`,
+    );
+    const runtimeSource = { [runtime]: "#!/usr/bin/env bash\nset -euo pipefail\n" };
+    for (const [label, source, accepted] of [
+      ["valid runtime", runtimeRecipe, true],
+      ["missing runtime syntax", runtimeRecipe.replace(`    bash -n ${runtime}\n`, ""), false],
+      [
+        "weak runtime ShellCheck",
+        runtimeRecipe.replace("severity=info", "severity=warning"),
+        false,
+      ],
+      ["runtime missing recipe", "", false],
+    ] as const) {
+      const snapshot = moonFixture();
+      configureShellFixture(snapshot, source, runtime, undefined, runtimeSource);
+      if (source) {
+        snapshot.graph.localRecipes?.add("shell-lint");
+        snapshot.graph.ciRecipes?.add("shell-lint");
+      }
+      expect(
+        checkHarnessContract(snapshot).includes(
+          `Bash syntax and ShellCheck registration unavailable: ${runtime}`,
+        ),
+        label,
+      ).toBe(!accepted);
+      if (accepted) {
+        snapshot.declaredCode = [entry, input, runtime];
+        expect(
+          checkHarnessContract(snapshot).filter((error) => error.startsWith("Bash syntax")),
+        ).toEqual([]);
+      }
+    }
+    const untracked = moonFixture();
+    configureShellFixture(untracked, runtimeRecipe, runtime, undefined, runtimeSource);
+    untracked.tracked.delete(runtime);
+    untracked.graph.localRecipes?.add("shell-lint");
+    untracked.graph.ciRecipes?.add("shell-lint");
+    expect(checkHarnessContract(untracked)).toContain(
+      `Bash syntax and ShellCheck registration unavailable: ${runtime}`,
+    );
+  });
   test("Bash registration rejects missing or mismatched ShellCheck source directives", () => {
-    const entry = "scripts/runtime-assets/mermaid-12.2.0-krr.pr6823.1.build.sh";
-    const input = "scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh";
     const directive = "# shellcheck source=mermaid-12.3.0-krr.pr6823.1.inputs.sh";
     const actual =
       'source "$repo_root/scripts/runtime-assets/mermaid-12.3.0-krr.pr6823.1.inputs.sh"';
-    const recipe = `\nshell-lint:\n    bash -n ${entry}\n    bash -n ${input}\n    shellcheck --external-sources --source-path=SCRIPTDIR --severity=info ${entry}\n`;
     for (const altered of [
       "",
       "# shellcheck source=missing.sh",
       "# shellcheck source=other-existing.sh",
     ]) {
       const snapshot = moonFixture();
-      replaceSources(snapshot, {
-        Justfile: `${snapshot.read("Justfile")}${recipe}`,
-        [entry]: `${altered}\n${actual}\n`,
-        [input]: "# inputs\n",
+      configureShellFixture(snapshot, recipe, entry, `${altered}\n${actual}\n`, {
         "scripts/runtime-assets/other-existing.sh": "# other\n",
       });
-      snapshot.declaredCode = [entry];
-      snapshot.tracked.add(entry);
-      snapshot.tracked.add(input);
       snapshot.tracked.add("scripts/runtime-assets/other-existing.sh");
       snapshot.graph.localRecipes?.add("shell-lint");
       snapshot.graph.ciRecipes?.add("shell-lint");
