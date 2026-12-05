@@ -106,16 +106,20 @@ impl CssStyle {
         if attribute(attributes, "hidden").is_some() {
             style.display = Display::None;
         }
-        let Some(source) = attribute(attributes, "style") else {
-            return style;
-        };
-        style.apply_element_declarations(
-            source,
-            inherited.font_size,
-            inherited.vertical_align,
-            tag,
-        );
+        style.apply_author_declarations(attribute(attributes, "style"), inherited, tag);
         style
+    }
+
+    fn apply_author_declarations(
+        &mut self,
+        source: Option<&str>,
+        inherited: &Self,
+        tag: Option<&str>,
+    ) {
+        let Some(source) = source else {
+            return;
+        };
+        self.apply_element_declarations(source, inherited, tag);
     }
 
     fn element_defaults(&self) -> Self {
@@ -127,6 +131,7 @@ impl CssStyle {
             explicit_typography: false,
             font_feature_settings: self.font_feature_settings.clone(),
             text_spacing_trim: self.text_spacing_trim,
+            text_flow: self.text_flow,
             font_weight: self.font_weight,
             column_gap: self.font_size,
             italic: self.italic,
@@ -134,6 +139,7 @@ impl CssStyle {
             text_align: self.text_align,
             text_transform: self.text_transform,
             white_space: self.white_space,
+            text_wrap_provenance: self.text_wrap_provenance,
             allow_emergency_wrap: self.allow_emergency_wrap,
             list_style_none: self.list_style_none,
             letter_spacing: self.letter_spacing,

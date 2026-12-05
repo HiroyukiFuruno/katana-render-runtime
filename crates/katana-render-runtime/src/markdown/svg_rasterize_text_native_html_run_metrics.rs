@@ -13,22 +13,27 @@ impl RunPlan {
         shape: FontShape,
         settings: Option<&str>,
     ) -> Option<f32> {
-        self.runs.iter().try_fold(0.0, |advance, run| {
-            let width = match &run.face {
-                RunFace::Existing(id) => {
-                    cached_shaped_run_with_trim(&self.database, *id, &run.text, shape, settings)
-                }
-                RunFace::Native(selected) => shape_text_with_face_variations_with_trim(
-                    &selected.database,
-                    selected.id,
-                    &run.text,
-                    shape,
-                    settings,
-                    &selected.variations,
-                ),
-            }?;
-            Some(advance + width)
-        })
+        let run_count = self.runs.len();
+        self.runs
+            .iter()
+            .enumerate()
+            .try_fold(0.0, |advance, (index, run)| {
+                let shape = run_shape(shape, index, run_count);
+                let width = match &run.face {
+                    RunFace::Existing(id) => {
+                        cached_shaped_run_with_trim(&self.database, *id, &run.text, shape, settings)
+                    }
+                    RunFace::Native(selected) => shape_text_with_face_variations_with_trim(
+                        &selected.database,
+                        selected.id,
+                        &run.text,
+                        shape,
+                        settings,
+                        &selected.variations,
+                    ),
+                }?;
+                Some(advance + width)
+            })
     }
 
     pub(in crate::markdown::svg_rasterize) fn dx(
@@ -38,7 +43,9 @@ impl RunPlan {
         settings: Option<&str>,
     ) -> Option<Vec<f32>> {
         let mut state = TextDxState::new(count);
-        for run in &self.runs {
+        let run_count = self.runs.len();
+        for (index, run) in self.runs.iter().enumerate() {
+            let shape = run_shape(shape, index, run_count);
             match &run.face {
                 RunFace::Existing(id) => {
                     state.append_run(&self.database, *id, &run.text, shape, settings)?
@@ -49,6 +56,14 @@ impl RunPlan {
             }
         }
         state.finish()
+    }
+}
+
+fn run_shape(shape: FontShape, index: usize, run_count: usize) -> FontShape {
+    if index + 1 == run_count {
+        shape
+    } else {
+        shape.without_following_context()
     }
 }
 

@@ -4,8 +4,19 @@ use super::types::{ElementRenderContext, LayoutContext};
 
 #[path = "layout_position_context.rs"]
 mod context;
+#[path = "layout_position_intrinsic.rs"]
+mod intrinsic;
+#[path = "layout_position_intrinsic_geometry.rs"]
+mod intrinsic_geometry;
+#[cfg(test)]
+#[path = "layout_position_intrinsic_tests.rs"]
+mod intrinsic_tests;
 #[path = "layout_position_ownership.rs"]
 mod ownership;
+#[path = "layout_position_taffy.rs"]
+mod taffy;
+#[path = "layout_position_taffy_render.rs"]
+mod taffy_render;
 
 fn horizontal_position(containing: ContainingBlock, style: &CssStyle, static_x: f32) -> (f32, f32) {
     let left = style.inset_left;
@@ -114,10 +125,14 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         style: &mut CssStyle,
     ) -> f32 {
+        if let Some(bottom) = self.render_intrinsic_positioned_element(element, layout, style) {
+            return bottom;
+        }
         let (x, y, width) = self.positioned_geometry(style, (layout.x, layout.y));
         self.render_styled_element(
             element,
-            LayoutContext::new(x, y, width, style, layout.details),
+            LayoutContext::new(x, y, width, style, layout.details)
+                .with_static_flow_offset(layout.static_flow_offset.0, layout.static_flow_offset.1),
         );
         layout.y
     }

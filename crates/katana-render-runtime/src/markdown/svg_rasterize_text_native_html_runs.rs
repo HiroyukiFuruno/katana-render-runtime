@@ -5,6 +5,7 @@ use super::font::platform_fallback::actual_fallback::{
     NativeHtmlFallbackBase, NativeHtmlFallbackQuery,
 };
 use super::html_font_db_for_measured_text;
+use crate::markdown::svg_rasterize::font::platform::{PlatformFontStrategy, font_platform};
 use crate::markdown::svg_rasterize::{HtmlFontStyle, HtmlPaintFontRun, font, native_html_faces};
 use resvg::usvg::fontdb::{Database, FaceInfo, ID, Source};
 use std::{cell::OnceCell, path::Path, sync::Arc};
@@ -65,7 +66,7 @@ impl RunPlan {
     fn paint_run(&self, run: &Run) -> Option<HtmlPaintFontRun> {
         let (family, variations) = match &run.face {
             RunFace::Existing(id) => (
-                self.database.face(*id)?.families.first()?.0.clone(),
+                font_platform().paint_family(self.database.face(*id)?)?,
                 Vec::new(),
             ),
             RunFace::Native(selected) => (selected.alias.clone(), selected.variations.clone()),

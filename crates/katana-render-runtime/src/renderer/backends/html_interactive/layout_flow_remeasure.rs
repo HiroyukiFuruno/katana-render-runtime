@@ -78,13 +78,32 @@ impl HtmlLayoutRenderer {
             .iter()
             .zip(items)
             .map(|(&node, item)| {
-                let width = tree.unrounded_layout(node).size.width.max(MIN_LAYOUT_WIDTH);
-                self.measure_flow_item_height(item, width, layout, list_mode)
-                    .map(|height| {
-                        let css_style = item_style(item, layout.style, layout.width, items.len());
-                        (node, css_style, height)
-                    })
+                let (width, item_layout) = flow_measurement_layout(tree, node, layout);
+                let mut css_style = item_style(item, layout.style, layout.width, items.len());
+                if let Some(padding) = item_layout.resolved_padding {
+                    css_style.apply_resolved_padding(padding);
+                }
+                self.measure_flow_item_height(item, width, item_layout, &css_style, list_mode)
+                    .map(|height| (node, css_style, height))
             })
             .collect()
     }
+}
+
+fn flow_measurement_layout<'a>(
+    tree: &TaffyTree<()>,
+    node: taffy::tree::NodeId,
+    layout: LayoutContext<'a>,
+) -> (f32, LayoutContext<'a>) {
+    let node_layout = tree.unrounded_layout(node);
+    let padding = [
+        node_layout.padding.top,
+        node_layout.padding.right,
+        node_layout.padding.bottom,
+        node_layout.padding.left,
+    ];
+    (
+        node_layout.size.width.max(MIN_LAYOUT_WIDTH),
+        layout.with_resolved_padding(padding),
+    )
 }

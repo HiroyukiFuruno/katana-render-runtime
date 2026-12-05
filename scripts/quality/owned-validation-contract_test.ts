@@ -178,6 +178,7 @@ const playwrightMacosTestPath = "scripts/mermaid/official_raw_producer_macos_bro
 const playwrightUnitPaths = [
   "scripts/html/feature-catalog_test.ts",
   "scripts/html/chrome_badge_metrics_test.ts",
+  "scripts/html/writing_mode_geometry_browser_test.ts",
   "scripts/html/reference-capture_browser_test.ts",
   playwrightGeometryTestPath,
 ] as const;
@@ -914,10 +915,13 @@ test.each([
   for (const recipe of [
     "html-input-state-fidelity-check",
     "html-input-state-fidelity-interim-check",
+    "html-input-state-fidelity-release95-check",
     "html-dynamic-fidelity-check",
     "html-dynamic-fidelity-interim-check",
+    "html-dynamic-fidelity-release95-check",
     "html-fidelity-check",
     "html-fidelity-interim-check",
+    "html-fidelity-release95-check",
   ]) {
     const result = spawnSync("just", ["--dry-run", recipe], {
       cwd: root,
@@ -1279,18 +1283,23 @@ test.each([
   ["runner", `just ${playwrightMacosRecipe}`, "just browser-contract-test"],
   [
     "Windows just availability",
-    "      - name: Install just\n        uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just\n\n      - name: Install Chrome for the macOS official producer browser test",
-    "      - name: Install just\n        if: matrix.os != 'windows-latest'\n        uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just\n\n      - name: Install Chrome for the macOS official producer browser test",
+    "      - name: Install just\n        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
+    "      - name: Install just\n        if: matrix.os != 'windows-latest'\n        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
   ],
   [
     "unreviewed just SHA",
-    "uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just\n\n      - name: Install Chrome",
-    "uses: taiki-e/install-action@0000000000000000000000000000000000000000 # just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@0000000000000000000000000000000000000000 # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
   ],
   [
     "unpinned just action",
-    "uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just\n\n      - name: Install Chrome",
-    "uses: taiki-e/install-action@just # just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@just # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
+  ],
+  [
+    "missing just tool",
+    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n\n      - name: Install Chrome",
   ],
   [
     "missing Chrome install",
@@ -4440,6 +4449,18 @@ test.each([
   write(root, performanceManifest, source.replace(before, after));
   expect(codes(root)).toContain(`performance-harness-manifest-unverified:${performanceManifest}`);
 });
+test("standalone performance retains the verified URL version of its immutable reference", () => {
+  const root = performanceHarnessFixture();
+  const lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");
+  const updated = lock
+    .replace('name = "url"\nversion = "2.5.8"', 'name = "url"\nversion = "2.5.9"')
+    .replace(
+      "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+      "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
+    );
+  write(root, "Cargo.lock", updated);
+  expect(inspectStandalonePerformanceRoute(root).issues).toEqual([]);
+});
 test.each([
   [
     "image root lock version",
@@ -4784,6 +4805,9 @@ test.each([
   expect(codes(root)).toContain(`performance-harness-recipe-unverified:${recipe}`);
 });
 
+const inheritedCandidateFixtureVersion = "9.8.7";
+const inheritedCandidateVersionLine = `version = "${inheritedCandidateFixtureVersion}"`;
+
 function inheritedPerformanceCandidateFixture(): string {
   const root = performanceHarnessFixture();
   const actual = path.resolve(import.meta.dir, "../..");
@@ -4791,9 +4815,6 @@ function inheritedPerformanceCandidateFixture(): string {
     path.join(actual, "crates/katana-render-runtime/Cargo.toml"),
     "utf8",
   );
-  const workspace = z
-    .object({ workspace: z.object({ package: z.object({ version: z.string() }) }) })
-    .parse(Bun.TOML.parse(fs.readFileSync(path.join(actual, "Cargo.toml"), "utf8")));
   write(root, "crates/katana-render-runtime/Cargo.toml", manifest);
   write(
     root,
@@ -4801,7 +4822,7 @@ function inheritedPerformanceCandidateFixture(): string {
     `[workspace]
 members = ["crates/demo", "crates/katana-render-runtime"]
 [workspace.package]
-version = "${workspace.workspace.package.version}"
+${inheritedCandidateVersionLine}
 `,
   );
   const name = `${performanceRoot}/Cargo.lock`;
@@ -4809,17 +4830,17 @@ version = "${workspace.workspace.package.version}"
     .readFileSync(path.join(root, name), "utf8")
     .replace(
       '"katana-render-runtime 0.1.0"',
-      `"katana-render-runtime ${workspace.workspace.package.version}"`,
+      `"katana-render-runtime ${inheritedCandidateFixtureVersion}"`,
     )
     .replace(
       'name = "katana-render-runtime"\nversion = "0.1.0"',
-      `name = "katana-render-runtime"\nversion = "${workspace.workspace.package.version}"`,
+      `name = "katana-render-runtime"\n${inheritedCandidateVersionLine}`,
     );
   write(root, name, lock);
   return root;
 }
 
-test("standalone performance candidate inherits the actual root workspace package version", () => {
+test("standalone performance candidate inherits the root workspace package version", () => {
   const root = inheritedPerformanceCandidateFixture();
   const candidate = z
     .object({ package: z.object({ version: z.object({ workspace: z.literal(true) }) }) })
@@ -4853,9 +4874,14 @@ test.each([
     "version.workspace = true",
     'version.workspace = true\nworkspace = "../../../outside"',
   ],
-  ["missing inherited version", "Cargo.toml", '[workspace.package]\nversion = "0.4.24"', ""],
-  ["fake inherited version", "Cargo.toml", 'version = "0.4.24"', 'version = "fake"'],
-  ["nonstring inherited version", "Cargo.toml", 'version = "0.4.24"', "version = 424"],
+  [
+    "missing inherited version",
+    "Cargo.toml",
+    `[workspace.package]\n${inheritedCandidateVersionLine}`,
+    "",
+  ],
+  ["fake inherited version", "Cargo.toml", inheritedCandidateVersionLine, 'version = "fake"'],
+  ["nonstring inherited version", "Cargo.toml", inheritedCandidateVersionLine, "version = 424"],
   ["missing member", "Cargo.toml", ', "crates/katana-render-runtime"', ""],
 ])("standalone inherited candidate rejects %s", (_kind, name, before, after) => {
   const root = inheritedPerformanceCandidateFixture();
@@ -4873,7 +4899,7 @@ test.each(["excluded member", "candidate workspace", "intermediate workspace", "
       write(
         root,
         "Cargo.toml",
-        '[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\nexclude = ["crates/katana-render-runtime"]\n[workspace.package]\nversion = "0.4.24"\n',
+        `[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\nexclude = ["crates/katana-render-runtime"]\n[workspace.package]\n${inheritedCandidateVersionLine}\n`,
       );
     else if (kind === "candidate workspace")
       write(
@@ -4886,7 +4912,7 @@ test.each(["excluded member", "candidate workspace", "intermediate workspace", "
       write(
         root,
         "Cargo.toml",
-        '[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\n[workspace.package]\nversion = "0.4.25"\n',
+        '[workspace]\nmembers = ["crates/demo", "crates/katana-render-runtime"]\n[workspace.package]\nversion = "9.8.8"\n',
       );
     track(root);
     expect(codes(root)).toContain(

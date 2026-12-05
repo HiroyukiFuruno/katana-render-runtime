@@ -271,7 +271,7 @@ fn macos_hiragino_faces_use_chrome_css_weight_mapping() -> Result<(), String> {
         needs_unicode_fallback: false,
     };
     let database = build_html_font_db(&request);
-    for (post_script_name, expected) in [("HiraginoSans-W3", 400), ("HiraginoSans-W6", 700)] {
+    for (post_script_name, expected) in [("HiraginoSans-W4", 400), ("HiraginoSans-W7", 700)] {
         let face = database
             .faces()
             .find(|face| face.post_script_name == post_script_name)

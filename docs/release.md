@@ -40,7 +40,7 @@ GitHub のブランチ保護（branch protection）では、少なくとも次�
 
 macOSのCIではApple Siliconの `macos-latest` を使う。ローカルのmacOSがCIと同じメジャーか1つ先で、同じPR・ベース・候補コミットの証跡が検証を通過した場合、CIは該当するmacOS検査を省略できる。証跡が有効でない場合はCIで検査する。
 
-v0.4.24のHTMLでは、macOS 26のCIで固定Chromium観測器が描画済み書体のフェイスを特定できない場合がある。[同じ条件を使ったCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/46114338296) で、フォントファイルのSHA-256を取得した20件のうち4件で確認した。macOS 27のApple Siliconで全84条件の画像が90点以上かつ出力フォントが一致し、同じPR・ベース・候補に対応する有効な保守者証跡がある場合に限り、macOS 26のCIでその結果を使う。証跡の取得や照合に失敗した場合はCIで同じ84条件を実行する。この証跡は暫定版の描画・書体判定に使い、後続版の時間・メモリ測定には使わない。
+v0.4.24と、HTML性能をIssue #106へ延期したv0.4.25では、macOS 26のCIで固定Chromium観測器が描画済み書体のフェイスを特定できない場合がある。[v0.4.24のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/46114338296) と [v0.4.25のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/47511783607) では、フォントファイルのSHA-256を取得した20件のうち4件で確認した。macOS 27のApple Siliconで全84条件の画像が90点以上かつ出力フォントが一致し、同じPR・ベース・候補に対応する有効な保守者証跡がある場合に限り、macOS 26のCIでその結果を使う。証跡の取得や照合に失敗した場合はCIで同じ84条件を実行する。この証跡は暫定版の描画・書体判定に使い、後続版の時間・メモリ測定には使わない。v0.4.25の95点検証は別途必須とする。
 
 ## リリース前検査
 
@@ -61,6 +61,20 @@ Ubuntu CIはruntime asset script test、automation contract test、runtime packa
 - `Cargo.toml` の版番号（version）と branch 版番号（branch version）の一致
 - 作業領域（workspace）内部依存の版番号（version）一致
 - `katana-render-runtime-cli` の梱包（package）収録対象確認
+
+### Windowsで失敗したテストの限定再実行
+
+Windows固有の失敗を修正した場合は、バージョン付きリリースPRの完全検査を再開する前に、既存の `release/verify` で該当テストの実行結果を回収する。
+
+1. 失敗したWindowsジョブから、候補のコミットSHA、実行したテストの完全名、件数、失敗理由を記録する。修正候補の整形と構造検査を通し、修正をコミットする。
+2. `release/verify` の `.github/workflows/test-and-build.yml` で、Windows用の候補SHAをcheckoutと検証ステップの両方に設定する。候補がローカルにしかない場合は、`release/verify` で `git merge -s ours --no-ff --no-commit <候補SHA>` を使い、手動ワークフローのツリーを保ったまま候補を祖先に含める。差分を確認してコミットし、手動検証ブランチだけを通常pushする。
+3. `CI` を `release/verify` で手動実行し、`verify_platform=windows` と `verify_filter` に完全名の式を渡す。複数件は `test(=完全名1) | test(=完全名2)` の形で指定する。
+4. `Verify the pinned manual release candidate` のSHAと `Run selected native tests` の個別結果・実行件数・終了状態を照合する。0件や対象不足の場合はフィルターを直す。全対象が成功したら、修正を含む最終コミットで正式な3 OSの必須検査へ進む。
+
+```bash
+rtk proxy gh workflow run test-and-build.yml --ref release/verify \
+  -f verify_platform=windows -f "verify_filter=${NEXTTEST_FILTER}"
+```
 
 ## 依存更新の実行メモ
 

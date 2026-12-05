@@ -192,6 +192,19 @@ class DraftCiContractTest(unittest.TestCase):
             matrix.index("uses: actions/checkout@"),
         )
 
+    def test_ready_pr_review_gate_precedes_full_static_quality(self) -> None:
+        workflow = (ROOT / self.ci_path).read_text(encoding="utf-8")
+        static = workflow[workflow.index("  static-quality:") : workflow.index("\n  test:")]
+        self.assertIn("full_check_admission.py --verify-ready-pr-review", static)
+        self.assertLess(
+            static.index("full_check_admission.py --verify-ready-pr-review"),
+            static.index("full_check_admission.py --run-preflight"),
+        )
+        self.assertLess(
+            static.index("full_check_admission.py --run-source-static"),
+            static.index("Revalidate admitted source after static checks"),
+        )
+
     def test_evidence_and_preflight_truth_table_gates_draft_and_release_eligibility(self) -> None:
         draft_events = ("opened", "synchronize", "converted_to_draft")
         ready_events = ("opened", "synchronize", "reopened", "ready_for_review")

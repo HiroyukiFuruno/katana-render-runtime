@@ -160,17 +160,18 @@ fn shaped_runs_advance(
 }
 
 #[path = "svg_rasterize_text_shaping_font_runs.rs"]
-mod font_runs;
+pub(super) mod font_runs;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_text_native_html_runs.rs"]
 mod native_html_runs;
 use font_runs::advance_runs;
+#[cfg(test)]
 pub(super) use font_runs::html_text_font_runs;
 #[cfg(target_os = "macos")]
 pub(super) use native_html_runs::RunPlan as NativeHtmlRunPlan;
 
 #[path = "svg_rasterize_text_harfrust.rs"]
-mod harfrust;
+pub(super) mod harfrust;
 #[cfg(test)]
 #[path = "svg_rasterize_text_shaping_test_font_data.rs"]
 pub(super) mod test_font_data;

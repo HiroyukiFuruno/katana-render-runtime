@@ -9,6 +9,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[path = "svg_rasterize_html_glyph_paint_capture_selection_tests.rs"]
+mod selection_tests;
 #[path = "svg_rasterize_html_glyph_paint_capture_source_tests.rs"]
 mod source_tests;
 

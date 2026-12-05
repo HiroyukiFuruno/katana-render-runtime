@@ -1,7 +1,9 @@
 #[cfg(test)]
 mod tests {
     use crate::renderer::backends::html_interactive::style::CssOverflow;
-    use crate::renderer::backends::html_interactive::style::{CssFloat, CssPosition, CssStyle};
+    use crate::renderer::backends::html_interactive::style::{
+        CssClear, CssFloat, CssPosition, CssStyle,
+    };
 
     const DEFAULT_BORDER_WIDTH: f32 = 4.0;
     const DEFAULT_ROTATION_DEGREES: f32 = 90.0;
@@ -140,6 +142,47 @@ mod tests {
         assert_eq!(style.float, CssFloat::Right);
         style.apply("float", "none");
         assert_eq!(style.float, CssFloat::None);
+    }
+
+    #[test]
+    fn clear_declarations_accept_sides_and_keep_invalid_values() {
+        let mut style = CssStyle::browser_default();
+        style.apply("clear", "left");
+        assert_eq!(style.clear, CssClear::Left);
+        assert_eq!(CssStyle::from_attributes(&[], &style).clear, CssClear::None);
+
+        style.apply("clear", "both");
+        assert_eq!(style.clear, CssClear::Both);
+        style.apply("clear", "invalid");
+        assert_eq!(style.clear, CssClear::Both);
+        style.apply("clear", "none");
+        assert_eq!(style.clear, CssClear::None);
+
+        style.apply("clear", "both");
+        style.apply("clear", "revert");
+        assert_eq!(style.clear, CssClear::None);
+        style.apply("clear", "both");
+        style.apply("clear", "revert-layer");
+        assert_eq!(style.clear, CssClear::None);
+    }
+
+    #[test]
+    fn clear_cascade_resets_or_inherits_without_leaking_to_children() {
+        let mut parent = CssStyle::browser_default();
+        parent.apply("clear", "left");
+        let inherit =
+            CssStyle::from_attributes(&[("style".into(), "clear:inherit".into())], &parent);
+        let initial =
+            CssStyle::from_attributes(&[("style".into(), "clear:initial".into())], &parent);
+        let unset = CssStyle::from_attributes(&[("style".into(), "clear:unset".into())], &parent);
+
+        assert_eq!(inherit.clear, CssClear::Left);
+        assert_eq!(initial.clear, CssClear::None);
+        assert_eq!(unset.clear, CssClear::None);
+        assert_eq!(
+            CssStyle::from_attributes(&[], &parent).clear,
+            CssClear::None
+        );
     }
 
     #[test]

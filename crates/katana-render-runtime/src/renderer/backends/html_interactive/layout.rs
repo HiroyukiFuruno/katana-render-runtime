@@ -21,6 +21,7 @@ pub(super) struct HtmlLayoutRenderer {
     pub(super) element_boxes: Vec<ElementBox>,
     pub(super) anchor_positions: HashMap<String, f32>,
     pub(super) input_values: HashMap<u64, String>,
+    pub(super) input_author_frame_sources: HashMap<u64, String>,
     pub(super) focused_input: Option<u64>,
     pub(super) layout_error: Option<String>,
     pub(super) viewport_height: f32,
@@ -36,7 +37,14 @@ pub(super) struct HtmlLayoutRenderer {
     pub(super) deferred_axis_clips: Vec<DeferredAxisClip>,
     pub(super) next_paint_order: u64,
     pub(super) flow_measurements: Rc<RefCell<FlowMeasurementCache>>,
+    pub(super) premeasured_auto_container_heights: Vec<PremeasuredAutoContainerHeight>,
     pub(super) font_markup_cache: super::layout_paint::paint_text::FontMarkupCache,
+}
+
+pub(super) struct PremeasuredAutoContainerHeight {
+    pub(super) owner_node_id: u64,
+    pub(super) box_width: f32,
+    pub(super) height: Option<f32>,
 }
 
 pub(super) struct DeferredPaint {
@@ -80,6 +88,7 @@ pub(super) struct LayoutOwnership {
     pub(super) paint_contexts: Vec<StackingPaintContext>,
     pub(super) inline_fragment_owners: Vec<u64>,
     pub(super) element_box_indices: HashMap<u64, usize>,
+    pub(super) static_flow_offsets: Vec<(f32, f32)>,
 }
 
 impl HtmlLayoutRenderer {

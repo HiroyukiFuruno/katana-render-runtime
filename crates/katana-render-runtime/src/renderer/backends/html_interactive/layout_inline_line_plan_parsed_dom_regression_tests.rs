@@ -14,6 +14,7 @@ fn parsed_smaller_inline_font_keeps_parent_line_strut() -> Result<(), String> {
     let mut inherited = CssStyle::browser_default();
     inherited.font_size = 16.0;
     inherited.line_height = 24.0;
+    inherited.normal_line_height = false;
     let HtmlDocumentNode::Element {
         tag, attributes, ..
     } = span

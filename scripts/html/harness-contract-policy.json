@@ -88,7 +88,8 @@
       "source": "scripts/release/html_fidelity_policy.py",
       "recipes": [
         "html-fidelity-check",
-        "html-fidelity-interim-check"
+        "html-fidelity-interim-check",
+        "html-fidelity-release95-check"
       ]
     }
   }

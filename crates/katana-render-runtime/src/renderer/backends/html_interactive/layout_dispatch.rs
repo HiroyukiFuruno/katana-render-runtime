@@ -53,14 +53,7 @@ impl HtmlLayoutRenderer {
         children: &[HtmlDocumentNode],
         layout: LayoutContext<'_>,
     ) -> f32 {
-        self.render_container(
-            children,
-            layout.x,
-            layout.y,
-            layout.width,
-            layout.style,
-            layout.details,
-        )
+        self.render_container_with_list_markers(children, layout, None)
     }
 
     fn render_viewport_container(
@@ -154,7 +147,14 @@ impl HtmlLayoutRenderer {
         children: &[HtmlDocumentNode],
         layout: LayoutContext<'_>,
     ) -> f32 {
-        self.render_table(children, layout.x, layout.y, layout.width, layout.style)
+        self.render_table(
+            children,
+            layout.x,
+            layout.y,
+            layout.width,
+            layout.style,
+            layout.static_flow_offset,
+        )
     }
 
     fn render_rule_element(&mut self, layout: LayoutContext<'_>) -> f32 {

@@ -1,10 +1,10 @@
 #[path = "style_declaration_border.rs"]
 mod declaration_border;
 
-use super::super::rotation::css_rotation_degrees;
+use super::super::rotation::{css_identity_transform, css_rotation_degrees};
 use crate::renderer::backends::html_interactive::style::value::{css_line_height, css_number};
 use crate::renderer::backends::html_interactive::style::{
-    CssFloat, CssPosition, CssStyle, CssVerticalAlign, normalized_property_name,
+    CssClear, CssFloat, CssPosition, CssStyle, CssVerticalAlign, normalized_property_name,
 };
 
 impl CssStyle {
@@ -21,6 +21,12 @@ impl CssStyle {
     }
 
     pub(crate) fn apply(&mut self, name: &str, value: &str) {
+        if self.apply_text_flow_declaration(name, value) {
+            return;
+        }
+        if self.apply_outline_declaration(name, value) {
+            return;
+        }
         if self.apply_border_declaration(name, value) {
             return;
         }
@@ -35,6 +41,7 @@ impl CssStyle {
             }
             "position" => self.apply_position(value),
             "float" => self.apply_float(value),
+            "clear" => self.apply_clear(value, CssClear::None),
             "appearance" | "-webkit-appearance" => self.apply_appearance(value),
             "transform" | "-webkit-transform" => self.apply_transform(value),
             "z-index" => self.apply_z_index(value),
@@ -68,6 +75,7 @@ impl CssStyle {
             && opacity.is_finite()
         {
             self.opacity = opacity.clamp(0.0, 1.0);
+            self.explicit_opacity = true;
         }
     }
 
@@ -102,6 +110,22 @@ impl CssStyle {
         };
     }
 
+    pub(in crate::renderer::backends::html_interactive) fn apply_clear(
+        &mut self,
+        value: &str,
+        inherited: CssClear,
+    ) {
+        self.clear = match value.trim().to_ascii_lowercase().as_str() {
+            "none" => CssClear::None,
+            "left" => CssClear::Left,
+            "right" => CssClear::Right,
+            "both" => CssClear::Both,
+            "inherit" => inherited,
+            "initial" | "unset" | "revert" | "revert-layer" => CssClear::None,
+            _ => self.clear,
+        };
+    }
+
     fn apply_appearance(&mut self, value: &str) {
         self.appearance_none = match value.trim().to_ascii_lowercase().as_str() {
             "none" => true,
@@ -117,6 +141,9 @@ impl CssStyle {
             self.has_transform = false;
         } else if let Some(rotation) = css_rotation_degrees(value) {
             self.rotation_degrees = rotation;
+            self.has_transform = true;
+        } else if css_identity_transform(value) {
+            self.rotation_degrees = 0.0;
             self.has_transform = true;
         }
     }
@@ -165,7 +192,7 @@ impl CssStyle {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::rotation::css_rotation_degrees;
+    use super::super::super::rotation::{css_identity_transform, css_rotation_degrees};
     use crate::renderer::backends::html_interactive::style::CssStyle;
 
     #[test]
@@ -190,6 +217,31 @@ mod tests {
     }
 
     #[test]
+    fn identity_translate_establishes_a_fixed_containing_block_without_rotation() {
+        let mut style = CssStyle::browser_default();
+
+        style.apply("transform", "translateX(0)");
+
+        assert!(style.has_transform);
+        assert_eq!(style.rotation_degrees, 0.0);
+
+        let mut invalid = CssStyle::browser_default();
+        invalid.apply("transform", "translateZ(0%)");
+        assert!(!invalid.has_transform);
+    }
+
+    #[test]
+    fn identity_translate_parser_accepts_only_valid_zero_translations() {
+        assert!(css_identity_transform("translateZ(0px)"));
+        assert!(css_identity_transform("translateX(0%)"));
+        assert!(css_identity_transform("TRANSLATEY(0)"));
+        assert!(!css_identity_transform("translateZ(0%)"));
+        assert!(!css_identity_transform("translateX (0)"));
+        assert!(!css_identity_transform("translateX(1px)"));
+        assert!(!css_identity_transform("translateX(invalid)"));
+    }
+
+    #[test]
     fn invalid_appearance_and_rotation_units_preserve_state() {
         let mut style = CssStyle::browser_default();
         style.appearance_none = true;
@@ -210,6 +262,52 @@ mod tests {
 
         assert_eq!(style.line_height, original_line_height);
         assert_eq!(style.line_height_factor, original_line_height_factor);
+    }
+
+    #[test]
+    fn invalid_color_preserves_the_previous_valid_color() {
+        let mut style = CssStyle::browser_default();
+
+        style.apply("color", "#123456");
+        style.apply("color", "invalid");
+
+        assert_eq!(style.color, "#123456");
+        assert!(style.explicit_color);
+
+        style.apply("color", "transparent");
+        assert_eq!(style.color, "transparent");
+
+        style.apply("color", "currentColor");
+        assert_eq!(style.color, "currentColor");
+    }
+
+    #[test]
+    fn inherited_color_values_keep_the_parent_used_color_explicit() {
+        let mut parent = CssStyle::browser_default();
+        parent.color = "#cc0000".to_string();
+        for value in ["inherit", "unset", "currentColor"] {
+            let style = CssStyle::from_element(
+                "a",
+                &[("style".to_string(), format!("color:{value}"))],
+                &parent,
+            );
+            assert_eq!(style.color, "#cc0000", "{value}");
+            assert!(style.explicit_color, "{value}");
+        }
+    }
+
+    #[test]
+    fn initial_color_is_explicit_black_instead_of_the_parent_color() {
+        let mut parent = CssStyle::browser_default();
+        parent.color = "#cc0000".to_string();
+        let style = CssStyle::from_element(
+            "a",
+            &[("style".to_string(), "color:initial".to_string())],
+            &parent,
+        );
+
+        assert_eq!(style.color, "#000000");
+        assert!(style.explicit_color);
     }
 
     #[test]

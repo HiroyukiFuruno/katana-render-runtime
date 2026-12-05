@@ -25,8 +25,7 @@ impl CssStyle {
             "h5" => self.apply_heading(H5_FONT_SCALE, H5_MARGIN_SCALE),
             "h6" => self.apply_heading(H6_FONT_SCALE, H6_MARGIN_SCALE),
             "p" => {
-                self.margin_top = self.font_size;
-                self.margin_bottom = self.font_size;
+                self.set_block_margins(self.font_size);
             }
             "b" | "strong" | "th" => self.font_weight = FONT_WEIGHT_BOLD,
             "small" => self.apply_relative_font_size(false),
@@ -59,8 +58,7 @@ impl CssStyle {
             "h5" => self.set_heading_margin(H5_MARGIN_SCALE),
             "h6" => self.set_heading_margin(H6_MARGIN_SCALE),
             "p" => {
-                self.margin_top = self.font_size;
-                self.margin_bottom = self.font_size;
+                self.set_block_margins(self.font_size);
             }
             _ => {}
         }
@@ -74,8 +72,16 @@ impl CssStyle {
 
     fn set_heading_margin(&mut self, margin_scale: f32) {
         let margin = self.font_size * margin_scale;
-        self.margin_top = margin;
-        self.margin_bottom = margin;
+        self.set_block_margins(margin);
+    }
+
+    fn set_block_margins(&mut self, margin: f32) {
+        use super::CssWritingMode;
+        let vertical = self.text_flow.writing_mode != CssWritingMode::HorizontalTb;
+        self.margin_top = if vertical { 0.0 } else { margin };
+        self.margin_bottom = self.margin_top;
+        self.margin_left = if vertical { margin } else { 0.0 };
+        self.margin_right = self.margin_left;
     }
 }
 

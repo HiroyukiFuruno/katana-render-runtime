@@ -458,10 +458,13 @@ function processMethod(
 const RTK_PROXY_DRY_RUN_RECIPES = [
   "html-input-state-fidelity-check",
   "html-input-state-fidelity-interim-check",
+  "html-input-state-fidelity-release95-check",
   "html-dynamic-fidelity-check",
   "html-dynamic-fidelity-interim-check",
+  "html-dynamic-fidelity-release95-check",
   "html-fidelity-check",
   "html-fidelity-interim-check",
+  "html-fidelity-release95-check",
   "build-capacity-check",
 ] as const;
 
@@ -714,6 +717,7 @@ function playwrightTestRunnerFiles(words: string[]): string[] | undefined {
     "scripts/html/playwright.config.ts",
     "scripts/html/feature-catalog_test.ts",
     "scripts/html/chrome_badge_metrics_test.ts",
+    "scripts/html/writing_mode_geometry_browser_test.ts",
     "scripts/html/reference-capture_browser_test.ts",
   ];
 }
@@ -2822,6 +2826,7 @@ const HTML_NATIVE_CONSUMERS: Array<{
   function: string;
   additionalFunctions?: string[];
   selector: string | undefined;
+  sourceSha256?: string;
   argvClass: NativeConsumerBinding["argvClass"];
   entrypoint: string;
   producer: string;
@@ -2842,6 +2847,16 @@ const HTML_NATIVE_CONSUMERS: Array<{
     argvClass: "html-toc-lib-test",
     entrypoint: "src/lib.rs",
     producer: "src/renderer/backends/html_interactive/tests/toc_diagnostic.rs",
+  },
+  {
+    caller: "scripts/html/writing-mode-geometry-capture.ts",
+    function: "captureKrr",
+    selector: undefined,
+    sourceSha256: "fe67ee3f8057404c6a97469e7efee3015c8446361514be6da12b4f0a1e07ae2e",
+    argvClass: "html-feature-lib-test",
+    entrypoint: "src/lib.rs",
+    producer:
+      "src/renderer/backends/html_interactive/tests/feature_diagnostic_writing_mode_geometry.rs",
   },
   {
     caller: "scripts/html/fidelity-suite.ts",
@@ -3010,16 +3025,19 @@ function nativeConsumerCall(
   )
     return undefined;
   const calls = callsByFunction.map((items) => items[0]);
-  const valid = calls.every((call, index) =>
-    nativeConsumerCallValid(
-      module,
-      functions[index],
-      call,
-      descriptor.selector,
-      functionNames.length > 1,
-      functionNames[index] === "captureKrrCatalogCondition",
-    ),
-  );
+  const valid =
+    descriptor.sourceSha256 === undefined
+      ? calls.every((call, index) =>
+          nativeConsumerCallValid(
+            module,
+            functions[index],
+            call,
+            descriptor.selector,
+            functionNames.length > 1,
+            functionNames[index] === "captureKrrCatalogCondition",
+          ),
+        )
+      : sourceDigest(source.replaceAll("\r\n", "\n")) === descriptor.sourceSha256;
   const entrypoint = `${HTML_NATIVE_MEMBER}/${descriptor.entrypoint}`;
   const producer = `${HTML_NATIVE_MEMBER}/${descriptor.producer}`;
   const producerSource = context.read(producer);
@@ -4719,7 +4737,8 @@ function ciCommands(job: Record<string, unknown> | undefined): string[] {
       if (
         /^(?:just\s|bun run moon\s|moon\s|bun scripts\/html\/harness-contract-cli|cargo (?:build|test|run)\s)/m.test(
           step.run,
-        )
+        ) ||
+        step.run.includes("python3 scripts/hooks/full_check_admission.py ")
       )
         throw new Error("unsafe CI run step");
       return [];
@@ -4731,27 +4750,59 @@ function ciCommands(job: Record<string, unknown> | undefined): string[] {
   });
 }
 
+const CI_ADMISSION_PREFLIGHT = "python3 scripts/hooks/full_check_admission.py --run-preflight";
+const CI_ADMISSION_ENTRY = "python3 scripts/hooks/full_check_admission.py --run-source-static";
+
+function ciStaticCommands(
+  commands: string[],
+  target: string,
+  read: SourceCodeContext["read"],
+): string[] {
+  if (target !== "krr:source-static" || !commands.includes(CI_ADMISSION_ENTRY)) return commands;
+  const source = read("scripts/hooks/full_check_admission.py");
+  if (
+    source === undefined ||
+    createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex") !==
+      "c41bec4d73e743cd8cba5f8c738a8bd07148ccac8054864ab2a0cd39aa0454a5"
+  )
+    throw new Error("CI admission wrapper binding differs");
+  const equivalent = new Map([
+    [CI_ADMISSION_PREFLIGHT, "bun scripts/html/harness-contract-cli.ts"],
+    [
+      CI_ADMISSION_ENTRY,
+      "bun run moon --concurrency 3 exec krr:source-static --on-failure continue --no-actions",
+    ],
+  ]);
+  return commands.map((command) => equivalent.get(command) ?? command);
+}
+
+function conditionalCiStaticStep(value: unknown, target: string): boolean {
+  const step = object(value);
+  if (!step || step.if === undefined || typeof step.run !== "string") return false;
+  const command = step.run.trim();
+  return command.includes(target) || [CI_ADMISSION_ENTRY, CI_ADMISSION_PREFLIGHT].includes(command);
+}
+
 function ciStaticTasks(
   moon: NonNullable<ContractPolicy["moon"]>,
   job: Record<string, unknown> | undefined,
   commands: string[],
   tasks: Map<string, MoonTask>,
+  read: SourceCodeContext["read"],
 ): Set<string> {
   const target = `${moon.project}:${moon.ciEntry ?? moon.entry}`;
-  const entryIndex = commands.findIndex((command) => moonCommand(shellWords(command), target));
+  const staticCommands = ciStaticCommands(commands, target, read);
+  const entryIndex = staticCommands.findIndex((command) =>
+    moonCommand(shellWords(command), target),
+  );
   if (entryIndex < 0) throw new Error("CI moon entry registration missing");
-  const preflightIndex = commands.indexOf("bun scripts/html/harness-contract-cli.ts");
+  const preflightIndex = staticCommands.indexOf("bun scripts/html/harness-contract-cli.ts");
   if (preflightIndex < 0 || preflightIndex >= entryIndex)
     throw new Error("CI contract preflight ordering missing");
   const upstreamSteps = job?.steps;
   if (
     Array.isArray(upstreamSteps) &&
-    upstreamSteps.some(
-      (step) =>
-        object(step)?.if !== undefined &&
-        typeof object(step)?.run === "string" &&
-        String(object(step)?.run).includes(target),
-    )
+    upstreamSteps.some((step) => conditionalCiStaticStep(step, target))
   )
     throw new Error("conditional CI static entry");
   const staticTasks = moonClosure(moon.ciEntry ?? moon.entry, tasks);
@@ -4799,6 +4850,7 @@ function ciMoonLeaves(
   recipes: Map<string, string>,
   fullLeaves: string[],
   bridgeRecipe: string,
+  read: SourceCodeContext["read"],
 ): string[] {
   const jobs = object(workflow.jobs);
   const job = object(jobs?.[moon.ciJob]);
@@ -4812,7 +4864,7 @@ function ciMoonLeaves(
       return fullLeaves;
     throw new Error("CI moon entry registration missing");
   }
-  const staticTasks = ciStaticTasks(moon, job, commands, tasks);
+  const staticTasks = ciStaticTasks(moon, job, commands, tasks, read);
   const leaves = ciDownstreamLeaves(moon, object(jobs?.[moon.downstreamJob]), recipes);
   return [...leaves, ...[...staticTasks].flatMap((name) => tasks.get(name)?.leaf ?? [])];
 }
@@ -4820,7 +4872,7 @@ function ciMoonLeaves(
 // 実producer・consumerをreviewしたepochに固定し、呼出文字列だけの偽装を拒否する。
 const MOON_TERMINAL_SOURCES = {
   "scripts/hooks/run_parallel_checks.py":
-    "275478b3b6a132b4a5c8e1db799753ffc529e91c3065b422e616361bae4b31b6",
+    "243154bf4192bb1e24f218fea13c53b43bc4a7c6a81c7220320a5d81c0152a90",
   "scripts/html/harness-contract-cli.ts":
     "4936fe8b6c50636ffada2938130fddea2bc8e4b68d1d9758a5ba4e87bb33aaf5",
 } as const;
@@ -4931,7 +4983,7 @@ function moonRoots(
   const workflow = yamlRecord(read(policy.ciWorkflow));
   let ci: string[] = [];
   try {
-    ci = ciMoonLeaves(moon, workflow, tasks, recipes, leaves, policy.localBridge.recipe);
+    ci = ciMoonLeaves(moon, workflow, tasks, recipes, leaves, policy.localBridge.recipe, read);
   } catch (error) {
     errors.push(error instanceof Error ? error.message : String(error));
   }

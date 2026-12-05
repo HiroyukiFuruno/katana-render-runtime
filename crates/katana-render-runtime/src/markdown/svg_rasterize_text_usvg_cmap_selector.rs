@@ -54,17 +54,7 @@ pub(in super::super) fn html_font_selector() -> usvg::FontSelectionFn<'static> {
 fn select_font_case_insensitively(font: &usvg::Font, database: &fontdb::Database) -> Option<ID> {
     for family in font.families() {
         let selected = match family {
-            usvg::FontFamily::Named(requested) => {
-                let exact = fontdb::Family::Name(requested);
-                query_family(font, database, &exact).or_else(|| {
-                    let folded_name = database
-                        .faces()
-                        .flat_map(|face| face.families.iter())
-                        .find(|(name, _)| name.eq_ignore_ascii_case(requested))
-                        .map(|(name, _)| name.as_str())?;
-                    query_family(font, database, &fontdb::Family::Name(folded_name))
-                })
-            }
+            usvg::FontFamily::Named(requested) => select_named_family(font, database, requested),
             usvg::FontFamily::Serif => query_family(font, database, &fontdb::Family::Serif),
             usvg::FontFamily::SansSerif => query_family(font, database, &fontdb::Family::SansSerif),
             usvg::FontFamily::Cursive => query_family(font, database, &fontdb::Family::Cursive),
@@ -76,6 +66,37 @@ fn select_font_case_insensitively(font: &usvg::Font, database: &fontdb::Database
         }
     }
     query_family(font, database, &fontdb::Family::Serif)
+}
+
+fn select_named_family(
+    font: &usvg::Font,
+    database: &fontdb::Database,
+    requested: &str,
+) -> Option<ID> {
+    let selection = query_family(font, database, &fontdb::Family::Name(requested)).or_else(|| {
+        let folded_name = database
+            .faces()
+            .flat_map(|face| face.families.iter())
+            .find(|(name, _)| name.eq_ignore_ascii_case(requested))?
+            .0
+            .as_str();
+        query_family(font, database, &fontdb::Family::Name(folded_name))
+    });
+    #[cfg(target_os = "linux")]
+    let selection = selection.or_else(|| select_compatible_linux_family(font, database, requested));
+    selection
+}
+
+#[cfg(target_os = "linux")]
+fn select_compatible_linux_family(
+    font: &usvg::Font,
+    database: &fontdb::Database,
+    requested: &str,
+) -> Option<ID> {
+    use crate::markdown::svg_rasterize::font::platform::{PlatformFontStrategy, font_platform};
+
+    let family = font_platform().compatible_named_family(requested)?;
+    query_family(font, database, &fontdb::Family::Name(family))
 }
 
 fn query_family(

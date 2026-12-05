@@ -4,6 +4,8 @@ mod border_properties;
 mod border_side;
 #[path = "style_border_values.rs"]
 mod border_values;
+#[path = "style_border_inheritance.rs"]
+mod inheritance;
 
 use super::CssStyle;
 
@@ -22,6 +24,18 @@ mod tests {
         style.apply_border_color("blue");
         assert_eq!(style.border.as_deref(), Some("blue"));
         assert!(style.border_top_color.is_none());
+    }
+
+    #[test]
+    fn border_color_expands_one_to_four_valid_colors() {
+        let mut style = CssStyle::browser_default();
+
+        style.apply_border_color("red blue green yellow");
+
+        assert_eq!(style.border.as_deref(), Some("red"));
+        assert_eq!(style.border_right_color.as_deref(), Some("blue"));
+        assert_eq!(style.border_bottom_color.as_deref(), Some("green"));
+        assert_eq!(style.border_left_color.as_deref(), Some("yellow"));
     }
 
     #[test]

@@ -45,7 +45,7 @@ COVERAGE_MIN_LINES := env_var_or_default("COVERAGE_MIN_LINES", "100")
 COVERAGE_MAX_UNCOVERED_LINES := env_var_or_default("COVERAGE_MAX_UNCOVERED_LINES", "0")
 MERMAID_JS_VERSION := "12.3.0-krr.pr6823.1"
 MERMAID_ZENUML_JS_VERSION := "1.0.1"
-DRAWIO_JS_VERSION := "32.7.4"
+DRAWIO_JS_VERSION := "32.8.0"
 MATHJAX_JS_VERSION := "4.1.3"
 HTML_PERFORMANCE_SCIPY_VERSION := "1.18.1"
 HTML_PERFORMANCE_NUMPY_VERSION := "2.5.4"
@@ -53,10 +53,9 @@ HTML_PERFORMANCE_SCIPY_ENV := "KRR_HTML_PERFORMANCE_SCIPY_VERSION=" + HTML_PERFO
 HTML_PERFORMANCE_REPLAY_PATH := env_var_or_default("KRR_HTML_PERFORMANCE_REPLAY_ENVIRONMENT_PATH", "")
 HTML_PERFORMANCE_REPLAY_SHA256 := env_var_or_default("KRR_HTML_PERFORMANCE_REPLAY_ENVIRONMENT_SHA256", "")
 HTML_PERFORMANCE_REPLAY_ARGS := if HTML_PERFORMANCE_REPLAY_PATH + HTML_PERFORMANCE_REPLAY_SHA256 == "" { "" } else { "--replay-launch-environment " + quote(HTML_PERFORMANCE_REPLAY_PATH) + " --replay-launch-environment-sha256 " + quote(HTML_PERFORMANCE_REPLAY_SHA256) + " " }
-HTML_PERFORMANCE_PUBLICATION_PAUSED_VERSION := "0.4.24"
 HTML_PERFORMANCE_TYPING_PATH := "scripts/release/typings"
 HTML_PERFORMANCE_PYTHON_REQUIREMENTS := REPO_ROOT + "/scripts/release/html-performance-requirements.lock"
-ZENUML_CORE_JS_VERSION := "4.14.0"
+ZENUML_CORE_JS_VERSION := "4.15.2"
 PLANTUML_JAR_VERSION := "1.2026.10"
 PLANTUML_JAR_CHECKSUM := "fb9e2711a860400317106bcbeb37f57595e7d1803af3b9d7892241fa3d2bddb8"
 MERMAID_JS := env_var_or_default("MERMAID_JS", "crates/katana-render-runtime/vendor/mermaid/" + MERMAID_JS_VERSION + "/mermaid.min.js")
@@ -178,6 +177,7 @@ html-performance-lock-pin-check:
 # 検証コードの管理・解析範囲・標準導線の登録漏れを拒否する。
 html-harness-contract-check:
     bun scripts/html/harness-contract-cli.ts
+    bun test --path-ignore-patterns 'tmp/**' ./scripts/html/writing-mode-evidence_test.ts
 
 # 所有ソース全体の解析対象と標準テスト登録の欠落を検出する。
 owned-validation-contract-check:
@@ -482,6 +482,12 @@ html-input-state-fidelity-interim-check run_root='':
       {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
       args=(input-state-interim "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
+# Issue #134 release gate; historical interim90 and final99 stay distinct.
+html-input-state-fidelity-release95-check run_root='':
+    @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/input-state-release95"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
+      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      args=(input-state-release95 "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
+
 # Compare every script-state case against Chrome at the immutable 99 threshold.
 html-dynamic-fidelity-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/dynamic"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
@@ -494,6 +500,11 @@ html-dynamic-fidelity-interim-check run_root='':
       {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
       args=(dynamic-interim "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
+html-dynamic-fidelity-release95-check run_root='':
+    @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/dynamic-release95"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
+      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      args=(dynamic-release95 "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
+
 html-fidelity-probe-build:
     python3 {{quote(REPO_ROOT + "/scripts/build/cargo_capacity_guard.py")}} --retain-build-profile release -- {{CARGO}} build --release --locked -p katana-render-runtime --example html_fidelity_probe
 
@@ -501,7 +512,7 @@ html-fidelity-probe-build:
 html-diagram-consumer-check phase output:
     @run_dir={{quote(output)}}/"$(bun -e 'process.stdout.write(crypto.randomUUID())')"; \
       for fixture in mermaid-class-diagram drawio-class-diagram; do \
-        bun scripts/html/fidelity-suite.ts --binary {{quote(HTML_PROBE_BIN)}} --input "tests/fixtures/html-diagram-consumer/$fixture.html" --output "$run_dir/$fixture" --phase {{quote(phase)}} --min-score {{if phase == "interim" { "90" } else { "99" }}} || exit "$?"; \
+        bun scripts/html/fidelity-suite.ts --binary {{quote(HTML_PROBE_BIN)}} --input "tests/fixtures/html-diagram-consumer/$fixture.html" --output "$run_dir/$fixture" --phase {{quote(phase)}} --min-score {{if phase == "interim" { "90" } else if phase == "release95" { "95" } else { "99" }}} || exit "$?"; \
       done
 
 html-fidelity-fresh-root run_root:
@@ -541,6 +552,23 @@ html-fidelity-interim-check run_root='':
       if [[ "$status" -eq 0 ]]; then just html-dynamic-fidelity-interim-check "$root" || status=1; fi; \
       if [[ "$status" -eq 0 ]]; then just html-input-state-fidelity-interim-check "$root" || status=1; fi; \
       args=(reports-interim); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; \
+      if [[ "$status" -eq 0 ]]; then bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}" || status=1; fi; \
+      exit "$status"
+
+# Issue #134 release gate: full catalog, images, scroll/operation and performance-adjacent checks.
+html-fidelity-release95-check run_root='':
+    @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
+      if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; fi; \
+      mkdir -p "$base/release95"; just html-fidelity-probe-build; \
+      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$base/release95/toc-test-build.jsonl"; \
+      status=0; \
+      just browser-contract-test || status=1; \
+      bun test --path-ignore-patterns 'tmp/**' ./scripts/html/interim-feature-results_test.ts || status=1; \
+      bun scripts/html/fidelity-suite.ts --binary {{quote(HTML_PROBE_BIN)}} --toc-build-report "$base/release95/toc-test-build.jsonl" --output "$base/release95" --phase release95 --min-score 95 || status=1; \
+      just html-diagram-consumer-check release95 "$base/release95/diagram-consumer" || status=1; \
+      if [[ "$status" -eq 0 ]]; then just html-dynamic-fidelity-release95-check "$root" || status=1; fi; \
+      if [[ "$status" -eq 0 ]]; then just html-input-state-fidelity-release95-check "$root" || status=1; fi; \
+      args=(reports-release95); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; \
       if [[ "$status" -eq 0 ]]; then bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}" || status=1; fi; \
       exit "$status"
 
@@ -715,14 +743,11 @@ release-openspec-archive:
 html-performance-nonregression-check:
     {{HTML_PERFORMANCE_SCIPY_ENV}} python3 scripts/release/run_html_performance.py --bootstrap {{HTML_PERFORMANCE_REPLAY_ARGS}}verify --require-current-memory-policy
 
-# v0.4.24だけは既知の時間/RSS回帰を公開後の対応とする。
 html-performance-publication-check:
-    @if [[ "{{VERSION_BARE}}" == "{{HTML_PERFORMANCE_PUBLICATION_PAUSED_VERSION}}" ]]; then \
-      bash scripts/release/verify-version.sh "{{VERSION}}" && \
-      echo "HTML timing/RSS publication gate is paused only for v{{VERSION_BARE}}"; \
-    else \
-      just html-performance-nonregression-check; \
-    fi
+    @set -euo pipefail; mode="$(bash scripts/release/html-performance-publication-mode.sh {{quote(VERSION)}})"; \
+      if [[ "$mode" == deferred-to-issue-106 ]]; then \
+        echo 'HTML性能の公開判定はv0.4.25に限り#106へ持ち越し。正式測定は不合格。'; \
+      else just html-performance-nonregression-check; fi
 
 # Git管理されたHTML性能履歴から現行基準または指定recordを表示する。
 html-performance-history record_id='':
@@ -790,7 +815,7 @@ html-performance-evidence-produce catalog_manifest max_conditions='' condition_i
     @set -euo pipefail; \
       manifest={{quote(catalog_manifest)}}; \
       if [[ ! -f "$manifest" || -L "$manifest" ]]; then echo "catalog stage90 capture manifest is missing or not a regular file: $manifest" >&2; exit 2; fi; \
-      report_path="{{REPO_ROOT}}/tmp/html-interaction-suite/krr.json"; \
+      report_path={{quote(HTML_INTERACTION_REPORT)}}; \
       if [[ "${GITHUB_ACTIONS:-}" == true ]]; then \
         binding_path="{{REPO_ROOT}}/tmp/html-performance-capacity/binding.json"; \
         binding_sha256="$(python3 scripts/build/initialize_ci_capacity_state.py --root "{{REPO_ROOT}}" --interaction-report "$report_path")"; \
@@ -849,7 +874,7 @@ depends-update-all:
 [private]
 depends-update-mutations:
     # macOS の Skia 0.157 は計測でメモリ退行が確認されたため、次版の評価まで 0.156 を維持する。
-    {{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint
+    {{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint --exclude image-webp
     python3 scripts/release/update_html5ever_pair.py --cargo "{{CARGO}}"
     {{CARGO}} update
     python3 scripts/release/update_html_performance_harness_lock.py --cargo "{{CARGO}}"

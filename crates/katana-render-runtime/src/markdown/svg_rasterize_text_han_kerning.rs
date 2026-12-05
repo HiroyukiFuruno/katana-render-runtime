@@ -8,6 +8,7 @@ use class::{HanClass, classify, is_candidate, quote_is_fullwidth, should_kern, s
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum HanKerningTrim {
     Normal,
+    NormalWithFollowing(char),
     SpaceAll,
 }
 
@@ -30,20 +31,36 @@ pub(super) fn han_kerning_features(
     if trim == HanKerningTrim::SpaceAll || has_exclusive(explicit) {
         return Ok(Vec::new());
     }
-    if has_layout_feature(&font, CHWS) {
-        return Ok(vec![harfrust::Feature::new(CHWS, 1, ..)]);
+    Ok(font_han_kerning_features(&font, text, trim))
+}
+
+fn font_han_kerning_features(
+    font: &FontRef<'_>,
+    text: &str,
+    trim: HanKerningTrim,
+) -> Vec<harfrust::Feature> {
+    if has_layout_feature(font, CHWS) {
+        return vec![harfrust::Feature::new(CHWS, 1, ..)];
     }
-    if !has_layout_feature(&font, HALT) {
-        return Ok(Vec::new());
+    if !has_layout_feature(font, HALT) {
+        return Vec::new();
     }
     let location = font.axes().location(std::iter::empty::<(&str, f32)>());
     let metrics = font.glyph_metrics(Size::unscaled(), &location);
-    Ok(halt_ranges(
+    halt_ranges(
         text,
-        &font,
+        font,
         &metrics,
-        quote_is_fullwidth(&font, &metrics),
-    ))
+        quote_is_fullwidth(font, &metrics),
+        following_character(trim),
+    )
+}
+
+fn following_character(trim: HanKerningTrim) -> Option<char> {
+    match trim {
+        HanKerningTrim::NormalWithFollowing(character) => Some(character),
+        HanKerningTrim::Normal | HanKerningTrim::SpaceAll => None,
+    }
 }
 
 pub(in super::super) fn has_han_candidate(text: &str) -> bool {
@@ -83,9 +100,27 @@ fn halt_ranges(
     font: &FontRef<'_>,
     metrics: &skrifa::metrics::GlyphMetrics<'_>,
     quote_full: bool,
+    following: Option<char>,
 ) -> Vec<harfrust::Feature> {
     let chars = classified_characters(text, font, metrics, quote_full);
     let mut ranges = Vec::new();
+    append_internal_halt_ranges(&mut ranges, &chars);
+    append_following_halt_range(
+        &mut ranges,
+        text,
+        font,
+        metrics,
+        quote_full,
+        following,
+        &chars,
+    );
+    ranges
+}
+
+fn append_internal_halt_ranges(
+    ranges: &mut Vec<harfrust::Feature>,
+    chars: &[(usize, char, HanClass)],
+) {
     for (index, &(byte, character, current)) in chars.iter().enumerate() {
         let Some(&(previous_byte, _, previous)) = index.checked_sub(1).and_then(|i| chars.get(i))
         else {
@@ -101,7 +136,23 @@ fn halt_ranges(
             ranges.push(harfrust::Feature::new(HALT, 1, previous_byte..byte));
         }
     }
-    ranges
+}
+
+fn append_following_halt_range(
+    ranges: &mut Vec<harfrust::Feature>,
+    text: &str,
+    font: &FontRef<'_>,
+    metrics: &skrifa::metrics::GlyphMetrics<'_>,
+    quote_full: bool,
+    following: Option<char>,
+    chars: &[(usize, char, HanClass)],
+) {
+    if let (Some(following), Some(&(previous_byte, _, previous))) = (following, chars.last()) {
+        let following_class = classify(following, font, metrics, quote_full);
+        if should_kern_last(following_class, previous) {
+            ranges.push(harfrust::Feature::new(HALT, 1, previous_byte..text.len()));
+        }
+    }
 }
 
 fn classified_characters(

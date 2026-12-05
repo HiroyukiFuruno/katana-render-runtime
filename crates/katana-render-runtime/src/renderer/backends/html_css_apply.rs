@@ -58,6 +58,14 @@ impl StaticCss {
         &self,
         state: CssRuleMatchState<'_>,
     ) -> HtmlAttributes {
+        self.apply_with_ancestors_at_state_with_type_and_input_frame_source(state)
+            .0
+    }
+
+    pub(in crate::renderer::backends) fn apply_with_ancestors_at_state_with_type_and_input_frame_source(
+        &self,
+        state: CssRuleMatchState<'_>,
+    ) -> (HtmlAttributes, Option<String>) {
         let mut rendered = state
             .attributes
             .iter()
@@ -65,18 +73,22 @@ impl StaticCss {
             .cloned()
             .collect::<HtmlAttributes>();
         let stylesheet = self.resolved_declarations(state);
-        if stylesheet.is_empty() {
-            return rendered;
+        if stylesheet.values.is_empty() {
+            return (rendered, stylesheet.input_author_frame_source);
         }
-        rendered.push(("style".to_string(), stylesheet.join("; ")));
-        rendered
+        rendered.push(("style".to_string(), stylesheet.values.join("; ")));
+        (rendered, stylesheet.input_author_frame_source)
     }
 
-    fn resolved_declarations(&self, state: CssRuleMatchState<'_>) -> Vec<String> {
+    fn resolved_declarations(&self, state: CssRuleMatchState<'_>) -> ResolvedDeclarations {
         let Some(selected) = self.selected_declarations(state) else {
-            return Vec::new();
+            return ResolvedDeclarations::default();
         };
-        resolved_css_values(selected)
+        let input_author_frame_source = input_author_frame_source(state.tag, &selected);
+        ResolvedDeclarations {
+            values: resolved_css_values(selected),
+            input_author_frame_source,
+        }
     }
 
     pub(in crate::renderer::backends) fn apply_with_svg_variable_overrides(
@@ -132,4 +144,43 @@ impl StaticCss {
             CssResolutionMode::InteractiveRuntime => rule.matches_state(state, self.viewport_width),
         }
     }
+}
+
+#[derive(Default)]
+struct ResolvedDeclarations {
+    values: Vec<String>,
+    input_author_frame_source: Option<String>,
+}
+
+fn input_author_frame_source(
+    tag: &str,
+    selected: &[super::super::html_css_cascade::SelectedDeclaration],
+) -> Option<String> {
+    if !tag.eq_ignore_ascii_case("input") {
+        return None;
+    }
+    if !selected
+        .iter()
+        .any(|declaration| declaration.author_origin && input_frame_property(&declaration.name))
+    {
+        return None;
+    }
+    let declarations = selected
+        .iter()
+        .filter(|declaration| {
+            declaration.name.starts_with("--")
+                || (declaration.author_origin && input_frame_property(&declaration.name))
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    let resolved = resolved_css_values(declarations);
+    (!resolved.is_empty()).then(|| resolved.join("; "))
+}
+
+fn input_frame_property(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name == "appearance"
+        || name.starts_with("background")
+        || name.starts_with("border")
+        || name.starts_with("padding")
 }

@@ -37,7 +37,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/test-and-build.yml"
-SUPPORTED_WORKFLOW_SHA256 = "050847af440a2cda386e264fdeac2842a1125e8b6eddcfeeaa29ae84771ce313"
+SUPPORTED_WORKFLOW_SHA256 = "276b5879a549fcd9e81868a6d44493184c437719cb6ec3c3d00627311673582e"
 SCHEMA = 1
 FRESHNESS_SECONDS = 24 * 60 * 60
 MARKER = "<!-- krr-local-macos-evidence:v1 -->"

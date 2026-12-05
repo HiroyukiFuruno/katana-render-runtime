@@ -9,6 +9,22 @@ fn column_width_without_count_fits_two_columns_and_gap() -> TestResult {
     </style>
     <main><div id=first></div><div id=second></div>
           <div id=third></div><div id=fourth></div></main>"#;
+    assert_two_column_positions(html)
+}
+
+#[test]
+fn ordinary_blocks_balance_into_explicit_columns() -> TestResult {
+    let html = r#"<style>
+        body { margin: 0; }
+        main { width: 210px; column-count: 2; column-gap: 10px; }
+        main div { height: 10px; }
+    </style>
+    <main><div id=first></div><div id=second></div>
+          <div id=third></div><div id=fourth></div></main>"#;
+    assert_two_column_positions(html)
+}
+
+fn assert_two_column_positions(html: &str) -> TestResult {
     let mut session = start_with_viewport(html, 320, 240)?;
     let first = element_box_for_id(&mut session, "first")?;
     let second = element_box_for_id(&mut session, "second")?;

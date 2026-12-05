@@ -52,6 +52,8 @@ fn assert_shared_font_recovers(
         return Err("shared fixture SVG text missing".into());
     };
     let path = directory.path().join("font.ttf");
+    let initial = HtmlGlyphRasterizer::new(tree.fontdb());
+    assert!(initial.ensure_face(id)?.is_some());
     change(&path).map_err(|error| error.to_string())?;
     let rasterizer = HtmlGlyphRasterizer::new(tree.fontdb());
     assert!(

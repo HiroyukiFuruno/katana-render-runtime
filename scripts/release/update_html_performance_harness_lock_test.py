@@ -25,7 +25,7 @@ class UpdateHtmlPerformanceHarnessLockTest(unittest.TestCase):
         return (
             'version = 4\n[[package]]\nname = "krr-html-performance-harness"\n'
             'version = "0.1.0"\n'
-            'dependencies = ["utf8_iter", "crc32fast", "flate2", "smallvec", "katana-render-runtime"]\n'
+            'dependencies = ["utf8_iter", "crc32fast", "flate2", "smallvec", "image-webp", "katana-render-runtime"]\n'
             '[[package]]\nname = "katana-render-runtime"\nversion = "0.4.24"\n'
             'dependencies = ["sdk-only", "flate2"]\n'
             f'[[package]]\nname = "sdk-only"\nversion = "1.0.0"\nsource = "{registry}"\n'
@@ -38,6 +38,8 @@ class UpdateHtmlPerformanceHarnessLockTest(unittest.TestCase):
             f'checksum = "{"d" * 64}"\n'
             f'[[package]]\nname = "smallvec"\nversion = "1.16.4"\nsource = "{registry}"\n'
             f'checksum = "{"e" * 64}"\n'
+            f'[[package]]\nname = "image-webp"\nversion = "0.2.4"\nsource = "{registry}"\n'
+            f'checksum = "{"7" * 64}"\n'
         ).encode()
 
     @staticmethod
@@ -92,7 +94,7 @@ class UpdateHtmlPerformanceHarnessLockTest(unittest.TestCase):
         plan = MODULE.retention_plan(parent)
         self.assertEqual([(item.name, item.version) for item in plan],
                          [("utf8_iter", "1.0.4"), ("crc32fast", "1.5.3"),
-                          ("flate2", "1.1.10"), ("smallvec", "1.16.4")])
+                          ("flate2", "1.1.10"), ("smallvec", "1.16.4"), ("image-webp", "0.2.4")])
         self.assertTrue(all(item.reason for item in plan))
         MODULE.verify_retained_packages(parent, (parent, parent), plan)
         changed = parent.replace(b'"1.5.3"', b'"1.5.4"')

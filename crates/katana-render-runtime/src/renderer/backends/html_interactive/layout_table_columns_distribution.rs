@@ -47,6 +47,12 @@ pub(super) fn fill_undersubscribed_declared_widths(
     minimums: &[f32],
     available: f32,
 ) -> Vec<f32> {
+    if let Some(Some(first)) = widths.first()
+        && widths.iter().all(|width| width == &Some(*first))
+        && minimums.iter().all(|minimum| *minimum <= *first)
+    {
+        return vec![available / widths.len() as f32; widths.len()];
+    }
     let mut result = distribute_percentage_guess(widths, minimums, available);
     let remainder = (available - result.iter().sum::<f32>()).max(0.0);
     let share = remainder / result.len() as f32;
@@ -155,4 +161,36 @@ fn resolve_column_width(
         },
         |specified_width| specified_width.max(minimum),
     )
+}
+
+pub(super) fn distribute_span_requirement(
+    widths: &mut [f32],
+    start: usize,
+    span: usize,
+    required: f32,
+) {
+    let end = (start + span).min(widths.len());
+    let current = widths[start..end].iter().sum::<f32>();
+    if required <= current {
+        return;
+    }
+    let extra = (required - current) / (end - start) as f32;
+    for width in &mut widths[start..end] {
+        *width += extra;
+    }
+}
+
+#[cfg(test)]
+mod equal_width_tests {
+    use super::fill_undersubscribed_declared_widths;
+
+    #[test]
+    fn equal_declared_columns_keep_equal_width_with_different_content_minimums() {
+        let widths = [Some(69.0); 3];
+        let minimums = [20.0, 40.0, 60.0];
+        assert_eq!(
+            fill_undersubscribed_declared_widths(&widths, &minimums, 300.0),
+            vec![100.0; widths.len()]
+        );
+    }
 }

@@ -1,5 +1,3 @@
-use super::super::super::html_document::HtmlDocumentNode;
-use super::super::layout_flow_measure::is_layout_item;
 use super::super::layout_grid_track::taffy_grid_track;
 use super::super::style::CssStyle;
 use super::super::text_measurement_diagnostic::{record_taffy_timing, start_taffy_timing};
@@ -83,18 +81,6 @@ fn is_flex_row(parent: &CssStyle) -> bool {
         parent.flex_direction,
         taffy::style::FlexDirection::Row | taffy::style::FlexDirection::RowReverse
     )
-}
-
-pub(super) fn is_visible_layout_item(node: &HtmlDocumentNode, inherited: &CssStyle) -> bool {
-    if !is_layout_item(node) {
-        return false;
-    }
-    match node {
-        HtmlDocumentNode::Text(_) => true,
-        HtmlDocumentNode::Element {
-            tag, attributes, ..
-        } => CssStyle::from_element(tag, attributes, inherited).display != Display::None,
-    }
 }
 
 pub(super) fn compute_flow_layout(

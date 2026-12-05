@@ -8,7 +8,7 @@ impl HtmlLayoutRenderer {
         &mut self,
         element: ElementRenderContext<'_>,
     ) -> Option<usize> {
-        if element.tag == "button" {
+        if element.tag == "button" || disabled_form_control(element) {
             return None;
         }
         let clickable = self.clickable_nodes.contains(&element.node_id)
@@ -34,6 +34,17 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         bottom: f32,
     ) {
+        if let Some(used) = layout.used_border_box {
+            self.hit_targets[index] = HitTarget {
+                node_id,
+                x: used.x,
+                y: used.y,
+                width: used.width,
+                height: used.height,
+                kind: HitTargetKind::Click,
+            };
+            return;
+        }
         let (x, width) = horizontal_box_geometry(layout.x, layout.width, layout.style);
         let y = layout.y + layout.style.margin_top;
         self.hit_targets[index] = HitTarget {
@@ -56,4 +67,9 @@ impl HtmlLayoutRenderer {
             self.anchor_positions.entry(anchor.to_string()).or_insert(y);
         }
     }
+}
+
+fn disabled_form_control(element: ElementRenderContext<'_>) -> bool {
+    matches!(element.tag, "input" | "select" | "textarea")
+        && attribute(element.attributes, "disabled").is_some()
 }

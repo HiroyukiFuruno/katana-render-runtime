@@ -16,6 +16,7 @@ SOURCE_PATHS = (
     Path(".github/workflows/test-and-build.yml"), Path("scripts/release/verify_ci_quality_evidence.py"),
     POLICY_PATH, Path("scripts/release/html_fidelity_policy.py"), Path("Justfile"),
     Path("scripts/html/fidelity-suite.ts"), Path("scripts/html/interim-feature-results.ts"),
+    Path("scripts/html/fidelity-acceptance-cli.ts"),
     Path("scripts/html/feature-catalog.ts"), Path("scripts/html/fidelity-phase.ts"),
     Path("scripts/html/dynamic-fidelity.ts"), Path("scripts/html/visual-state-fidelity.ts"),
     Path("tests/fixtures/html/feature-catalog.json"),
@@ -29,22 +30,43 @@ def select_html_policy(version: str, source_ref: str, root: Path = ROOT) -> dict
         "version": "0.4.24", "phase": "interim", "threshold": 90,
         "authorization": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/109",
     }
-    required = {"schema": 1, "defaultPhase": "final", "interimRelease": interim_release}
+    release95 = {
+        "workBranch": "release/html-fidelity-106", "preReleaseVersion": "0.4.24",
+        "version": "0.4.25", "phase": "release95", "threshold": 95,
+        "authorization": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/134",
+    }
+    required = {
+        "schema": 1, "defaultPhase": "final", "interimRelease": interim_release,
+        "release95": release95,
+    }
     if json.dumps(policy, sort_keys=True) != json.dumps(required, sort_keys=True):
         raise ValueError("invalid or unauthorized HTML fidelity release policy")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("invalid release version")
-    allowed = {"release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master", "refs/tags/v0.4.24"}
+    release95_work_refs = {release95["workBranch"], f"refs/heads/{release95['workBranch']}"}
+    release95_release_ref = f"release/v{release95['version']}"
+    release95_release_refs = {release95_release_ref, f"refs/heads/{release95_release_ref}"}
+    interim_refs = {
+        "release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master",
+        "refs/tags/v0.4.24",
+    }
     verification_refs = {"release/verify", "refs/heads/release/verify"}
     if source_ref not in verification_refs and source_ref.startswith(("release/v", "refs/heads/release/v", "refs/tags/v")):
         if source_ref.rsplit("v", 1)[1] != version:
             raise ValueError("release source ref and package version differ")
-    interim = version == "0.4.24" and source_ref in allowed
+    release95_selected = (
+        source_ref in release95_work_refs
+        and version in {release95["preReleaseVersion"], release95["version"]}
+    ) or (source_ref in release95_release_refs and version == release95["version"])
+    interim_selected = version == interim_release["version"] and source_ref in interim_refs
     source_hash = hashlib.sha256()
     for name in SOURCE_PATHS:
         source_hash.update(str(name).encode() + b"\0" + (root / name).read_bytes() + b"\0")
-    return {"phase": "interim" if interim else "final", "threshold": 90 if interim else 99,
-            "version": version, "authorization": interim_release["authorization"] if interim else None,
+    phase = "release95" if release95_selected else "interim" if interim_selected else "final"
+    threshold = 95 if release95_selected else 90 if interim_selected else 99
+    authorization = release95["authorization"] if release95_selected else interim_release["authorization"] if interim_selected else None
+    return {"phase": phase, "threshold": threshold,
+            "version": version, "authorization": authorization,
             "policy_sha256": hashlib.sha256(raw).hexdigest(), "source_sha256": source_hash.hexdigest()}
 
 
@@ -54,6 +76,23 @@ def workspace_version(root: Path = ROOT) -> str:
     if not isinstance(value, str):
         raise ValueError("workspace version is not a string")
     return value
+
+
+def evidence_policy_version(source_ref: str, root: Path = ROOT) -> str:
+    if re.fullmatch(r"release/v\d+\.\d+\.\d+", source_ref):
+        return source_ref.removeprefix("release/v")
+    return workspace_version(root)
+
+
+def fidelity_recipe_for_phase(phase: object) -> str:
+    recipes = {
+        "final": "html-fidelity-check",
+        "interim": "html-fidelity-interim-check",
+        "release95": "html-fidelity-release95-check",
+    }
+    if not isinstance(phase, str) or phase not in recipes:
+        raise ValueError("unsupported HTML fidelity recipe phase")
+    return recipes[phase]
 
 
 def assert_head_source_binding(head_sha: str, root: Path = ROOT) -> None:
@@ -77,7 +116,7 @@ def main() -> int:
         assert_head_source_binding(args.head_sha)
     selection = select_html_policy(workspace_version(), source_ref)
     if args.format == "recipe":
-        print("html-fidelity-interim-check" if selection["phase"] == "interim" else "html-fidelity-check")
+        print(fidelity_recipe_for_phase(selection["phase"]))
     else:
         print(json.dumps(selection, sort_keys=True))
     return 0

@@ -41,6 +41,20 @@ fn valid_declarations_are_preserved_for_typed_computed_style() {
 }
 
 #[test]
+fn functional_padding_values_remain_cascade_candidates() {
+    for value in [
+        "var(--gap)",
+        "min(1px,2px)",
+        "max(1px,2px)",
+        "clamp(1px,2px,3px)",
+    ] {
+        let declarations = parse_declarations(&format!("padding-top:{value}"));
+        assert_eq!(declarations.len(), 1, "{value}");
+        assert_eq!(declarations[0].value, value);
+    }
+}
+
+#[test]
 fn parse_box_shorthand_is_expanded_into_longhands() {
     let declarations = parse_declarations(
         "padding: 4px 5px 6px 7px; margin: 10px 20px; margin-top: 30px; padding: 1px 2px 3px 4px 5px;",
@@ -64,8 +78,49 @@ fn expected_box_declarations() -> Vec<(&'static str, &'static str)> {
         ("margin-bottom", "10px"),
         ("margin-left", "20px"),
         ("margin-top", "30px"),
-        ("padding", "1px 2px 3px 4px 5px"),
     ]
+}
+
+#[test]
+fn invalid_padding_declarations_do_not_enter_the_cascade() {
+    let declarations =
+        parse_declarations("padding: 12px; padding: invalid; padding-left: invalid;");
+    let actual = declarations
+        .iter()
+        .map(|declaration| (declaration.name.as_str(), declaration.value.as_str()))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        actual,
+        vec![
+            ("padding-top", "12px"),
+            ("padding-right", "12px"),
+            ("padding-bottom", "12px"),
+            ("padding-left", "12px"),
+        ]
+    );
+}
+
+#[test]
+fn padding_exponent_values_are_valid_cascade_candidates() {
+    let declarations =
+        parse_declarations("padding: 1e2px 1e2%; padding-top: 1e2%; padding-right: 1e2px;");
+    let actual = declarations
+        .iter()
+        .map(|declaration| (declaration.name.as_str(), declaration.value.as_str()))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        actual,
+        vec![
+            ("padding-top", "1e2px"),
+            ("padding-right", "1e2%"),
+            ("padding-bottom", "1e2px"),
+            ("padding-left", "1e2%"),
+            ("padding-top", "1e2%"),
+            ("padding-right", "1e2px"),
+        ]
+    );
 }
 
 #[test]

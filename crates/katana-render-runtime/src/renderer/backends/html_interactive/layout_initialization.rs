@@ -44,11 +44,32 @@ impl HtmlLayoutRenderer {
         clickable_nodes: &std::collections::HashSet<u64>,
         flow_measurements: Rc<RefCell<FlowMeasurementCache>>,
     ) -> Self {
+        Self::new_with_clickable_nodes_and_input_frame_sources(
+            viewport,
+            scroll_y,
+            input_values,
+            focused_input,
+            clickable_nodes,
+            &HashMap::new(),
+            flow_measurements,
+        )
+    }
+
+    pub(in super::super) fn new_with_clickable_nodes_and_input_frame_sources(
+        viewport: HtmlBrowserViewport,
+        scroll_y: f32,
+        input_values: &HashMap<u64, String>,
+        focused_input: Option<u64>,
+        clickable_nodes: &std::collections::HashSet<u64>,
+        input_author_frame_sources: &HashMap<u64, String>,
+        flow_measurements: Rc<RefCell<FlowMeasurementCache>>,
+    ) -> Self {
         let (svg, document_paint_start) = initial_svg(viewport);
         Self {
             scroll_y,
             svg,
             input_values: input_values.clone(),
+            input_author_frame_sources: input_author_frame_sources.clone(),
             focused_input,
             viewport_height: viewport.logical_height(),
             viewport_width: viewport.logical_width(),

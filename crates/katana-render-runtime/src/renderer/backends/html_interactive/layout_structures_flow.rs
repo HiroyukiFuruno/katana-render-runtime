@@ -47,6 +47,7 @@ impl HtmlLayoutRenderer {
             marker_x,
             content_y,
             layout.style,
+            children,
         );
         self.render_container(
             children,
@@ -57,6 +58,25 @@ impl HtmlLayoutRenderer {
             DetailsContext::NONE,
         )
     }
+}
+
+pub(super) fn list_marker_style(children: &[HtmlDocumentNode], style: &CssStyle) -> CssStyle {
+    let mut marker_style = style.clone();
+    if let [HtmlDocumentNode::Text(text)] = children
+        && marker_style.text_baseline_offset.is_none()
+    {
+        marker_style.text_baseline_offset =
+            crate::markdown::svg_rasterize::SvgRasterizeOps::html_text_baseline_for_text(
+                text,
+                style.used_font_family(),
+                style.font_size,
+                style.font_weight,
+                style.italic,
+                style.line_height,
+                style.normal_line_height,
+            );
+    }
+    marker_style
 }
 
 fn list_marker(ordered: bool, index: usize) -> String {

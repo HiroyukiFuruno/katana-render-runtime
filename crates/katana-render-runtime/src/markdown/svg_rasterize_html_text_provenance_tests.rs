@@ -2,6 +2,24 @@ use super::{GeneratedHtmlTextProvenance, HtmlTextRouting, tree_ids};
 use resvg::usvg::{Options, Tree};
 use std::{collections::HashSet, sync::Arc};
 
+#[cfg(target_os = "macos")]
+#[test]
+fn cjk_raster_routing_preserves_other_verified_text() {
+    let svg = wrap(
+        r#"<text id="latin">Label</text><text id="cjk">予約</text><text id="mixed">A予約</text><text id="nested"><tspan>予約</tspan></text><text id="authored">予約</text>"#,
+    );
+    let document = resvg::usvg::roxmltree::Document::parse(&svg);
+    let mut routing = HtmlTextRouting {
+        ids: ["latin", "cjk", "mixed", "nested"]
+            .map(str::to_owned)
+            .into(),
+        all_text_verified: true,
+    };
+    routing.prefer_skia_for_cjk(&document);
+    assert!(!routing.all_text_verified);
+    assert_eq!(routing.ids, HashSet::from(["latin".to_owned()]));
+}
+
 fn parse(svg: &str) -> Result<Tree, String> {
     let font_bytes = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec();
     let mut fontdb = resvg::usvg::fontdb::Database::new();
@@ -23,6 +41,47 @@ fn recorded_markup(provenance: &mut GeneratedHtmlTextProvenance) -> String {
 
 fn wrap(markup: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="24">{markup}</svg>"#)
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn selected_font_diagnostic_forces_verified_text_to_skia() -> Result<(), String> {
+    use crate::markdown::svg_rasterize::{
+        GeneratedClipProvenance, GlyphPaintDiagnostic, SvgRasterizeOps,
+    };
+
+    let mut provenance = GeneratedHtmlTextProvenance::default();
+    let svg = wrap(&recorded_markup(&mut provenance));
+    let tree = parse(&svg)?;
+    let document = resvg::usvg::roxmltree::Document::parse(&svg);
+    let id = document
+        .as_ref()
+        .map_err(|error| error.to_string())?
+        .descendants()
+        .find(|node| node.has_tag_name("text"))
+        .and_then(|node| node.attribute("id"))
+        .ok_or("generated text id missing")?;
+    assert!(routing(&provenance, &svg)?.ids.contains(id));
+    let diagnostic = GlyphPaintDiagnostic::for_svg_font("Label", id, "Noto Sans");
+    SvgRasterizeOps::render_html_tree_with_text_provenance(
+        &tree,
+        1.0,
+        &svg,
+        &GeneratedClipProvenance::default(),
+        &provenance,
+        &document,
+    )
+    .map_err(|error| error.to_string())?;
+    assert_forced_skia_routes(&diagnostic.route_projection());
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn assert_forced_skia_routes(routes: &serde_json::Value) {
+    assert_eq!(routes[0]["outcome"], "tree-force-skia");
+    assert_eq!(routes[0]["removedResvgTextCount"], 1);
+    assert_eq!(routes[1]["allTextVerified"], false);
+    assert_eq!(routes[1]["targetInResvgIds"], false);
 }
 
 fn validated(

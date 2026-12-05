@@ -7,10 +7,14 @@ use super::{
 #[cfg(target_os = "macos")]
 use super::{GeneratedHtmlTextProvenance, html_glyph, html_text_provenance};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 struct ResvgText;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, target_os = "macos")))]
+#[path = "svg_rasterize_html_lcd_text.rs"]
+mod linux_lcd_text;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 impl composite::TextRasterizer for ResvgText {
     fn render(
         &self,
@@ -39,15 +43,14 @@ impl SvgRasterizeOps {
         compatible_svg: &str,
         provenance: &GeneratedClipProvenance,
     ) -> Result<RasterizedSvg, SvgRasterizeError> {
-        /* WHY: 描画済みHTMLの図形とクリップは全OSで同じ合成器を通し、文字はresvgで描画する。 */
-        Self::render_tree_with_text(
-            tree,
-            scale,
-            compatible_svg,
-            provenance,
-            Some(&ResvgText),
-            None,
-        )
+        /* WHY: 図形とクリップは共通の合成器を通し、文字のAAだけ各環境の描画方式へ合わせる。 */
+        #[cfg(target_os = "linux")]
+        let rasterizer = linux_lcd_text::LinuxLcdText::new(tree.fontdb());
+        #[cfg(target_os = "linux")]
+        let text = &rasterizer;
+        #[cfg(not(target_os = "linux"))]
+        let text = &ResvgText;
+        Self::render_tree_with_text(tree, scale, compatible_svg, provenance, Some(text), None)
     }
 
     #[cfg(all(test, target_os = "macos"))]
@@ -81,7 +84,17 @@ impl SvgRasterizeOps {
         if std::env::var("KRR_HTML_FEATURE_RESVG_TEXT_RASTER").is_ok_and(|value| value == "1") {
             return Self::render_tree_with_provenance(tree, scale, compatible_svg, provenance);
         }
-        let routing = html_text.validated_routing_with_document(document, tree)?;
+        let mut routing = html_text.validated_routing_with_document(document, tree)?;
+        #[cfg(test)]
+        if document
+            .as_ref()
+            .is_ok_and(|document| html_glyph::exclude_selected_routes(&mut routing.ids, document))
+        {
+            routing.all_text_verified = false;
+        }
+        routing.prefer_skia_for_cjk(document);
+        #[cfg(test)]
+        html_glyph::record_tree_route(routing.all_text_verified, &routing.ids);
         if routing.all_text_verified {
             return Self::render_tree_with_provenance(tree, scale, compatible_svg, provenance);
         }

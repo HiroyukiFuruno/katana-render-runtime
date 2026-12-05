@@ -2152,6 +2152,10 @@ fn border_color_uses_the_color_component_not_the_border_style() {
         Some("rgba(175, 47, 47, 0.2)".to_string())
     );
     assert_eq!(super::super::document::border_color("solid"), None);
+    assert_eq!(
+        super::super::document::border_color("url(missing.png) center"),
+        None
+    );
 }
 
 fn metadata_document() -> &'static str {

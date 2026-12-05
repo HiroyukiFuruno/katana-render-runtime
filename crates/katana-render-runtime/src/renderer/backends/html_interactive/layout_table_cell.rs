@@ -122,13 +122,17 @@ pub(super) fn table_cell_styles(
 }
 
 fn apply_cell_colors(style: &mut CssStyle, row: &CssStyle, inherited: &CssStyle, is_header: bool) {
-    if !style.explicit_background && is_header {
+    let uses_header_background = is_header
+        && !style.explicit_background
+        && !row.explicit_background
+        && !inherited.explicit_background;
+    if uses_header_background {
         style.background = Some("#0b74c7".to_string());
     }
     if !style.explicit_background && row.explicit_background {
         style.background = row.background.clone();
     }
-    if !style.explicit_color && is_header {
+    if !style.explicit_color && uses_header_background {
         style.color = "#ffffff".to_string();
     }
     if !style.explicit_background && !row.explicit_background && inherited.explicit_background {

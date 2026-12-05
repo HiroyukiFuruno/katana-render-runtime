@@ -6,6 +6,24 @@ use crate::renderer::backends::html_interactive::{
 };
 use std::collections::{HashMap, HashSet};
 
+#[test]
+fn pending_space_transitions_preserve_lazy_measurement_and_consumption() {
+    let mut pending = None;
+    let mut calls = 0;
+    super::remember_pending_space(&mut pending, false, || {
+        calls += 1;
+        3.0
+    });
+    assert_eq!((pending, calls), (None, 0));
+    super::remember_pending_space(&mut pending, true, || {
+        calls += 1;
+        3.0
+    });
+    assert_eq!((pending, calls), (Some(3.0), 1));
+    assert_eq!(super::take_pending_space(&mut pending), Some(3.0));
+    assert!(pending.is_none());
+}
+
 const VIEWPORT_WIDTH: u32 = 400;
 const VIEWPORT_HEIGHT: u32 = 200;
 
@@ -213,3 +231,7 @@ fn parsed_break_drops_pending_space_before_next_line() -> Result<(), String> {
     assert!(svg_attribute(next, "y")? > 0.0);
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[path = "layout_inline_whitespace_han_tests.rs"]
+mod han_tests;

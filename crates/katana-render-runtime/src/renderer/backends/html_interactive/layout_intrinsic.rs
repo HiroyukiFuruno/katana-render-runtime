@@ -163,6 +163,8 @@ fn intrinsic_flex_child_width(
 #[path = "layout_min_content.rs"]
 mod min_content;
 
+pub(in crate::renderer::backends::html_interactive) use min_content::longest_unbreakable_width;
+
 pub(in crate::renderer::backends::html_interactive) fn min_content_text_width(
     node: &HtmlDocumentNode,
     style: &CssStyle,

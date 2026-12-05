@@ -5,9 +5,18 @@ use super::escape_xml;
 mod parse;
 
 use parse::{distribute_offsets, gradient_direction, split_top_level, split_top_level_whitespace};
+use std::str::FromStr;
 
 const DEFAULT_GRADIENT_ANGLE_DEGREES: f32 = 180.0;
 const PERCENT_MAXIMUM: f32 = 100.0;
+
+pub(super) fn background_is_paintable(background: &str) -> bool {
+    let background = background.trim();
+    background.eq_ignore_ascii_case("none")
+        || background.eq_ignore_ascii_case("transparent")
+        || svgtypes::Color::from_str(background).is_ok()
+        || LinearGradient::parse(background).is_some()
+}
 
 pub(super) fn append_background(
     svg: &mut String,

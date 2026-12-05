@@ -2,7 +2,7 @@ use super::html_css_rule::{CssRule, parse_rules};
 use super::html_css_selector::{CssAncestor, CssPseudoElement};
 use super::html_css_sources::{INTERACTIVE_USER_AGENT_STYLES, inline_styles, interactive_styles};
 use markup5ever_rcdom::Handle;
-use std::collections::HashMap;
+use std::{cell::RefCell, collections::HashMap};
 
 #[path = "html_css_apply.rs"]
 mod apply;
@@ -39,6 +39,7 @@ pub(super) struct StaticCss {
     has_variable_declarations: bool,
     mode: CssResolutionMode,
     viewport_width: f32,
+    input_author_frame_sources: RefCell<HashMap<u64, String>>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +71,7 @@ impl StaticCss {
             has_variable_declarations,
             mode: CssResolutionMode::InteractiveRuntime,
             viewport_width,
+            input_author_frame_sources: RefCell::default(),
         }
     }
 
@@ -81,11 +83,30 @@ impl StaticCss {
             rules,
             mode,
             viewport_width: DEFAULT_CSS_VIEWPORT_WIDTH,
+            input_author_frame_sources: RefCell::default(),
         }
     }
 
     pub(super) fn has_variable_declarations(&self) -> bool {
         self.has_variable_declarations
+    }
+
+    pub(in crate::renderer::backends) fn record_input_author_frame_source(
+        &self,
+        node_id: u64,
+        source: Option<String>,
+    ) {
+        if let Some(source) = source {
+            self.input_author_frame_sources
+                .borrow_mut()
+                .insert(node_id, source);
+        }
+    }
+
+    pub(in crate::renderer::backends) fn take_input_author_frame_sources(
+        &self,
+    ) -> HashMap<u64, String> {
+        std::mem::take(&mut *self.input_author_frame_sources.borrow_mut())
     }
 }
 

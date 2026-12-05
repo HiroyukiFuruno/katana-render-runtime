@@ -12,15 +12,24 @@ impl TextRasterizer for HtmlGlyphRasterizer<'_> {
         pixmap: &mut PixmapMut<'_>,
     ) -> Result<bool, String> {
         if self.resvg_text_ids.contains(text.id()) {
+            #[cfg(test)]
+            super::paint::record_route(text, "resvg-id", Some(self.database));
             return Ok(false);
         }
         let prepared = match self.prepare(text)? {
-            Prepared::Unsupported => return Ok(false),
+            Prepared::Unsupported => {
+                #[cfg(test)]
+                super::paint::record_route(text, "unsupported", Some(self.database));
+                return Ok(false);
+            }
             Prepared::Ready(value) => value,
         };
         /* WHY: usvgは字形も装飾もないTextを保持しない。装飾だけの場合はprepareで既存経路へ戻る。 */
         let full_transform = transform.pre_concat(text.flattened().transform());
-        self.render_prepared(prepared, text, full_transform, pixmap)
+        let handled = self.render_prepared(prepared, text, full_transform, pixmap)?;
+        #[cfg(test)]
+        super::paint::record_route(text, "skia", Some(self.database));
+        Ok(handled)
     }
 }
 

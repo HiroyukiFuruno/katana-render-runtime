@@ -39,7 +39,10 @@ fn children_min_content_width(children: &[HtmlDocumentNode], style: &CssStyle) -
         .fold(0.0, f32::max)
 }
 
-fn longest_unbreakable_width(text: &str, style: &CssStyle) -> f32 {
+pub(in crate::renderer::backends::html_interactive) fn longest_unbreakable_width(
+    text: &str,
+    style: &CssStyle,
+) -> f32 {
     let text = collapsed_anonymous_text(text);
     if style.white_space == CssWhiteSpace::NoWrap {
         return measured_text_width(&text, style);

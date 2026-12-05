@@ -1,5 +1,12 @@
-use crate::renderer::backends::html_interactive::style::CssStyle;
-use crate::renderer::backends::html_interactive::{document::attribute, style_declaration_cache};
+use crate::renderer::backends::html_interactive::{
+    document::border_color,
+    style::{CssSelectBackground, CssStyle},
+    svg::background_is_paintable,
+};
+use crate::renderer::backends::html_interactive::{
+    document::{attribute, single_border_color},
+    style_declaration_cache,
+};
 use taffy::style::Display;
 
 impl CssStyle {
@@ -29,14 +36,42 @@ impl CssStyle {
     }
 
     pub(crate) fn apply_color(&mut self, value: &str) {
-        self.color = value.to_string();
-        self.explicit_color = true;
+        if value.trim().eq_ignore_ascii_case("initial") {
+            self.color = "#000000".to_string();
+            self.explicit_color = true;
+            return;
+        }
+        if let Some(color) = single_border_color(value) {
+            self.color = color;
+            self.explicit_color = true;
+        }
     }
 
     pub(crate) fn apply_background(&mut self, value: &str) {
         self.background = Some(value.to_string());
         self.explicit_background = true;
+        if let Some(background) = select_background(value) {
+            self.select_background = background;
+        }
     }
+}
+
+fn select_background(value: &str) -> Option<CssSelectBackground> {
+    if background_is_paintable(value) {
+        return Some(CssSelectBackground::Paintable(value.to_string()));
+    }
+    let value = value.trim();
+    if value.starts_with("url(") {
+        return Some(
+            border_color(value)
+                .map(CssSelectBackground::Paintable)
+                .unwrap_or(CssSelectBackground::Transparent),
+        );
+    }
+    if value.contains('(') || value.contains(char::is_whitespace) {
+        return Some(CssSelectBackground::Transparent);
+    }
+    None
 }
 
 fn display_value(value: &str) -> Option<(Display, Option<bool>)> {

@@ -5,6 +5,9 @@ use std::{collections::BTreeSet, path::PathBuf};
 #[path = "svg_rasterize_html_font_coretext_paths.rs"]
 mod coretext;
 #[cfg(target_os = "macos")]
+#[path = "svg_rasterize_html_font_native_interface_paths.rs"]
+mod interface_paths;
+#[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_font_native_inventory.rs"]
 mod inventory;
 #[cfg(target_os = "macos")]

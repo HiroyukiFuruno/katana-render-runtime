@@ -12,14 +12,53 @@ SPEC.loader.exec_module(POLICY)
 
 
 class HtmlPolicyTests(unittest.TestCase):
-    def test_only_authorized_version_and_exact_refs_select_interim(self) -> None:
+    def test_issue134_work_branch_and_final_release_branch_select_release95(self) -> None:
+        for ref in ("release/html-fidelity-106", "refs/heads/release/html-fidelity-106"):
+            value = POLICY.select_html_policy("0.4.24", ref)
+            self.assertEqual((value["phase"], value["threshold"]), ("release95", 95))
+            self.assertTrue(str(value["authorization"]).endswith("/issues/134"))
+        for ref in ("release/v0.4.25", "refs/heads/release/v0.4.25"):
+            value = POLICY.select_html_policy("0.4.25", ref)
+            self.assertEqual((value["phase"], value["threshold"]), ("release95", 95))
+        for version, ref in (("0.4.23", "master"), ("0.4.25", "master"), ("0.4.25", "release/other"), ("0.4.24", "feature/v0.4.24")):
+            value = POLICY.select_html_policy(version, ref)
+            self.assertEqual((value["phase"], value["threshold"]), ("final", 99))
+
+    def test_historical_interim90_selection_is_preserved_for_the_published_release(self) -> None:
         for ref in ("release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master", "refs/tags/v0.4.24"):
             value = POLICY.select_html_policy("0.4.24", ref)
             self.assertEqual((value["phase"], value["threshold"]), ("interim", 90))
             self.assertTrue(str(value["authorization"]).endswith("/issues/109"))
-        for version, ref in (("0.4.23", "master"), ("0.4.25", "master"), ("0.4.25", "release/v0.4.25"), ("0.4.24", "feature/v0.4.24")):
-            value = POLICY.select_html_policy(version, ref)
-            self.assertEqual((value["phase"], value["threshold"]), ("final", 99))
+
+    def test_recipe_dispatch_preserves_all_three_immutable_phases(self) -> None:
+        expected = {
+            "final": "html-fidelity-check",
+            "interim": "html-fidelity-interim-check",
+            "release95": "html-fidelity-release95-check",
+        }
+        for phase, recipe in expected.items():
+            self.assertEqual(POLICY.fidelity_recipe_for_phase(phase), recipe)
+        with self.assertRaisesRegex(ValueError, "unsupported HTML fidelity recipe phase"):
+            POLICY.fidelity_recipe_for_phase("unknown")
+
+    def test_evidence_policy_version_does_not_parse_the_authorized_nonversion_branch(self) -> None:
+        self.assertEqual(POLICY.evidence_policy_version("release/v0.4.25"), "0.4.25")
+        self.assertEqual(
+            POLICY.evidence_policy_version("release/html-fidelity-106"),
+            POLICY.workspace_version(),
+        )
+
+    def test_release95_does_not_apply_to_its_tag_or_wrong_version(self) -> None:
+        value = POLICY.select_html_policy("0.4.25", "refs/tags/v0.4.25")
+        self.assertEqual((value["phase"], value["threshold"]), ("final", 99))
+        with self.assertRaisesRegex(ValueError, "version differ"):
+            POLICY.select_html_policy("0.4.24", "release/v0.4.25")
+
+    def test_issue134_release95_target_is_accepted_by_the_publication_branch_contract(self) -> None:
+        workflow = (POLICY.ROOT / ".github/workflows/release.yml").read_text()
+        self.assertIn("startsWith(github.event.pull_request.head.ref, 'release/v')", workflow)
+        selection = POLICY.select_html_policy("0.4.25", "release/v0.4.25")
+        self.assertEqual((selection["phase"], selection["threshold"]), ("release95", 95))
 
     def test_mismatched_release_version_is_rejected(self) -> None:
         for ref in ("release/v0.4.24", "refs/tags/v0.4.24"):
@@ -35,16 +74,16 @@ class HtmlPolicyTests(unittest.TestCase):
 
     def test_policy_threshold_version_and_authorization_cannot_be_overridden(self) -> None:
         original = json.loads((POLICY.ROOT / POLICY.POLICY_PATH).read_text())
-        for field, value in (("threshold", 89), ("version", "0.4.25"), ("authorization", "https://example.com/109")):
+        for field, value in (("threshold", 94), ("version", "0.4.26"), ("authorization", "https://example.com/134")):
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 target = root / POLICY.POLICY_PATH
                 target.parent.mkdir(parents=True)
                 mutated = json.loads(json.dumps(original))
-                mutated["interimRelease"][field] = value
+                mutated["release95"][field] = value
                 target.write_text(json.dumps(mutated))
                 with self.assertRaisesRegex(ValueError, "unauthorized"):
-                    POLICY.select_html_policy("0.4.24", "master", root)
+                    POLICY.select_html_policy("9.8.7", "release/html-fidelity-106", root)
 
     def test_source_digest_changes_when_current_contract_changes(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -53,9 +92,9 @@ class HtmlPolicyTests(unittest.TestCase):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes((POLICY.ROOT / name).read_bytes())
-            before = POLICY.select_html_policy("0.4.24", "master", root)
+            before = POLICY.select_html_policy("9.8.7", "release/html-fidelity-106", root)
             (root / "scripts/html/fidelity-phase.ts").write_text("changed source")
-            after = POLICY.select_html_policy("0.4.24", "master", root)
+            after = POLICY.select_html_policy("9.8.7", "release/html-fidelity-106", root)
             self.assertNotEqual(before["source_sha256"], after["source_sha256"])
 
 

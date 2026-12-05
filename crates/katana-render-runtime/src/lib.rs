@@ -27,6 +27,8 @@ pub mod renderer;
 mod resource_bytes;
 mod svg_engine;
 mod system;
+#[cfg(test)]
+mod test_verdict;
 mod v8_script;
 
 pub use html_dom::{Handle, Node, NodeData, RcDom, SerializableHandle, WeakHandle};
