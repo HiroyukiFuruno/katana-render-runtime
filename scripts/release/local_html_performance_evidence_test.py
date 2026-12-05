@@ -105,6 +105,42 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
                                      "owner/repo", 3, "b" * 40, "c" * 40, self.workflow, "owner", self.now,
                                      hosted_macos="26.4"))
 
+    def test_v025_visual_proof_is_distinct_and_requires_deferred_policy(self) -> None:
+        with patch.object(
+            subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["bash"], 0, "deferred-to-issue-106\n", ""),
+        ) as run:
+            self.assertEqual(proof.visual_kind_for_version("0.4.25"), proof.DEFERRED_VISUAL_KIND)
+            run.assert_called_once()
+        with patch.object(
+            subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["bash"], 0, "required\n", ""),
+        ):
+            with self.assertRaisesRegex(mac.EvidenceError, "deferred HTML performance policy"):
+                proof.visual_kind_for_version("0.4.25")
+        self.assertNotEqual(proof.visual_scope(self.workflow),
+                            proof.visual_scope(self.workflow, proof.DEFERRED_VISUAL_KIND))
+
+    def test_v025_visual_proof_accepts_only_its_distinct_kind_and_scope(self) -> None:
+        visual = {"schema": proof.SCHEMA, "repository": "owner/repo", "pull_request": 3,
+                  "base_sha": "b" * 40, "head_sha": "c" * 40, "workflow_sha256": self.workflow,
+                  "scope_sha256": proof.visual_scope(self.workflow, proof.DEFERRED_VISUAL_KIND),
+                  "completed_at": self.comment["created_at"], "command": proof.VISUAL_COMMAND,
+                  "verification_kind": proof.DEFERRED_VISUAL_KIND, "platform": "macos-arm64",
+                  "os_version": "27.2.1", "capture_manifest_sha256": "d" * 64,
+                  "plan_sha256": "e" * 64, "source_digest": "f" * 64, "result_sha256": "1" * 64,
+                  "accepted_conditions": 84, "threshold": 90,
+                  "font_identity_equivalence": "established"}
+        comment = {**self.comment, "body": proof.MARKER + "\n" + json.dumps(visual)}
+        self.assertTrue(proof.valid(comment, "owner/repo", 3, "b" * 40, "c" * 40,
+                                    self.workflow, "owner", self.now, hosted_macos="26.4"))
+        visual["scope_sha256"] = proof.visual_scope(self.workflow)
+        self.assertFalse(proof.valid({**comment, "body": proof.MARKER + "\n" + json.dumps(visual)},
+                                     "owner/repo", 3, "b" * 40, "c" * 40,
+                                     self.workflow, "owner", self.now, hosted_macos="26.4"))
+
     def test_visual_collector_requires_validated_source_and_fixed_observer(self) -> None:
         source = "a" * 64
         with tempfile.TemporaryDirectory() as directory:
@@ -178,7 +214,8 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
         self.assertEqual(steps["Verify optional local HTML performance evidence"].get("continue-on-error"), "true")
         performance_required = "steps.html_performance_policy.outputs.mode == 'required'"
         self.assertEqual(steps["Verify optional local HTML performance evidence"].get("if"),
-                         f"github.event_name == 'pull_request' && {performance_required}")
+                         f"github.event_name == 'pull_request' && ({performance_required} || "
+                         "steps.html_performance_policy.outputs.mode == 'deferred-to-issue-106')")
         self.assertNotIn('--verify-merged-head "$GITHUB_SHA"', paired)
         expected = "steps.html_local_proof.outcome != 'success' || steps.html_local_proof.outputs.reuse != 'true'"
         for name in (

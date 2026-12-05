@@ -24,6 +24,7 @@ COMMAND = "verify_html_performance_evidence.verify"
 REUSE_COMMAND = "html_performance_source_reuse_cli.verify_reuse_request"
 VISUAL_COMMAND = "catalog-stage90-validate-captures"
 VISUAL_KIND = "v0.4.24-visual-v1"
+DEFERRED_VISUAL_KIND = "v0.4.25-visual-v1"
 VISUAL_OBSERVER_SHA256 = "031c93c5e822ffd8d22121bb41ed139fb6fcc4e96f6aa1f43ea31ec36fb9242c"
 
 
@@ -32,9 +33,33 @@ def scope(workflow_sha: str) -> str:
                                           "workflow_sha256": workflow_sha}))
 
 
-def visual_scope(workflow_sha: str) -> str:
-    return mac.sha256_bytes(mac.canonical({"schema": SCHEMA, "command": VISUAL_COMMAND,
-                                          "workflow_sha256": workflow_sha}))
+def visual_scope(workflow_sha: str, verification_kind: str = VISUAL_KIND) -> str:
+    scope = {"schema": SCHEMA, "command": VISUAL_COMMAND, "workflow_sha256": workflow_sha}
+    if verification_kind != VISUAL_KIND:
+        scope["verification_kind"] = verification_kind
+    return mac.sha256_bytes(mac.canonical(scope))
+
+
+def visual_kind_for_version(version: str) -> str:
+    if version == "0.4.24":
+        return VISUAL_KIND
+    if version != "0.4.25":
+        raise mac.EvidenceError("visual evidence is limited to v0.4.24 and deferred v0.4.25")
+    mode = subprocess.run(
+        ["bash", str(mac.ROOT / "scripts/release/html-performance-publication-mode.sh"), version],
+        cwd=mac.ROOT, text=True, capture_output=True, check=True,
+    ).stdout.strip()
+    if mode != "deferred-to-issue-106":
+        raise mac.EvidenceError("v0.4.25 visual evidence requires deferred HTML performance policy")
+    return DEFERRED_VISUAL_KIND
+
+
+def workspace_version() -> str:
+    with (mac.ROOT / "Cargo.toml").open("rb") as cargo:
+        version = tomllib.load(cargo)["workspace"]["package"]["version"]
+    if not isinstance(version, str):
+        raise mac.EvidenceError("workspace version is invalid")
+    return version
 
 
 def _record(value: object, label: str) -> dict[str, object]:
@@ -140,7 +165,8 @@ def valid(comment: object, repository: str, number: int, base: str, head: str,
     value = _payload(comment)
     if not isinstance(comment, dict) or value is None:
         return False
-    visual = value.get("verification_kind") == VISUAL_KIND
+    verification_kind = value.get("verification_kind")
+    visual = verification_kind in (VISUAL_KIND, DEFERRED_VISUAL_KIND)
     if visual:
         keys = {"schema", "repository", "pull_request", "base_sha", "head_sha", "workflow_sha256",
                 "scope_sha256", "completed_at", "command", "verification_kind", "platform", "os_version",
@@ -159,7 +185,7 @@ def valid(comment: object, repository: str, number: int, base: str, head: str,
                 and value.get("repository") == repository and type(value.get("pull_request")) is int and value.get("pull_request") == number
                 and value.get("base_sha") == base and value.get("head_sha") == head
                 and value.get("workflow_sha256") == workflow_sha
-                and value.get("scope_sha256") == visual_scope(workflow_sha)
+                and value.get("scope_sha256") == visual_scope(workflow_sha, str(verification_kind))
                 and value.get("command") == VISUAL_COMMAND and value.get("platform") == "macos-arm64"
                 and mac.macos_major(value.get("os_version")) == 27
                 and (hosted_macos is None or mac.macos_major(hosted_macos) == 26)
@@ -242,6 +268,11 @@ def verify_from_api(repository: str, number: int, base: str, head: str, *,
         if mac.canonical(first) != mac.canonical(second):
             return False
         workflow_sha = mac.workflow_digest()
+        visual_kind = visual_kind_for_version(workspace_version()) if visual else None
+        if visual_kind is None:
+            expected_scope = scope(workflow_sha)
+        else:
+            expected_scope = visual_scope(workflow_sha, visual_kind)
         now = int(time.time())
         marked = [item for item in first[3] if isinstance(item, dict)
                   and isinstance(item.get("body"), str) and item["body"].startswith(MARKER)]
@@ -250,8 +281,8 @@ def verify_from_api(repository: str, number: int, base: str, head: str, *,
         current = [item for item in marked if (p := _payload(item)) is not None
                    and p.get("repository") == repository and p.get("pull_request") == number
                    and p.get("base_sha") == base and p.get("head_sha") == head
-                   and p.get("workflow_sha256") == workflow_sha and p.get("scope_sha256") == (visual_scope(workflow_sha) if visual else scope(workflow_sha))
-                   and (p.get("verification_kind") == VISUAL_KIND if visual else p.get("verification_kind") != VISUAL_KIND)
+                   and p.get("workflow_sha256") == workflow_sha and p.get("scope_sha256") == expected_scope
+                   and (p.get("verification_kind") == visual_kind if visual else p.get("verification_kind") != VISUAL_KIND and p.get("verification_kind") != DEFERRED_VISUAL_KIND)
                    and not mac.is_expired_receipt(item, p, now)]
         return len(current) == 1 and valid(current[0], repository, number, base, head,
                                            workflow_sha, first[0], now, hosted_macos=hosted_macos)
@@ -371,9 +402,7 @@ def collect_visual(repository: str, number: int, manifest: Path, plan: Path) -> 
     mac.require_standard_index_flags()
     if mac.git_status() or not mac.workflow_scope_supported():
         raise mac.EvidenceError("source or workflow is not eligible")
-    with (mac.ROOT / "Cargo.toml").open("rb") as cargo:
-        if tomllib.load(cargo)["workspace"]["package"]["version"] != "0.4.24":
-            raise mac.EvidenceError("visual evidence is limited to v0.4.24")
+    visual_kind = visual_kind_for_version(workspace_version())
     head = mac.run_git("rev-parse", "HEAD")
     source = mac.head_worktree_bytes_digest(head)
     workflow_sha = mac.workflow_digest()
@@ -391,8 +420,8 @@ def collect_visual(repository: str, number: int, manifest: Path, plan: Path) -> 
             mac.validate_pr(mac.api_request(token, "GET", f"repos/{repository}/pulls/{number}"), repository, number) != (base, head)):
         raise mac.EvidenceError("source or PR changed during visual verification")
     return {"schema": SCHEMA, "repository": repository, "pull_request": number, "base_sha": base,
-            "head_sha": head, "workflow_sha256": workflow_sha, "scope_sha256": visual_scope(workflow_sha),
-            "completed_at": mac.utc_now(), "command": VISUAL_COMMAND, "verification_kind": VISUAL_KIND,
+            "head_sha": head, "workflow_sha256": workflow_sha, "scope_sha256": visual_scope(workflow_sha, visual_kind),
+            "completed_at": mac.utc_now(), "command": VISUAL_COMMAND, "verification_kind": visual_kind,
             "platform": "macos-arm64", "os_version": os_version, **proof}
 
 

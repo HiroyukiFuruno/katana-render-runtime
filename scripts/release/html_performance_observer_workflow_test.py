@@ -16,14 +16,14 @@ class ObserverWorkflowTest(unittest.TestCase):
         proof = steps["Verify optional local HTML performance evidence"]
         self.assertEqual(
             proof.get("if"),
-            "github.event_name == 'pull_request' && "
-            "steps.html_performance_policy.outputs.mode == 'required'",
+            "github.event_name == 'pull_request' && (steps.html_performance_policy.outputs.mode == 'required' || steps.html_performance_policy.outputs.mode == 'deferred-to-issue-106')",
         )
         proof_text = job.split("      - name: Verify optional local HTML performance evidence\n", 1)[1].split(
             "\n      - name:", 1
         )[0]
         self.assertIn('local_html_performance_evidence.py --repository "$GITHUB_REPOSITORY" --verify --pr', proof_text)
-        self.assertNotIn("--visual", proof_text)
+        self.assertIn('if [[ "${{ steps.html_performance_policy.outputs.mode }}" == deferred-to-issue-106 ]]; then', proof_text)
+        self.assertIn("visual_args+=(--visual)", proof_text)
         self.assertNotIn("--verify-merged-head", proof_text)
         fallback = steps["Capture all 84 HTML catalog conditions"]["if"]
         self.assertEqual(
@@ -34,6 +34,11 @@ class ObserverWorkflowTest(unittest.TestCase):
             "\n      - name:", 1
         )[0]
         self.assertIn("HTML performance evidence reused from verified maintainer evidence.", report_text)
+        visual_report_text = job.split("      - name: Report local HTML visual evidence\n", 1)[1].split(
+            "\n      - name:", 1
+        )[0]
+        self.assertIn("HTML visual and font evidence reused", visual_report_text)
+        self.assertIn("performance remains deferred to issue #106", visual_report_text)
 
     def test_fresh_capture_uses_verified_pinned_observer_from_release_or_ci(self) -> None:
         root = Path(__file__).resolve().parents[2]
