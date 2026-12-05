@@ -453,7 +453,7 @@ fn linux_release_workflows_install_the_runtime_test_prerequisites()
     ] {
         let workflow = std::fs::read_to_string(root.join(workflow_path))?;
         assert!(
-            workflow.contains("sudo apt-get install -y fonts-noto-cjk graphviz"),
+            workflow.contains("run: bash scripts/release/install-linux-runtime-prerequisites.sh"),
             "{workflow_path} must install the Linux runtime test prerequisites"
         );
     }
