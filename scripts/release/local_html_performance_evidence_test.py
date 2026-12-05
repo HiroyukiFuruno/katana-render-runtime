@@ -83,15 +83,18 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
                                             "c" * 40, self.workflow, "owner", self.now,
                                             hosted_macos=host), accepted)
 
+    def visual_payload(self, verification_kind: str) -> dict[str, object]:
+        return {"schema": proof.SCHEMA, "repository": "owner/repo", "pull_request": 3,
+                "base_sha": "b" * 40, "head_sha": "c" * 40, "workflow_sha256": self.workflow,
+                "scope_sha256": proof.visual_scope(self.workflow, verification_kind),
+                "completed_at": self.comment["created_at"], "command": proof.VISUAL_COMMAND,
+                "verification_kind": verification_kind, "platform": "macos-arm64",
+                "os_version": "27.2.1", "capture_manifest_sha256": "d" * 64,
+                "plan_sha256": "e" * 64, "source_digest": "f" * 64, "result_sha256": "1" * 64,
+                "accepted_conditions": 84, "threshold": 90, "font_identity_equivalence": "established"}
+
     def test_visual_proof_is_v024_owner_exact_and_27_to_26_only(self) -> None:
-        visual = {"schema": proof.SCHEMA, "repository": "owner/repo", "pull_request": 3,
-                  "base_sha": "b" * 40, "head_sha": "c" * 40, "workflow_sha256": self.workflow,
-                  "scope_sha256": proof.visual_scope(self.workflow), "completed_at": self.comment["created_at"],
-                  "command": proof.VISUAL_COMMAND, "verification_kind": proof.VISUAL_KIND,
-                  "platform": "macos-arm64", "os_version": "27.2.1",
-                  "capture_manifest_sha256": "d" * 64, "plan_sha256": "e" * 64,
-                  "source_digest": "f" * 64, "result_sha256": "1" * 64,
-                  "accepted_conditions": 84, "threshold": 90, "font_identity_equivalence": "established"}
+        visual = self.visual_payload(proof.VISUAL_KIND)
         comment = {**self.comment, "body": proof.MARKER + "\n" + json.dumps(visual)}
         self.assertTrue(proof.valid(comment, "owner/repo", 3, "b" * 40, "c" * 40,
                                     self.workflow, "owner", self.now, hosted_macos="26.4"))
@@ -124,15 +127,7 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
                             proof.visual_scope(self.workflow, proof.DEFERRED_VISUAL_KIND))
 
     def test_v025_visual_proof_accepts_only_its_distinct_kind_and_scope(self) -> None:
-        visual = {"schema": proof.SCHEMA, "repository": "owner/repo", "pull_request": 3,
-                  "base_sha": "b" * 40, "head_sha": "c" * 40, "workflow_sha256": self.workflow,
-                  "scope_sha256": proof.visual_scope(self.workflow, proof.DEFERRED_VISUAL_KIND),
-                  "completed_at": self.comment["created_at"], "command": proof.VISUAL_COMMAND,
-                  "verification_kind": proof.DEFERRED_VISUAL_KIND, "platform": "macos-arm64",
-                  "os_version": "27.2.1", "capture_manifest_sha256": "d" * 64,
-                  "plan_sha256": "e" * 64, "source_digest": "f" * 64, "result_sha256": "1" * 64,
-                  "accepted_conditions": 84, "threshold": 90,
-                  "font_identity_equivalence": "established"}
+        visual = self.visual_payload(proof.DEFERRED_VISUAL_KIND)
         comment = {**self.comment, "body": proof.MARKER + "\n" + json.dumps(visual)}
         self.assertTrue(proof.valid(comment, "owner/repo", 3, "b" * 40, "c" * 40,
                                     self.workflow, "owner", self.now, hosted_macos="26.4"))
