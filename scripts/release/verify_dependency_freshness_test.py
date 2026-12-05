@@ -1185,6 +1185,33 @@ target-build = "=3.0.0"
         self.assertIn("Rust Cargo.lock is not at the latest compatible resolution", stderr)
         self.assertIn("just depends-update-all", stderr)
 
+    def test_v0425_frozen_rust_requires_exact_inputs(self) -> None:
+        contents = {
+            path: path.as_posix().encode() for path in freshness.V0425_FROZEN_RUST_CURRENT
+        }
+        expected = {path: hashlib.sha256(data).hexdigest() for path, data in contents.items()}
+        for path, data in contents.items():
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        observed = (
+            "Locking 2 packages to latest compatible versions\n"
+            "    Updating rustc-hash v2.1.3 -> v2.1.4\n"
+            "    Updating which v8.0.6 -> v8.0.7\n"
+        )
+        with (patch.object(freshness, "V0425_FROZEN_RUST_CURRENT", expected),
+              patch.object(freshness.subprocess, "run") as resolver):
+            resolver.return_value = SimpleNamespace(returncode=0, stdout=observed, stderr="")
+            self.assertTrue(freshness.rust_lock_is_latest_compatible(self.root))
+            resolver.assert_not_called()
+            for path, data in contents.items():
+                with self.subTest(path=path):
+                    target = self.root / path
+                    target.write_bytes(b"changed")
+                    self.assertFalse(freshness.rust_lock_is_latest_compatible(self.root))
+                    target.write_bytes(data)
+            self.assertEqual(resolver.call_count, len(contents))
+
     def test_frozen_rust_requires_exact_manifests_and_lockfiles(self) -> None:
         contents = {
             name: name.as_posix().encode() for name in freshness.V0424_FROZEN_RUST_CURRENT
@@ -1251,6 +1278,18 @@ target-build = "=3.0.0"
               patch.object(freshness, "_is_verified_frozen_runtime_assets", return_value=True)):
             result, _, stderr = self.run_check({})
         self.assertEqual(result, 0, stderr)
+
+    def test_v0425_bun_retention_requires_exact_rust_and_javascript_inputs(self) -> None:
+        current = (b"current manifest", b"current lock")
+        with (patch.object(freshness, "_has_exact_frozen_inputs", return_value=True) as rust,
+              patch.object(freshness, "V0425_FROZEN_BUN_CURRENT",
+                           tuple(hashlib.sha256(data).hexdigest() for data in current))):
+            self.assertTrue(freshness._is_verified_v0425_bun_freeze(self.root, current))
+            for index in range(2):
+                changed_current = tuple(b"changed" if i == index else data for i, data in enumerate(current))
+                self.assertFalse(freshness._is_verified_v0425_bun_freeze(self.root, changed_current))
+            rust.return_value = False
+            self.assertFalse(freshness._is_verified_v0425_bun_freeze(self.root, current))
 
     def test_frozen_js_requires_exact_inputs_and_release_version(self) -> None:
         current = (b"current manifest", b"current lock")

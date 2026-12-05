@@ -73,6 +73,22 @@ SINGLE_PACKAGE_RETENTION_CHANGES = {
     ("Updating", "smallvec", "1.16.4", "1.16.5"),
     ("Updating", "smallvec", "1.16.4", "1.16.6"),
 }
+# WHY: 0.4.25は依存更新後の公開候補を固定済み。全入力が一致する場合だけ
+# 凍結後に公開された版を次回へ持ち越し、変更済み入力は通常の最新版検査へ戻す。
+V0425_FROZEN_RUST_CURRENT = {
+    Path("Cargo.lock"): "47c3276bd6591357f680973bbd574b96c92e01583229710532ae83ee9db39304",
+    Path("Cargo.toml"): "001bb8ae7d34aa6f03a4e979fe49d1e46b8ab08615db7078c420ad2aadb2dc14",
+    Path("crates/katana-render-runtime-assets/Cargo.toml"): "ab06237413c69883353951eb931772c219078d2d2f22a257751fbafc35dbf38f",
+    Path("crates/katana-render-runtime-cli/Cargo.toml"): "453c476e11f6da0e18d265d48ac98e7674f5bc2e99aa6440417de1beeeb8bd3f",
+    Path("crates/katana-render-runtime/Cargo.toml"): "c6b96e9bd814cf1e022968983a45b6e0d9b48f14381aaa636a0b67a69e9fed25",
+    Path("crates/kdr-linter/Cargo.toml"): "dae81b877822e94f8244c1e846bf62284ca13977eb0c377e598439cc6343dbad",
+    Path("scripts/html/performance-harness/Cargo.lock"): "bf58815ee752f891528e6f3145bace835381693de94d963f74a9b1315a0dc1fc",
+    Path("scripts/html/performance-harness/Cargo.toml"): "f48872b19a3c41c529ce0d0ed701ffb0dad29c579152ca077cc8681acce898de",
+}
+V0425_FROZEN_BUN_CURRENT = (
+    "94f301493f92e6ba3ecd22758e07da9bef06dc937ede68f2d03251f59ac349de",
+    "7d1c59fe1b0ee3ce149ad668bec1e52bd3b927959ed80976afc6e5337ba9cd80",
+)
 V0424_FROZEN_BUN_CURRENT = (
     "950d2cc9f5530c95850fa3f92ada1e5b5cd31e33d46bbd9155e337bbaddab7df",
     "08b5f01b06835f7d036b046bd480ec1b87a39274bd7afd30f100342592e41d58",
@@ -1010,7 +1026,7 @@ def rust_lock_is_latest_compatible(root: Path) -> bool:
     Pinned harness dependency transitions are accepted only as known diffs.
     """
     if _is_verified_frozen_rust_resolution(root):
-        print("Verified Rust dependencies retained for the frozen v0.4.24 candidate.")
+        print("Verified Rust dependencies retained for the frozen release candidate.")
         return True
     completed = subprocess.run(
         # リリース workflow は CARGO_TERM_COLOR=always を設定するため、Locking 件数を
@@ -1040,12 +1056,15 @@ def _has_exact_frozen_inputs(root: Path, expected: dict[Path, str]) -> bool:
 
 
 def _is_verified_frozen_rust_resolution(root: Path) -> bool:
-    return _has_exact_frozen_inputs(root, V0424_FROZEN_RUST_CURRENT)
+    return any(
+        _has_exact_frozen_inputs(root, expected)
+        for expected in (V0424_FROZEN_RUST_CURRENT, V0425_FROZEN_RUST_CURRENT)
+    )
 
 
 def _is_verified_frozen_runtime_assets(root: Path) -> bool:
     return (
-        _is_verified_frozen_rust_resolution(root)
+        _has_exact_frozen_inputs(root, V0424_FROZEN_RUST_CURRENT)
         and _has_exact_frozen_inputs(root, V0424_FROZEN_RUNTIME_CURRENT)
     )
 
@@ -1125,6 +1144,9 @@ def js_lock_is_latest_compatible(root: Path) -> bool:
         print("Verified JavaScript dependencies retained for the frozen v0.4.24 candidate.")
         return True
     verify_moon_version_pins(root, current[0])
+    if _is_verified_v0425_bun_freeze(root, current):
+        print("Verified JavaScript dependencies retained for the frozen v0.4.25 candidate.")
+        return True
     with tempfile.TemporaryDirectory() as temporary_directory:
         candidate = Path(temporary_directory)
         for source in (package, lock):
@@ -1138,6 +1160,13 @@ def js_lock_is_latest_compatible(root: Path) -> bool:
             raise ValueError(f"bun update failed: {completed.stderr.strip()}")
         proposed = ((candidate / package.name).read_bytes(), (candidate / lock.name).read_bytes())
         return current == proposed
+
+
+def _is_verified_v0425_bun_freeze(root: Path, current: tuple[bytes, ...]) -> bool:
+    return (
+        _has_exact_frozen_inputs(root, V0425_FROZEN_RUST_CURRENT)
+        and tuple(hashlib.sha256(data).hexdigest() for data in current) == V0425_FROZEN_BUN_CURRENT
+    )
 
 
 def verify_moon_version_pins(root: Path, manifest: bytes) -> None:
