@@ -262,6 +262,7 @@ mod tests {
         assert_eq!(strategy.cjk_fallback_family(), None);
         assert_eq!(strategy.html_sans_serif_family(), "Arial");
         assert_eq!(strategy.control_arial_family(), "Arial");
+        assert_eq!(strategy.html_layout_font_size(13.5), 13.5);
         assert_eq!(strategy.compatible_named_family("Arial"), None);
         assert_eq!(strategy.localized_sans_serif("ja-JP"), None);
     }
