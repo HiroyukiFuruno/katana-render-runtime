@@ -395,6 +395,57 @@ class FullCheckAdmissionTest(unittest.TestCase):
         with mock.patch.object(admission, "_gh_json", side_effect=[comments, [formal], [graph(True)]]):
             self.assertTrue(admission.verify_ready_pr_review(self.root, event, "owner/repository")["review_complete"])
 
+    def test_trusted_issue_receipt_requires_current_head_marker_and_clear_no_issue_body(self) -> None:
+        event = self.root / "event.json"
+        pull = {"draft": False, "head": {"sha": HEAD}, "body": "body", "user": {"login": "owner", "type": "User"}}
+        event.write_text(json.dumps({"number": 23, "pull_request": pull}), encoding="utf-8")
+        digest = hashlib.sha256(b"body").hexdigest()
+        marker = f"<!-- krr-review phase=final head={HEAD} body-sha256={digest} -->"
+        receipt = f"<!-- codex-review-receipt:v1 -->\n\nCodex Review: Didn't find any major issues. Delightful!\n\n**Reviewed commit:** `{HEAD[:10]}`"
+        marker_comment = {"user": {"login": "owner", "type": "User"}, "body": marker, "created_at": "2026-01-01T00:00:00Z"}
+        bot_user: dict[str, object] = {"login": admission.TRUSTED_BOT, "type": "Bot", "id": admission.TRUSTED_BOT_ID, "node_id": admission.TRUSTED_BOT_NODE_ID}
+        trusted: dict[str, object] = {"user": bot_user, "body": receipt, "created_at": "2026-01-01T00:01:00Z", "updated_at": "2026-01-01T00:01:00Z"}
+        threads = {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}}
+        cases = [
+            (trusted, True),
+            ({**trusted, "body": receipt.replace("Delightful!", "Already looking forward to the next diff.")}, True),
+            ({**trusted, "body": receipt.replace("Delightful!", "What shall we delve into next?")}, True),
+            ({**trusted, "body": receipt.replace("Delightful!", "Breezy!")}, True),
+            ({**trusted, "body": "Quoted receipt:\n" + receipt}, False),
+            ({**trusted, "body": receipt.replace(" Delightful!", "\n\nDelightful!")}, False),
+            ({**trusted, "created_at": "2025-12-31T23:59:00Z"}, False),
+            ({**trusted, "user": {**bot_user, "login": "other[bot]"}}, False),
+            ({**trusted, "user": {**bot_user, "id": 1}}, False),
+            ({**trusted, "user": {**bot_user, "node_id": "other"}}, False),
+            ({**trusted, "body": receipt.replace(HEAD[:10], "c" * 10)}, False),
+            ({**trusted, "updated_at": "2025-12-31T23:59:00Z"}, False),
+            ({**trusted, "body": receipt.replace("Didn't find any major issues.", "Issues found.")}, False),
+            ({**trusted, "body": receipt.replace("**Reviewed commit:**", "**Reviewed commit:**\n**Reviewed commit:**")}, False),
+        ]
+        for item, expected in cases:
+            with self.subTest(item=item), mock.patch.object(
+                admission, "_gh_json", side_effect=[[marker_comment, item], [], [threads]]
+            ):
+                flags = admission.verify_ready_pr_review(self.root, event, "owner/repository")
+                self.assertEqual(flags["review_complete"], expected)
+        with mock.patch.object(admission, "_gh_json", side_effect=[[marker_comment, trusted, trusted], [], [threads]]):
+            self.assertTrue(admission.verify_ready_pr_review(self.root, event, "owner/repository")["review_complete"])
+        stale_marker = {
+            "user": {"login": "owner", "type": "User"},
+            "body": "<!-- krr-review phase=final head=" + "c" * 40 + " body-sha256=" + digest + " -->",
+            "created_at": "2026-01-01T00:02:00Z",
+        }
+        with mock.patch.object(
+            admission, "_gh_json", side_effect=[[marker_comment, stale_marker, trusted], [], [threads]]
+        ):
+            flags = admission.verify_ready_pr_review(self.root, event, "owner/repository")
+            self.assertFalse(flags["review_complete"])
+        unresolved = {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [{"isResolved": False}], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}}
+        request = {"id": 1, "state": "CHANGES_REQUESTED", "submitted_at": "2026-01-01T00:01:01Z", "user": {"login": "reviewer"}}
+        for reviews, graph in (([], unresolved), ([request], threads)):
+            with mock.patch.object(admission, "_gh_json", side_effect=[[marker_comment, trusted], reviews, [graph]]):
+                self.assertFalse(admission.verify_ready_pr_review(self.root, event, "owner/repository")["review_complete"])
+
     def test_formal_changes_requested_uses_latest_decision_across_pr_history(self) -> None:
         reviews = [
             {"id": 1, "submitted_at": "2026-01-01T00:00:00Z", "commit_id": HEAD, "state": "CHANGES_REQUESTED", "user": {"login": "reviewer"}},

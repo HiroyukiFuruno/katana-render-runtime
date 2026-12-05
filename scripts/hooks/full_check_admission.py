@@ -377,29 +377,8 @@ def _complete_thread_pages(pages: list[object]) -> bool:
 def _trusted_formal_review_for_head(
     reviews: list[object], comments: list[object], pull: Mapping[str, object], head: str,
 ) -> bool:
-    author = pull.get("user")
-    body = pull.get("body")
-    if not isinstance(author, dict) or not isinstance(author.get("login"), str) or not isinstance(body, str):
-        return False
-    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
-    marker = f"<!-- krr-review phase=final head={head} body-sha256={digest} -->"
-    markers = [
-        item for item in comments
-        if isinstance(item, dict) and isinstance(item.get("user"), dict)
-        and item["user"].get("login") == author["login"]
-        and item["user"].get("type") == "User"
-        and isinstance(item.get("body"), str)
-        and "<!-- krr-review phase=final " in item["body"]
-    ]
-    try:
-        ordered = sorted(
-            ((datetime.fromisoformat(str(item.get("created_at")).replace("Z", "+00:00")), item)
-             for item in markers), key=lambda pair: pair[0],
-        )
-        final_time, latest_marker = ordered[-1]
-    except (ValueError, TypeError, IndexError):
-        return False
-    if marker not in latest_marker["body"]:
+    final_time = _latest_final_marker_time(comments, pull, head)
+    if final_time is None:
         return False
     for review in reviews:
         if not isinstance(review, dict) or not isinstance(review.get("user"), dict):
@@ -423,6 +402,83 @@ def _trusted_formal_review_for_head(
                 return True
         except (ValueError, TypeError):
             continue
+    return False
+
+
+def _latest_final_marker_time(
+    comments: list[object], pull: Mapping[str, object], head: str,
+) -> datetime | None:
+    author = pull.get("user")
+    body = pull.get("body")
+    if not isinstance(author, dict) or not isinstance(author.get("login"), str) or not isinstance(body, str):
+        return None
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    marker = f"<!-- krr-review phase=final head={head} body-sha256={digest} -->"
+    markers: list[tuple[datetime, str]] = []
+    for item in comments:
+        if not isinstance(item, dict) or not isinstance(item.get("user"), dict):
+            continue
+        user = item["user"]
+        text = item.get("body")
+        if (
+            user.get("login") != author["login"]
+            or user.get("type") != "User"
+            or not isinstance(text, str)
+            or "<!-- krr-review phase=final " not in text
+        ):
+            continue
+        try:
+            created = datetime.fromisoformat(str(item.get("created_at")).replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            continue
+        markers.append((created, text))
+    if not markers:
+        return None
+    final_time, latest_marker = max(markers, key=lambda pair: pair[0])
+    return final_time if marker in latest_marker else None
+
+
+def _trusted_issue_receipt_for_head(
+    comments: list[object], pull: Mapping[str, object], head: str,
+) -> bool:
+    marker_time = _latest_final_marker_time(comments, pull, head)
+    if marker_time is None:
+        return False
+    receipt_header = re.compile(
+        r"\A<!-- codex-review-receipt:v1 -->\n\n"
+        r"Codex Review: Didn't find any major issues\.(?: [^<>\r\n]{1,160})?\n\n"
+        r"\*\*Reviewed commit:\*\* `([0-9a-f]{10,40})`(?:\n|\Z)"
+    )
+    for item in comments:
+        if not isinstance(item, dict) or not isinstance(item.get("user"), dict):
+            continue
+        user = item["user"]
+        text = item.get("body")
+        created = item.get("created_at")
+        updated = item.get("updated_at")
+        if (
+            user.get("login") != TRUSTED_BOT
+            or user.get("type") != "Bot"
+            or user.get("id") != TRUSTED_BOT_ID
+            or user.get("node_id") != TRUSTED_BOT_NODE_ID
+            or not isinstance(text, str)
+            or not isinstance(created, str)
+            or not isinstance(updated, str)
+        ):
+            continue
+        reviewed = receipt_header.match(text)
+        if (reviewed is None or text.count("**Reviewed commit:**") != 1
+                or text.count("<!-- codex-review-receipt:v1 -->") != 1
+                or not head.startswith(reviewed.group(1))):
+            continue
+        try:
+            created_time = datetime.fromisoformat(created.replace("Z", "+00:00"))
+            updated_time = datetime.fromisoformat(updated.replace("Z", "+00:00"))
+            if not marker_time < created_time <= updated_time:
+                continue
+        except (ValueError, TypeError):
+            continue
+        return True
     return False
 
 
@@ -496,7 +552,10 @@ def verify_ready_pr_review(root: Path, event_path: Path, repository: str) -> Map
     unresolved = _unresolved_thread_count(threads)
     changes_requested = formal_changes_requested(formal_reviews)
     if not review_complete and unresolved == 0 and changes_requested == 0:
-        review_complete = _trusted_formal_review_for_head(formal_reviews, comments, pull, head)
+        review_complete = (
+            _trusted_formal_review_for_head(formal_reviews, comments, pull, head)
+            or _trusted_issue_receipt_for_head(comments, pull, head)
+        )
     return {
         "review_complete": review_complete,
         "unresolved_threads": unresolved,
