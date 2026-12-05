@@ -217,7 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.verify_filter == 'requirements-regressions' && 'e9a2881b4580c8a107da1b0420b04e2878407fc1' || inputs.verify_filter == 'requirements-sweep' && '2860223a683f4ec71c098f7549e8791f1fbf2a78' || startsWith(inputs.verify_filter, 'requirements-') && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
+          ref: ${{ inputs.verify_filter == 'requirements-regressions-fixed' && '5739730f462b7149f9dc1a8c2b3c0e66acd3ea71' || inputs.verify_filter == 'requirements-regressions' && 'e9a2881b4580c8a107da1b0420b04e2878407fc1' || inputs.verify_filter == 'requirements-sweep' && '2860223a683f4ec71c098f7549e8791f1fbf2a78' || startsWith(inputs.verify_filter, 'requirements-') && 'dedbdd30785d8edd7389251ea3213a70ab437949' || '85962da6d1136a691475fb43e0fc04ceb60ca01c' }}
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: "1.99.1"
@@ -375,6 +375,9 @@ jobs:
           probe = '    eprintln!("KRR_RED: {}", frame.pixels.chunks_exact(4).filter(|p| p[0].saturating_sub(p[1].max(p[2])) >= 32).count());\n'
           path.write_text(source[:position] + probe + source[position:])
           PY
+      - name: Run the two selected Linux regression tests
+        if: inputs.verify_filter == 'requirements-regressions' || inputs.verify_filter == 'requirements-regressions-fixed'
+        run: |
           result=0
           just --command cargo test --release --locked -p katana-render-runtime --lib \
             renderer::backends::html_interactive::control_style::tests::button_ua_box_metrics_include_padding_and_border \
@@ -383,6 +386,20 @@ jobs:
             html_public_layout::public_neutral_inline_keeps_its_declared_text_color \
             -- --exact --nocapture || result=1
           exit "$result"
+      - name: Compare the two lowest requirements frames after the precision correction
+        if: inputs.verify_filter == 'requirements-regressions-fixed'
+        run: |
+          just html-fidelity-probe-build
+          fixture=tests/fixtures/html/anonymized-requirements.html
+          output=tmp/verify-linux-html-diagram/requirements-regressions
+          mkdir -p "$output/krr"
+          target/release/examples/html_fidelity_probe --input "$fixture" --output "$output/krr" \
+            --width 620 --height 900 --scale 1 --scroll-y 3701 --scroll-y 5491
+          for y in 3701 5491; do
+            bun scripts/html/reference-capture.ts --html "$fixture" \
+              --krr "$output/krr/620x900-scale-1-scroll-${y}.png" --output "$output/scroll-$y" \
+              --width 620 --height 900 --scale 1 --mode scroll --scroll-y "$y" --min-score 95
+          done
       - name: Score the requirements fixture on the pinned release candidate
         if: inputs.verify_filter == 'requirements-sweep'
         run: |
