@@ -310,9 +310,7 @@ jobs:
 
       - name: Install Linux runtime test prerequisites
         if: matrix.os == 'ubuntu-latest'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-ipafont-gothic fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+        run: bash scripts/release/install-linux-runtime-prerequisites.sh
 
       - name: Install Graphviz for PlantUML on macOS
         if: matrix.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
@@ -873,9 +871,7 @@ jobs:
 
       - name: Install Linux runtime test prerequisites
         if: startsWith(github.head_ref, 'release/v')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+        run: bash scripts/release/install-linux-runtime-prerequisites.sh
 
       - name: Install Rust
         if: startsWith(github.head_ref, 'release/v')

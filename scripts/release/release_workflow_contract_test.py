@@ -49,17 +49,43 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self.assertNotIn("html-performance-evidence-acquire", self.release)
 
     def test_linux_native_and_publication_jobs_install_font_link_dependencies(self) -> None:
+        root = Path(__file__).parents[2]
+        setup_script = (root / "scripts/release/install-linux-runtime-prerequisites.sh").read_text(
+            encoding="utf-8"
+        )
+        install = re.search(
+            r"^sudo apt-get install -y ([^\n]+)$", setup_script, re.MULTILINE
+        )
+        self.assertIsNotNone(install)
+        runtime_packages = {
+            "fonts-ipafont-gothic",
+            "fonts-noto-cjk",
+            "graphviz",
+            "libfontconfig-dev",
+            "libfreetype-dev",
+        }
+        assert install is not None
+        self.assertEqual(set(shlex.split(install.group(1))), runtime_packages)
+
         workflows = (
             ("ci", self.ci, 2),
             ("preflight", self.preflight, 1),
             ("release", self.release, 1),
-            ("retry", self.retry, 1),
         )
-        for name, workflow, installs in workflows:
+        invocation = "bash scripts/release/install-linux-runtime-prerequisites.sh"
+        for name, workflow, invocations in workflows:
             with self.subTest(workflow=name):
-                commands = re.findall(r"^\s*sudo apt-get install -y ([^\n]+)$", workflow, re.MULTILINE)
-                packages = {"libfontconfig-dev", "libfreetype-dev"}
-                self.assertEqual(sum(packages.issubset(shlex.split(command)) for command in commands), installs)
+                self.assertEqual(workflow.count(invocation), invocations)
+
+        retry_commands = re.findall(
+            r"^\s*sudo apt-get install -y ([^\n]+)$", self.retry, re.MULTILINE
+        )
+        self.assertEqual(len(retry_commands), 1)
+        self.assertEqual(
+            set(shlex.split(retry_commands[0])),
+            {"libfontconfig-dev", "libfreetype-dev"},
+        )
+        self.assertNotIn(invocation, self.retry)
 
     def test_owned_svg_model_tests_are_in_both_rustfmt_recipes(self) -> None:
         root = Path(__file__).parents[2]

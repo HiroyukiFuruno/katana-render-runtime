@@ -87,6 +87,9 @@ class LinuxCoverageContextTests(unittest.TestCase):
         with self.assertRaisesRegex(linux_context.LinuxCoverageContextError, "version is invalid"):
             linux_context._opaque_version_digest("\n", "package")
 
+    def test_package_identity_includes_the_required_ipa_gothic_font(self) -> None:
+        self.assertIn("fonts-ipafont-gothic", linux_context.FONT_PACKAGES)
+
     def test_fontconfig_closure_parser_requires_explicit_absolute_paths(self) -> None:
         parsed = linux_context._fontconfig_config_paths("+ /etc/fonts/fonts.conf: enabled\n- /etc/fonts/old.conf: disabled")
         self.assertEqual(parsed, [Path("/etc/fonts/fonts.conf"), Path("/etc/fonts/old.conf")])

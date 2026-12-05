@@ -42,7 +42,7 @@ VERSION_RE = re.compile(r"(?<![A-Za-z0-9])([0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z
 SAFE_SUMMARY_RE = re.compile(r"[A-Za-z0-9 .()+_-]{1,120}\Z")
 OPAQUE_VERSION_MAX_BYTES = 256
 FONT_PACKAGES = (
-    "fonts-noto-cjk", "fontconfig", "graphviz", "libc6", "libfontconfig1", "libfreetype6", "libharfbuzz0b",
+    "fonts-noto-cjk", "fonts-ipafont-gothic", "fontconfig", "graphviz", "libc6", "libfontconfig1", "libfreetype6", "libharfbuzz0b",
     "libgvc6", "libcgraph6", "libpathplan4", "libcdt5", "libexpat1", "binutils", "gcc", "pkg-config",
 )
 EXTRA_TOOLS = (
