@@ -234,8 +234,13 @@ mod tests {
 
         let children = [HtmlDocumentNode::Text("保存".to_string())];
         let width = button_width(&children, 1_000.0, &style);
+        let expected_width = if cfg!(target_os = "linux") {
+            42.65625
+        } else {
+            42.6666
+        };
         assert!(
-            (width - 42.6666).abs() < 0.01,
+            (width - expected_width).abs() < 0.01,
             "unexpected UA button width: {width}"
         );
     }

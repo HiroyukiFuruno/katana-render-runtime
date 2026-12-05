@@ -43,13 +43,11 @@ impl SvgRasterizeOps {
         font_feature_settings: Option<&'a str>,
         trim: text_shaping::TextSpacingTrim,
     ) -> text::PreparedHtmlTextMeasurement<'a> {
-        use super::font::platform::{PlatformFontStrategy, font_platform};
-
         text::PreparedHtmlTextMeasurement::prepare(
             text,
             text::HtmlTextMeasure::new(
                 font_family,
-                font_platform().html_layout_font_size(font_size),
+                font_size,
                 font_style,
                 letter_spacing,
                 font_feature_settings,
