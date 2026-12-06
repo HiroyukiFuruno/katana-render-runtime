@@ -45,6 +45,19 @@ fn svg_files(input: &Path) -> anyhow::Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn svg_directory_inventory_reports_a_missing_directory() -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = tempfile::tempdir()?;
+        let error = super::svg_files(&fixture.path().join("missing-directory"))
+            .err()
+            .ok_or("missing directory must fail")?;
+        assert!(error.to_string().contains("failed to read SVG directory"));
+        Ok(())
+    }
+}
+
 fn ensure_empty_png_directory(output: &Path) -> anyhow::Result<()> {
     let existing = std::fs::read_dir(output)?.next().transpose()?;
     anyhow::ensure!(
