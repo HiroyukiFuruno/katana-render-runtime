@@ -5,8 +5,9 @@ pub static DRAWIO_RUNTIME_BROTLI: &[u8] = include_bytes!("../assets/drawio.min.j
 pub static DRAWIO_ARISTA_RESOURCES_BROTLI: &[u8] =
     include_bytes!("../assets/drawio-arista-resources.bin.br");
 
-#[path = "drawio_arista_resources_index.rs"]
-mod drawio_arista_resources_index;
+mod drawio_arista_resources_index {
+    include!("drawio_arista_resources_index.rs");
+}
 
 pub use drawio_arista_resources_index::{
     DRAWIO_ARISTA_RESOURCES_INDEX, DRAWIO_ARISTA_RESOURCES_UNCOMPRESSED_LENGTH,
