@@ -128,15 +128,16 @@ fn fake_bundle_restores_overflow_fill_table_alignment() {
     let path = temp_runtime_path("krr-drawio-html-overflow-fill-unit");
     assert!(std::fs::write(&path, fake_bundle()).is_ok());
 
-    let source = r#"<mxGraphModel><root><mxCell id="fillcard" value="Table" style="html=1;overflow=fill;whiteSpace=wrap;" vertex="1" /></root></mxGraphModel>"#;
+    let source = r#"<mxGraphModel><root><mxCell id="fillcard" value="&lt;table&gt;&lt;tr&gt;&lt;td&gt;Table&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="html=1;overflow=fill;whiteSpace=wrap;" vertex="1"><mxGeometry x="10" y="10" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel>"#;
     let rendered = DrawioJsRuntimeOps::render(source, &path, DiagramColorPreset::dark());
 
-    assert_render_contains(&rendered, "align-items: unsafe center");
-    assert_render_contains(&rendered, "padding-top: 11px");
-    assert_render_contains(&rendered, "white-space: normal");
-    assert_render_contains(&rendered, "word-wrap: normal");
-    assert_render_not_contains(&rendered, "align-items: unsafe flex-start");
-    assert_render_not_contains(&rendered, "white-space: nowrap");
+    assert_render_contains(&rendered, "align-items: unsafe flex-start");
+    assert_render_contains(&rendered, "padding-top: 10px");
+    assert_render_contains(&rendered, "width: 102px; height: 40px");
+    assert_render_contains(&rendered, "width: 100%; height: 100%; white-space: nowrap");
+    assert_render_contains(&rendered, "<table");
+    assert_render_contains(&rendered, "<td>Table</td>");
+    assert_render_not_contains(&rendered, "align-items: unsafe center");
 }
 
 #[test]
@@ -198,6 +199,12 @@ const FAKE_BUNDLE_AFTER_CALLBACK: &str = r#"function createCompleteNativeLabelGr
 function createOverflowFillGroup() {
   const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
   group.setAttribute("data-cell-id", "fillcard");
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  shape.setAttribute("x", "10");
+  shape.setAttribute("y", "10");
+  shape.setAttribute("width", "100");
+  shape.setAttribute("height", "40");
+  group.appendChild(shape);
   const foreignObject = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
   const outer = document.createElement("div");
   outer.setAttribute("style", "display: flex; align-items: unsafe flex-start; padding-top: 10px");

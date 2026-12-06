@@ -340,7 +340,10 @@ mod tests {
             vec![HtmlDocumentNode::Text("longest-word".to_string())],
         );
 
-        assert!(min_content_text_width(&node, &CssStyle::browser_default()) > 80.0);
+        let style = CssStyle::browser_default();
+        let expected =
+            measured_text_width("longest-", &style).max(measured_text_width("word", &style));
+        assert_eq!(min_content_text_width(&node, &style), expected);
     }
 
     #[test]

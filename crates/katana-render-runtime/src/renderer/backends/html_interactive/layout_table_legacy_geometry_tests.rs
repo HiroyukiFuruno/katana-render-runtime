@@ -17,8 +17,11 @@ fn static_table_layout_resolves_legacy_percent_columns_and_height() -> Result<()
     assert_eq!(cells[1].0, "#00ff00");
     assert!((cells[0].2 - 14.5625).abs() < 0.75);
     assert!((cells[1].2 - 23.875).abs() < 0.75);
-    assert!((cells[0].3 - 99.0).abs() < 1.0);
-    assert!((cells[1].3 - 99.0).abs() < 1.0);
+    for cell in &cells {
+        /* WHY: 共有borderの半幅を両端に含むpaint boundsと、DOM上のrow trackを区別する。 */
+        assert!((cell.3 - 100.0).abs() < 0.01);
+        assert!((cell.3 - 1.0 - 99.0).abs() < 0.01);
+    }
     Ok(())
 }
 

@@ -94,13 +94,13 @@ fn fake_bundle_keeps_mapped_html_font_color_after_normalization() {
     assert!(
         rendered
             .as_ref()
-            .is_ok_and(|svg| svg.contains(r##"font color="#78A65F" style="color: #50783b""##)),
+            .is_ok_and(|svg| svg.contains(r##"font color="#78a65f" style="color: #50783b""##)),
         "{rendered:?}"
     );
     assert!(
         !rendered
             .as_ref()
-            .is_ok_and(|svg| svg.contains(r##"font color="#78A65F" style="color: #ffffff""##)),
+            .is_ok_and(|svg| svg.contains(r##"font color="#78a65f" style="color: #ffffff""##)),
         "{rendered:?}"
     );
 }
