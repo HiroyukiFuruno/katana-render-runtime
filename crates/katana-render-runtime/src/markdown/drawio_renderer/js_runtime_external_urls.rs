@@ -164,6 +164,20 @@ mod tests {
     }
 
     #[test]
+    fn redirects_reject_credentials_ports_and_encoded_paths() {
+        for location in [
+            "https://user@icons.diagrams.net/icon-cache1/a.png",
+            "https://icons.diagrams.net:444/icon-cache1/a.png",
+            "https://icons.diagrams.net/icon-cache1/a.png?x=1",
+            "https://icons.diagrams.net/icon-cache1/a.png#fragment",
+            "https://icons.diagrams.net/icon-cache1/%2e%2e/a.png",
+            "https://icons.diagrams.net/icon-cache1/a.svg",
+        ] {
+            assert!(icon_redirect(location).is_err(), "{location}");
+        }
+    }
+
+    #[test]
     fn extracts_four_iconfinder_urls_from_orgchart_fixture() -> Result<(), String> {
         let source = include_str!(
             "../../../../../tests/fixtures/drawio/official/templates/basic/orgchart.drawio"
