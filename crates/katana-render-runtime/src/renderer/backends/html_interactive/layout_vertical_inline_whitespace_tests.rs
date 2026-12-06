@@ -38,6 +38,14 @@ fn collapsed_space_survives_inline_boundaries() -> Result<(), String> {
 }
 
 #[test]
+fn leading_collapsed_whitespace_does_not_move_vertical_text() -> Result<(), String> {
+    let plain = positions("<span id=a>日</span><span id=b>本</span>", "")?;
+    let leading = positions(" \n <span id=a>日</span><span id=b>本</span>", "")?;
+    assert_eq!(plain, leading);
+    Ok(())
+}
+
+#[test]
 fn hidden_descendant_does_not_change_vertical_inline_placement() -> Result<(), String> {
     let adjacent = positions("<span id=a>日</span><span id=b>本</span>", "")?;
     let hidden = positions(
