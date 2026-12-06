@@ -108,7 +108,13 @@ mod tests {
 
     #[test]
     fn gradient_direction_supports_every_corner_and_cardinal_alias() {
+        const TOP_RIGHT: f32 = 45.0;
+        const RIGHT: f32 = 90.0;
         let cases = [
+            ("to top", 0.0),
+            ("to top right", TOP_RIGHT),
+            ("to right top", TOP_RIGHT),
+            ("to right", RIGHT),
             ("to bottom right", 135.0),
             ("to bottom", 180.0),
             ("to bottom left", 225.0),

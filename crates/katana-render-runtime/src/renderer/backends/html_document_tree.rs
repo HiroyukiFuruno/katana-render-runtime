@@ -74,10 +74,6 @@ impl HtmlDocument {
             .ok_or_else(|| format!("HTML node {node_id} does not exist"))
     }
 
-    pub(in crate::renderer::backends) fn node_id_for_handle(&self, node: &Handle) -> Option<u64> {
-        self.node_ids.get(&(Rc::as_ptr(node) as usize)).copied()
-    }
-
     pub(crate) fn event_path(&self, node_id: u64) -> Result<Vec<u64>, String> {
         let mut current = Some(self.node(node_id)?);
         let mut path = Vec::new();

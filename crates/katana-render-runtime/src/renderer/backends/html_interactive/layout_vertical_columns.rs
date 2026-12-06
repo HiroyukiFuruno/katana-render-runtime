@@ -14,7 +14,6 @@ struct Column {
 }
 
 pub(super) struct VerticalColumns {
-    inline_limit: f32,
     inline_end: f32,
     max_inline_end: f32,
     column_start: f32,
@@ -23,9 +22,8 @@ pub(super) struct VerticalColumns {
 }
 
 impl VerticalColumns {
-    pub(super) fn new(inline_limit: f32) -> Self {
+    pub(super) fn new() -> Self {
         Self {
-            inline_limit,
             inline_end: 0.0,
             max_inline_end: 0.0,
             column_start: 0.0,
@@ -44,12 +42,6 @@ impl VerticalColumns {
         self.max_inline_end = self.max_inline_end.max(self.inline_end);
         self.column_size = self.column_size.max(block_size);
         item
-    }
-
-    pub(super) fn wrap_before(&mut self, inline_size: f32) {
-        if self.inline_end > 0.0 && self.inline_end + inline_size > self.inline_limit {
-            self.finish_column(0.0);
-        }
     }
 
     pub(super) fn finish_column(&mut self, minimum_width: f32) {

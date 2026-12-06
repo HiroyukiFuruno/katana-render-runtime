@@ -50,12 +50,8 @@ impl CssStyle {
         let Some(values) = self.bridge_box_sides(value, false) else {
             return false;
         };
-        if values
-            .iter()
-            .any(|value| matches!(value, CssLength::Percent(_)))
-        {
-            self.taffy_box_overrides.padding = values.map(Some);
-        }
+        /* WHY: 先行の長さ解析が失敗しfallbackが成功する場合は、少なくとも一つが百分率。 */
+        self.taffy_box_overrides.padding = values.map(Some);
         true
     }
 
@@ -68,13 +64,8 @@ impl CssStyle {
             let Some(values) = self.bridge_margin_sides(value) else {
                 return;
             };
-            if values
-                .iter()
-                .any(|value| matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_))))
-            {
-                self.apply_bridge_margin_sides(values);
-                self.taffy_box_overrides.margin = values.map(Some);
-            }
+            self.apply_bridge_margin_sides(values);
+            self.taffy_box_overrides.margin = values.map(Some);
             return;
         };
         let [top, right, bottom, left] = values;

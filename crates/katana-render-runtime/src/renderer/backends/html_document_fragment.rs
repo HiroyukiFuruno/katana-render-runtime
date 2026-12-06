@@ -45,8 +45,8 @@ impl HtmlDocument {
         let (container, index) = insert_target(&target, &position)?;
         let children = fragment_children(&container, value, "insertAdjacentHTML container")?;
         let changed = !children.is_empty();
-        if changed && let Some(container_id) = self.node_id_for_handle(&container) {
-            self.clear_select_value_override_for(container_id);
+        if changed {
+            self.clear_select_value_override_for_node(container.clone());
         }
         self.attach_children_at(&container, index, children);
         if changed {
@@ -66,9 +66,7 @@ impl HtmlDocument {
             return Err("insertAdjacentText target is not an element".to_string());
         }
         let (container, index) = insert_target(&target, &position.trim().to_ascii_lowercase())?;
-        if let Some(container_id) = self.node_id_for_handle(&container) {
-            self.clear_select_value_override_for(container_id);
-        }
+        self.clear_select_value_override_for_node(container.clone());
         let text = Node::new(NodeData::Text {
             contents: std::cell::RefCell::new(value.into()),
         });

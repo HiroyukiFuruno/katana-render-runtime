@@ -36,6 +36,23 @@ fn smaller_inline_font_preserves_the_parent_line_strut() -> Result<(), String> {
 }
 
 #[test]
+fn plain_link_wraps_after_an_existing_inline_run() {
+    const WIDTH: f32 = 40.0;
+    let nodes = [
+        HtmlDocumentNode::Text("A".to_string()),
+        HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "a".to_string(),
+            attributes: Vec::new(),
+            children: vec![HtmlDocumentNode::Text("unbreakablelink".to_string())],
+        },
+    ];
+    let plan = InlineLinePlan::for_run(&nodes, &inherited(), &HashSet::new(), WIDTH);
+    assert_eq!(plan.metrics.len(), 2);
+    assert!(plan.metrics.iter().all(|line| line.height().is_some()));
+}
+
+#[test]
 fn nested_wrapped_run_preserves_root_strut_after_hard_break() -> Result<(), String> {
     let parent = inherited();
     let child = CssStyle {

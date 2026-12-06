@@ -4,6 +4,10 @@ use super::{
     is_hidden_inline_node,
 };
 
+#[cfg(test)]
+#[path = "layout_inline_following_word_tests.rs"]
+mod tests;
+
 impl InlineFollowing<'_> {
     pub(in super::super) fn wrapped_text(
         &self,

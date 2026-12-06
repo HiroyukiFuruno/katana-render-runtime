@@ -56,10 +56,8 @@ fn explicit_row_track_height(style: &CssStyle) -> Option<f32> {
 }
 
 fn distribute_proportional(heights: &mut [f32], extra: f32) {
+    /* WHY: proportionalは全rowの高さが正でrowspanがない場合のみ選択される。 */
     let total = heights.iter().sum::<f32>();
-    if total <= 0.0 {
-        return;
-    }
     let mut distributed = 0.0;
     for index in 0..heights.len().saturating_sub(1) {
         let share = extra * heights[index] / total;

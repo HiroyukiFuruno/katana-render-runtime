@@ -2,6 +2,7 @@ use super::super::html_browser::HtmlBrowserViewport;
 use super::style::CssStyle;
 
 const HALF_PAINT_PIXEL: f32 = 0.5;
+const GENERATED_BACKGROUND: &str = r##"<rect width="100%" height="100%" fill="#ffffff"/>"##;
 
 #[path = "svg_shadow.rs"]
 mod shadow;
@@ -15,10 +16,14 @@ mod gradient;
 use gradient::LinearGradient;
 
 pub(super) fn svg_header(viewport: HtmlBrowserViewport) -> String {
+    format!("{}{GENERATED_BACKGROUND}", svg_root(viewport))
+}
+
+fn svg_root(viewport: HtmlBrowserViewport) -> String {
     let logical_width = viewport.logical_width();
     let logical_height = viewport.logical_height();
     format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="{}" height="{}" viewBox="0 0 {logical_width} {logical_height}"><rect width="100%" height="100%" fill="#ffffff"/>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="{}" height="{}" viewBox="0 0 {logical_width} {logical_height}">"##,
         viewport.width, viewport.height
     )
 }
@@ -29,9 +34,7 @@ pub(super) fn strip_generated_background(
     viewport: HtmlBrowserViewport,
 ) -> Result<String, String> {
     let header = svg_header(viewport);
-    let root = header
-        .strip_suffix(r##"<rect width="100%" height="100%" fill="#ffffff"/>"##)
-        .ok_or_else(|| "static HTML layout SVG header has no generated background".to_string())?;
+    let root = svg_root(viewport);
     let content = svg
         .strip_prefix(&header)
         .ok_or_else(|| "static HTML layout SVG header differs".to_string())?;
@@ -85,8 +88,32 @@ pub(super) fn escape_xml(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{LinearGradient, box_svg};
+    use super::{
+        HtmlBrowserViewport, LinearGradient, box_svg, strip_generated_background, svg_header,
+    };
     use crate::renderer::backends::html_interactive::style::CssStyle;
+
+    #[test]
+    fn background_removal_rejects_an_unrelated_svg_header() -> Result<(), String> {
+        const WIDTH: u32 = 80;
+        const HEIGHT: u32 = 60;
+        let viewport =
+            HtmlBrowserViewport::new(WIDTH, HEIGHT, 1.0).map_err(|error| error.to_string())?;
+        let authored = r##"<rect width="10" height="10" fill="#ffffff"/>"##;
+        let input = format!(
+            "{}{authored}<text>content</text></svg>",
+            svg_header(viewport)
+        );
+        let result = strip_generated_background(&input, viewport)?;
+        assert!(result.contains("<text>content</text>"));
+        assert!(result.contains(authored));
+        assert_eq!(result.matches("fill=\"#ffffff\"").count(), 1);
+        assert_eq!(
+            strip_generated_background("<svg></svg>", viewport),
+            Err("static HTML layout SVG header differs".to_string())
+        );
+        Ok(())
+    }
 
     #[test]
     fn box_paint_snaps_both_edges_without_changing_layout_dimensions() {

@@ -11,7 +11,7 @@ struct InlinePaintContext<'a> {
     initial_y: f32,
     inline: &'a InlineFlowState,
     paint_style: &'a CssStyle,
-    wrapped_single_run_alignment: Option<CssTextAlign>,
+    wrapped_single_run_centered: Option<bool>,
     justify_single_run: bool,
 }
 
@@ -32,22 +32,17 @@ impl<'a> InlinePaintContext<'a> {
             initial_y,
             inline,
             paint_style,
-            wrapped_single_run_alignment: (line_count > 1
+            wrapped_single_run_centered: (line_count > 1
                 && single
                 && matches!(style.text_align, CssTextAlign::Center | CssTextAlign::End))
-            .then_some(style.text_align),
+            .then_some(style.text_align == CssTextAlign::Center),
             justify_single_run: justify_single,
         }
     }
 
-    fn alignment_offset(text_align: CssTextAlign, available: f32, line_width: f32) -> f32 {
+    fn alignment_offset(centered: bool, available: f32, line_width: f32) -> f32 {
         let remaining = (available - line_width).max(0.0);
-        match text_align {
-            CssTextAlign::Start => 0.0,
-            CssTextAlign::Center => remaining / 2.0,
-            CssTextAlign::End => remaining,
-            CssTextAlign::Justify => 0.0,
-        }
+        if centered { remaining / 2.0 } else { remaining }
     }
 
     fn line_origin(&self, index: usize, line_width: f32) -> (f32, f32) {
@@ -56,10 +51,10 @@ impl<'a> InlinePaintContext<'a> {
         } else {
             self.inline.x
         };
-        let (x, alignment) = match self.wrapped_single_run_alignment {
-            Some(align) => (
+        let (x, alignment) = match self.wrapped_single_run_centered {
+            Some(centered) => (
                 self.inline.x,
-                Self::alignment_offset(align, self.inline.width, line_width),
+                Self::alignment_offset(centered, self.inline.width, line_width),
             ),
             None => (x, 0.0),
         };

@@ -39,7 +39,7 @@ pub(super) struct VerticalInlinePlan {
 impl VerticalInlinePlan {
     pub(super) fn new(nodes: &[HtmlDocumentNode], style: &CssStyle, limit: f32) -> Self {
         let mut plan = Self {
-            columns: VerticalColumns::new(limit),
+            columns: VerticalColumns::new(),
             events: Vec::new(),
             pending_space: None,
             previous_block_end_margin: None,
@@ -146,7 +146,7 @@ impl VerticalInlinePlan {
             && self.inline_end > 0.0
             && self.inline_end + total > self.inline_limit;
         if wraps {
-            self.columns.wrap_before(total);
+            self.columns.finish_column(0.0);
             self.inline_end = 0.0;
         } else if let Some(space_style) = pending {
             self.columns.place(space_advance, space_style.line_height);

@@ -53,6 +53,23 @@ fn inner_frame(session: &HtmlBrowserSession) -> TestResult<&HtmlBrowserFrame> {
         .ok_or_else(|| "unaccepted inner frame must exist".to_owned())
 }
 
+#[test]
+fn absent_prepared_frame_does_not_release_unpublished_inner_pixels() -> TestResult {
+    let mut session = unpublished_session()?;
+    let generation = inner_frame(&session)?.generation;
+    let pixels = inner_frame(&session)?.pixels.as_ptr();
+    session.publish_prepared_interactive_frame(None, None);
+    assert!(session.latest_frame().is_none());
+    assert_eq!(inner_frame(&session)?.generation, generation);
+    assert_eq!(inner_frame(&session)?.pixels.as_ptr(), pixels);
+    sync(&mut session)?;
+    assert_eq!(
+        session.latest_frame().map(|frame| frame.generation),
+        Some(generation)
+    );
+    Ok(())
+}
+
 fn sync(session: &mut HtmlBrowserSession) -> TestResult {
     session
         .sync_interactive_state()

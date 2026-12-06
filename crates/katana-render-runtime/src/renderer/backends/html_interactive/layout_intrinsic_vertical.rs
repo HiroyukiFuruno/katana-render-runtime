@@ -87,3 +87,45 @@ fn safe_wrapper_style(style: &CssStyle) -> bool {
         && style.max_width.is_none()
         && style.opacity == 1.0
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, HtmlDocumentNode, vertical_plan_width};
+
+    #[test]
+    fn unconstrained_vertical_siblings_have_no_definite_intrinsic_plan() {
+        let style = CssStyle::from_element(
+            "div",
+            &[("style".into(), "writing-mode:vertical-rl".into())],
+            &CssStyle::browser_default(),
+        );
+        let nodes = [
+            HtmlDocumentNode::Text("first".into()),
+            HtmlDocumentNode::Text("second".into()),
+        ];
+        assert_eq!(vertical_plan_width(&nodes, &style), None);
+    }
+
+    #[test]
+    fn constrained_vertical_plan_accepts_explicit_line_break() {
+        let style = CssStyle::from_element(
+            "div",
+            &[(
+                "style".into(),
+                "writing-mode:vertical-rl;height:100px".into(),
+            )],
+            &CssStyle::browser_default(),
+        );
+        let nodes = [
+            HtmlDocumentNode::Text("first".into()),
+            HtmlDocumentNode::Element {
+                node_id: 1,
+                tag: "br".into(),
+                attributes: Vec::new(),
+                children: Vec::new(),
+            },
+            HtmlDocumentNode::Text("second".into()),
+        ];
+        assert!(vertical_plan_width(&nodes, &style).is_some_and(|width| width > 0.0));
+    }
+}
