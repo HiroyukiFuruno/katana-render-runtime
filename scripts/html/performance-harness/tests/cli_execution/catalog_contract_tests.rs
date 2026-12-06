@@ -145,3 +145,20 @@ fn cli_rejects_missing_and_invalid_u32_and_f32_arguments() -> Result<(), Box<dyn
     }
     Ok(())
 }
+
+#[test]
+fn cli_rejects_missing_and_invalid_worker_samples() -> Result<(), Box<dyn std::error::Error>> {
+    for (args, expected) in [
+        (vec!["--worker".to_owned()], "worker sample is required"),
+        (
+            vec!["--worker".to_owned(), "four".to_owned()],
+            "ParseIntError",
+        ),
+    ] {
+        let result = run_cli_args(&args)?;
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(!result.status.success());
+        assert!(stderr.contains(expected), "{stderr}");
+    }
+    Ok(())
+}

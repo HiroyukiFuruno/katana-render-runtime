@@ -202,6 +202,18 @@ fn parse_options_rejects_invalid_viewport_before_reading_missing_plan(
 }
 
 #[test]
+fn parse_options_rejects_malformed_plan_json() -> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let malformed = directory.path().join("malformed-plan.json");
+    fs::write(&malformed, b"{not-json")?;
+    let error = parse_options(arguments_with_plan(&malformed, "1280"))
+        .err()
+        .ok_or("malformed plan was accepted")?;
+    assert!(error.downcast_ref::<serde_json::Error>().is_some());
+    Ok(())
+}
+
+#[test]
 fn normal_invocation_preserves_first_input_argument() -> Result<(), Box<dyn std::error::Error>> {
     let input = OsString::from("fixture.html");
     let mut args = vec![
@@ -232,13 +244,13 @@ fn worker_invocation_consumes_only_marker_and_sample() -> Result<(), Box<dyn std
 
 #[test]
 fn worker_marker_requires_a_sample() {
-    let mut args = iter::once(OsString::from("--worker")).peekable();
+    let mut args = vec![OsString::from("--worker")].into_iter().peekable();
     assert!(worker_sample(&mut args).is_err());
 }
 
 #[test]
 fn worker_sample_rejects_a_non_numeric_sample() {
-    let mut args = [OsString::from("--worker"), OsString::from("four")]
+    let mut args = vec![OsString::from("--worker"), OsString::from("four")]
         .into_iter()
         .peekable();
     assert!(worker_sample(&mut args).is_err());

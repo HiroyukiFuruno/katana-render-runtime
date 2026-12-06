@@ -150,7 +150,8 @@ fn parse_operation_plan(
     height: u32,
     scale: f32,
 ) -> Result<OperationPlan, Box<dyn std::error::Error>> {
-    let operation_plan: OperationPlan = serde_json::from_slice(&fs::read(path)?)?;
+    let bytes = fs::read(path)?;
+    let operation_plan: OperationPlan = serde_json::from_slice(&bytes)?;
     match &operation_plan {
         OperationPlan::Catalog(plan)
             if plan.profile != "catalog-plan84"
