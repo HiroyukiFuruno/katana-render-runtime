@@ -178,16 +178,12 @@ mod tests {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40"><text id="label" x="4" y="24" font-family="Noto Sans">office</text></svg>"#,
             &options,
         ).map_err(|error| error.to_string())?;
-        let Some(resvg::usvg::Node::Text(text)) = tree.node_by_id("label") else {
-            return Err("text fixture missing".into());
-        };
         assert!(
-            text.layouted()
-                .iter()
-                .flat_map(|span| &span.positioned_glyphs)
+            matches!(tree.node_by_id("label"), Some(resvg::usvg::Node::Text(text))
+            if text.layouted().iter().flat_map(|span| &span.positioned_glyphs)
                 .any(|glyph| glyph.text.chars().count() > 1)
+                && resolved_layout_scripts(text.layouted()).is_none())
         );
-        assert!(resolved_layout_scripts(text.layouted()).is_none());
         Ok(())
     }
 }

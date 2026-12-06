@@ -84,6 +84,7 @@ parse-write-parse後のモデル・描画が同じであることをKRR側回帰
 独立Chromiumの属性/CSS計算値とフィルター画素比較に基づく修正で、参照画像は変更しない。
 
 SVG text要素の部分木にはRootノードが含まれないため、Element以外をTextとして扱う。
+隣接テキストの空白除去は、対象NodeIdのText判定と先頭・末尾の編集を共通の境界に集約する。
 filter操作はURLとprimitiveを区別し、URLの変換は有効なFilterまたはエラーだけを返す。
 
 ## 更新方法

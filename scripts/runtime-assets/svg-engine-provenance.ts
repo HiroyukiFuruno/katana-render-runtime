@@ -5,8 +5,8 @@ import { validateManifest } from "./svg-engine-provenance-manifest";
 import { METADATA, type Provenance, readProvenance } from "./svg-engine-provenance-schema";
 
 const VENDOR_RELATIVE = "crates/katana-render-runtime/vendor/svg-engine";
-const PROVENANCE_SHA256 = "b5dc0d748eda682c6ea41e3030f1899bba1c4e483ad43c28517b08ff1a6b126c";
-const README_SHA256 = "9f6e79c516368ec8eb0dfd876be75f39ee1521f07a7169cebb4c35952440e6aa";
+const PROVENANCE_SHA256 = "5d5432d016aa62012b637e55f8f0eef8fdb924234090bfb615f93105ee467a64";
+const README_SHA256 = "937a265af64dcc433938238d99209620e8a51d4c883e8c65fdb86e37ed951b2d";
 
 function fail(message: string): never {
   throw new Error(`SVG engine provenance: ${message}`);

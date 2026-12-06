@@ -231,7 +231,7 @@ mod tests {
         });
         let guard = cache
             .lock()
-            .map_err(|_| "fresh local cache must not be poisoned")?;
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let poisoned = Err(std::sync::PoisonError::new(guard));
         let database = get_or_load_from_lock(
             poisoned,

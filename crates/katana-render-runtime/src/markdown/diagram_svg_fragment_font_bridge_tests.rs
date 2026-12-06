@@ -72,6 +72,21 @@ fn fragment_bridge_preserves_five_argument_svg_metrics_and_rejects_invalid_input
     Ok(())
 }
 
+#[test]
+fn fragment_bridge_reports_unavailable_font_family() -> Result<(), String> {
+    let script = r#"(() => {
+      try { globalThis.__katanaMeasureSvgFragmentLayout(['A'], '', 16, 400, false); }
+      catch (error) { return error instanceof Error ? error.message : String(error); }
+      return 'unexpected success';
+    })()"#;
+    let observed = DiagramV8Runtime::render(&[DiagramRuntimeScript::borrowed(
+        "svg-fragment-missing-font.js",
+        script,
+    )])?;
+    assert_eq!(observed, "SVG fragment layout measurement failed");
+    Ok(())
+}
+
 const FRAGMENT_LIMIT_SCRIPT: &str = r#"(() => {
       const measure = globalThis.__katanaMeasureSvgFragmentLayout;
       const call = (parts, size = 16) => measure(parts, 'sans-serif', size, 400, false);

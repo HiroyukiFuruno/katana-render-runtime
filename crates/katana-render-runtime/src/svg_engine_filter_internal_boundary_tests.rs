@@ -1,6 +1,6 @@
 use super::{
     Error, PixmapExt, apply, apply_morphology, apply_offset, apply_primitives, apply_turbulence,
-    get_input,
+    get_input, primitive_subregion,
 };
 use crate::svg_engine::usvg::{self, filter};
 
@@ -73,6 +73,26 @@ fn missing_reference_clones_source_graphic() -> Result<(), String> {
     assert_eq!(image.image.data(), original.as_slice());
     assert_eq!(image.region, region);
     assert_eq!(image.color_space, filter::ColorInterpolation::SRGB);
+    Ok(())
+}
+
+#[test]
+fn offset_subregion_without_matching_result_keeps_primitive_bounds() -> Result<(), String> {
+    let rect = usvg::NonZeroRect::from_xywh(0.0, 0.0, CANVAS_SIZE as f32, CANVAS_SIZE as f32)
+        .ok_or("invalid primitive rectangle")?;
+    let primitive = filter::Primitive {
+        rect,
+        color_interpolation: filter::ColorInterpolation::SRGB,
+        result: "offset".to_owned(),
+        kind: filter::Kind::Offset(filter::Offset {
+            input: filter::Input::Reference("missing".to_owned()),
+            dx: 0.0,
+            dy: 0.0,
+        }),
+    };
+    let actual = primitive_subregion(&primitive, usvg::Transform::identity(), &[])
+        .map_err(|error| format!("{error:?}"))?;
+    assert_eq!(actual, region()?);
     Ok(())
 }
 

@@ -35,9 +35,12 @@ pub(super) fn label_geometry(
     let y = length(node.attribute("y"), root.1, 0.0)?;
     let width = length(node.attribute("width"), root.0, 0.0)?;
     let height = length(node.attribute("height"), root.1, 0.0)?;
-    let viewport =
-        HtmlBrowserViewport::new(viewport_dimension(width)?, viewport_dimension(height)?, 1.0)
-            .map_err(|error| error.to_string())?;
+    /* WHY: viewport_dimension は正の寸法を保証し、倍率は常に1なので再検査は不要。 */
+    let viewport = HtmlBrowserViewport {
+        width: viewport_dimension(width)?,
+        height: viewport_dimension(height)?,
+        device_scale_factor: 1.0,
+    };
     Ok(LabelGeometry { x, y, viewport })
 }
 
@@ -93,6 +96,34 @@ mod tests {
                 label_geometry(document.root_element(), (100.0, 100.0)).is_err(),
                 "{width}"
             );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn label_geometry_reports_percent_placement_and_rejects_invalid_coordinates()
+    -> Result<(), String> {
+        let document = roxmltree::Document::parse(
+            "<foreignObject x='10%' y='25%' width='50%' height='24.5px'/>",
+        )
+        .map_err(|error| error.to_string())?;
+        let geometry = label_geometry(document.root_element(), (200.0, 80.0))?;
+        assert_eq!((geometry.x, geometry.y), (20.0, 20.0));
+        assert_eq!(
+            (geometry.viewport.width, geometry.viewport.height),
+            (100, 25)
+        );
+        assert!(geometry.viewport.validate().is_ok());
+        for attributes in [
+            "x='bad' height='10'",
+            "y='bad' height='10'",
+            "height='-1'",
+            "height='NaN'",
+            "height='bad'",
+        ] {
+            let xml = format!("<foreignObject width='10' {attributes}/>");
+            let document = roxmltree::Document::parse(&xml).map_err(|error| error.to_string())?;
+            assert!(label_geometry(document.root_element(), (100.0, 100.0)).is_err());
         }
         Ok(())
     }

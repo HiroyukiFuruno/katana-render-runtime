@@ -173,21 +173,13 @@ pub(super) fn coretext_interface_identity(
 pub(super) fn coretext_face_identity(
     font: &objc2_core_text::CTFont,
 ) -> Option<(String, PathBuf, bool)> {
-    use objc2_core_foundation::{CFString, CFURL};
-    use objc2_core_text::{CTFontSymbolicTraits, kCTFontNameAttribute, kCTFontURLAttribute};
+    use crate::markdown::svg_rasterize::coretext_descriptor::{descriptor_name, descriptor_path};
+    use objc2_core_text::CTFontSymbolicTraits;
 
     /* WHY: CoreText fontから公開descriptorを取得し、その属性を検査する。 */
     let descriptor = unsafe { font.font_descriptor() };
-    /* WHY: name属性のCFTypeをCFStringへ型検証してから読む。 */
-    let postscript = unsafe { descriptor.attribute(kCTFontNameAttribute) }?
-        .downcast::<CFString>()
-        .ok()?
-        .to_string();
-    /* WHY: URL属性のCFTypeをCFURLへ型検証してからfile pathへ変換する。 */
-    let path = unsafe { descriptor.attribute(kCTFontURLAttribute) }?
-        .downcast::<CFURL>()
-        .ok()?
-        .to_file_path()?;
+    let postscript = descriptor_name(&descriptor)?;
+    let path = descriptor_path(&descriptor)?;
     /* WHY: この生存中CTFontのsymbolic traitsだけを読み取る。 */
     let bold = unsafe { font.symbolic_traits() }.contains(CTFontSymbolicTraits::BoldTrait);
     Some((postscript, path, bold))

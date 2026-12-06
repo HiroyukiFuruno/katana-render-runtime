@@ -1,8 +1,6 @@
-use objc2_core_foundation::{CFArray, CFRetained, CFString, CFURL};
-use objc2_core_text::{
-    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL, kCTFontNameAttribute,
-    kCTFontURLAttribute,
-};
+use crate::markdown::svg_rasterize::coretext_descriptor::{descriptor_name, descriptor_path};
+use objc2_core_foundation::{CFArray, CFRetained, CFURL};
+use objc2_core_text::{CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL};
 use rustybuzz::ttf_parser::{self, Face, Tag};
 use skia_safe::Typeface;
 use std::path::Path;
@@ -68,20 +66,13 @@ fn unique_descriptor<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {
     matches.next().is_none().then_some(descriptor)
 }
 
-fn descriptor_name(descriptor: &CTFontDescriptor) -> Option<String> {
-    /* SAFETY: 公開名属性を取得し、CFStringへ型検査する。 */
-    let name = unsafe { descriptor.attribute(kCTFontNameAttribute) }?;
-    Some(name.downcast::<CFString>().ok()?.to_string())
-}
-
 fn matches_physical_font(font: &CTFont, path: &Path, name: &str) -> Option<bool> {
     /* SAFETY: 有効なCoreText fontから公開の名前とURL属性を取得する。 */
     let (descriptor, postscript) = unsafe { (font.font_descriptor(), font.post_script_name()) };
-    /* SAFETY: 公開URL属性を取得し、CFURLへ型検査する。 */
-    let url = unsafe { descriptor.attribute(kCTFontURLAttribute) }?
-        .downcast::<CFURL>()
-        .ok()?;
-    Some(postscript.to_string() == name && url.to_file_path()?.canonicalize().ok()? == path)
+    Some(
+        postscript.to_string() == name
+            && descriptor_path(&descriptor)?.canonicalize().ok()? == path,
+    )
 }
 
 #[cfg(test)]

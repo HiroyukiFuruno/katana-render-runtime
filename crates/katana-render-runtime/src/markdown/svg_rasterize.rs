@@ -15,6 +15,9 @@ pub(super) fn escape_xml_attribute(value: &str) -> String {
 
 #[path = "svg_rasterize_composite.rs"]
 mod composite;
+#[cfg(target_os = "macos")]
+#[path = "svg_rasterize_coretext_descriptor.rs"]
+mod coretext_descriptor;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "svg_rasterize_diagnostic_capture.rs"]
 mod diagnostic_capture;
