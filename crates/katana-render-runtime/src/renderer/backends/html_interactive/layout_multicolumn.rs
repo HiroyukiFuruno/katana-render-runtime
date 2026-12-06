@@ -155,6 +155,40 @@ mod tests {
         )));
     }
 
+    #[test]
+    fn column_width_limits_count_and_distributes_gap() {
+        let mut style = CssStyle::browser_default();
+        style.apply("column-width", "100px");
+        style.apply("column-gap", "20px");
+        style.apply("column-count", "4");
+
+        assert_eq!(column_geometry(&style, 320.0), (2, 20.0, 150.0));
+    }
+
+    #[test]
+    fn invalid_negative_gap_uses_default_and_narrow_columns_keep_minimum_width() {
+        let mut style = CssStyle::browser_default();
+        style.apply("column-count", "3");
+        style.apply("column-gap", "-10px");
+
+        let (count, gap, width) = column_geometry(&style, 0.0);
+        assert_eq!((count, gap), (3, 16.0));
+        assert_eq!(width, MIN_COLUMN_WIDTH);
+    }
+
+    #[test]
+    fn flow_items_ignores_only_whitespace_text_nodes() {
+        let children = [
+            HtmlDocumentNode::Text(" \n\t".to_owned()),
+            HtmlDocumentNode::Text("content".to_owned()),
+        ];
+
+        assert_eq!(flow_items(&children).len(), 1);
+        assert!(
+            matches!(flow_items(&children)[0], HtmlDocumentNode::Text(text) if text == "content")
+        );
+    }
+
     fn break_context(
         column: usize,
         count: usize,

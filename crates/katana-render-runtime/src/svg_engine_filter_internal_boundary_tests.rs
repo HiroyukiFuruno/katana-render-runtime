@@ -1,6 +1,6 @@
 use super::{
     Error, PixmapExt, apply, apply_morphology, apply_offset, apply_primitives, apply_turbulence,
-    get_input, primitive_subregion,
+    clear_outside_subregion, get_input, primitive_subregion,
 };
 use crate::svg_engine::usvg::{self, filter};
 
@@ -19,6 +19,26 @@ fn source() -> Result<tiny_skia::Pixmap, String> {
     let [red, green, blue, alpha] = SOURCE_RGBA;
     pixmap.fill(tiny_skia::Color::from_rgba8(red, green, blue, alpha));
     Ok(pixmap)
+}
+
+#[test]
+fn clear_outside_subregion_clears_right_and_bottom_edges() -> Result<(), String> {
+    let source = source()?;
+    let subregion = tiny_skia::IntRect::from_xywh(1, 1, 2, 2).ok_or("invalid subregion")?;
+    let result = clear_outside_subregion(
+        super::Image::from_image(source, usvg::filter::ColorInterpolation::SRGB),
+        subregion,
+    )
+    .map_err(|error| format!("{error:?}"))?;
+
+    for y in 0..4 {
+        for x in 0..4 {
+            let pixel = result.pixel(x, y).ok_or("pixel missing")?;
+            let inside = (1..3).contains(&x) && (1..3).contains(&y);
+            assert_eq!(pixel.alpha() != 0, inside, "unexpected pixel at ({x}, {y})");
+        }
+    }
+    Ok(())
 }
 
 fn empty_filter() -> Result<filter::Filter, String> {

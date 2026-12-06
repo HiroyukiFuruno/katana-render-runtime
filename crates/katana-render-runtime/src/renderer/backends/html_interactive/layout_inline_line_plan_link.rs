@@ -61,4 +61,39 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn plain_link_measurement_rejects_nested_elements() {
+        let node = HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "a".to_owned(),
+            attributes: Vec::new(),
+            children: vec![HtmlDocumentNode::Element {
+                node_id: 2,
+                tag: "strong".to_owned(),
+                attributes: Vec::new(),
+                children: vec![HtmlDocumentNode::Text("link".to_owned())],
+            }],
+        };
+
+        assert_eq!(
+            plain_link_width(&node, &CssStyle::browser_default(), 200.0),
+            None
+        );
+    }
+
+    #[test]
+    fn plain_link_measurement_rejects_box_styles() {
+        let node = HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "a".to_owned(),
+            attributes: vec![("style".to_owned(), "padding-left:2px".to_owned())],
+            children: vec![HtmlDocumentNode::Text("link".to_owned())],
+        };
+
+        assert_eq!(
+            plain_link_width(&node, &CssStyle::browser_default(), 200.0),
+            None
+        );
+    }
 }

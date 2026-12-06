@@ -1,4 +1,5 @@
-use super::png_glyph_image;
+use super::{png_glyph_image, svg_document_glyph};
+use crate::svg_engine::usvg::{GlyphId, Node, Options, Tree};
 use skrifa::MetadataProvider;
 use skrifa::bitmap::{BitmapData, BitmapGlyph};
 
@@ -11,6 +12,21 @@ const SBIX_FONT: &[u8] = include_bytes!(
 const CBDT_CHARACTER: char = '😀';
 const SBIX_CHARACTER: char = 'A';
 const ZERO_DIMENSION: u32 = 0;
+
+#[test]
+fn svg_document_glyph_handles_single_and_missing_nodes() -> Result<(), String> {
+    let tree = Tree::from_str(
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><path id="glyph7" d="M0 0h1v1z"/></svg>"#,
+        &Options::default(),
+    )
+    .map_err(|error| error.to_string())?;
+    assert!(matches!(
+        svg_document_glyph(tree.clone(), GlyphId(7), true),
+        Some(Node::Group(_))
+    ));
+    assert!(svg_document_glyph(tree, GlyphId(8), false).is_none());
+    Ok(())
+}
 
 #[test]
 fn cbdt_and_sbix_png_glyphs_reject_zero_dimensions() -> Result<(), String> {
