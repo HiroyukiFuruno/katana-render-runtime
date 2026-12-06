@@ -124,4 +124,17 @@ mod tests {
 
         assert!(renderer.element_boxes[0].inline_fragments.is_empty());
     }
+
+    #[test]
+    fn record_inline_fragment_ignores_owner_without_an_element_box() {
+        let viewport = HtmlBrowserViewport {
+            width: 320,
+            height: 240,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        renderer.ownership.inline_fragment_owners.push(7);
+        renderer.record_inline_fragment(1.0, 2.0, 4.0, 3.0);
+        assert!(renderer.element_boxes.is_empty());
+    }
 }
