@@ -133,12 +133,31 @@ def _write_performance_binding(root: Path, state_path: Path,
     return digest
 
 
+def _validate_catalog_report(root: Path, report: Path, catalog_root: Path) -> None:
+    temporary = _validate_tmp(root)
+    stage = temporary / "html-performance-stage90"
+    if (not root.is_absolute() or ".." in root.parts or ".." in catalog_root.parts
+            or catalog_root.parent != stage or catalog_root.name in ("", ".", "..")
+            or report != catalog_root / "interaction/krr.json"):
+        raise RuntimeError("interaction report must belong to one canonical stage90 run")
+    for directory in (root, temporary, stage, catalog_root, catalog_root / "interaction"):
+        if directory.is_symlink() or directory.resolve(strict=True) != directory:
+            raise RuntimeError("interaction report directory must be canonical and not a symlink")
+        if not directory.is_dir():
+            raise RuntimeError("interaction report parent must be a directory")
+    if not _regular_or_absent(report, "interaction report"):
+        raise RuntimeError("interaction report is missing")
+
+
 def write_html_performance_binding(root_argument: str, report_argument: Path, *,
-                                   directory: Path | None = None) -> str:
+                                   directory: Path | None = None,
+                                   catalog_root: Path | None = None) -> str:
     root = Path(root_argument)
     expected_report = root / "tmp/html-interaction-suite/krr.json"
     if report_argument != expected_report:
-        raise RuntimeError("interaction report must be the producer's canonical current-run report")
+        if catalog_root is None:
+            raise RuntimeError("interaction report must be the producer's canonical current-run report")
+        _validate_catalog_report(root, report_argument, catalog_root)
     state_path = root / capacity_state.REFERENCE_STATE_PATH
     if not _existing_state(state_path, root, root / "target"):
         raise RuntimeError("current-run capacity state is missing")

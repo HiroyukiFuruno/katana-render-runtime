@@ -28,4 +28,11 @@ impl FontShape {
         self.trim = trim;
         self
     }
+
+    pub(in crate::markdown::svg_rasterize) fn without_following_context(self) -> Self {
+        self.with_trim(match self.trim {
+            TextSpacingTrim::NormalWithFollowing(_) => TextSpacingTrim::Normal,
+            trim => trim,
+        })
+    }
 }

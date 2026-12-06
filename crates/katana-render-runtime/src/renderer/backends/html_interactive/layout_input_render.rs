@@ -22,11 +22,25 @@ impl HtmlLayoutRenderer {
         if super::is_checkbox(attributes) {
             return self.render_checkbox(node_id, attributes, x, y, width, style);
         }
+        self.render_non_checkbox_input(node_id, attributes, x, y, width, style)
+    }
+
+    fn render_non_checkbox_input(
+        &mut self,
+        node_id: u64,
+        attributes: &[(String, String)],
+        x: f32,
+        y: f32,
+        width: f32,
+        style: &CssStyle,
+    ) -> f32 {
+        let focused = self.focused_input == Some(node_id);
         let control_style = ua_control_style(style);
         let geometry = input_geometry(x, y, width, attributes, &control_style);
+        self.record_input_geometry(node_id, geometry);
         let value = super::values::input_value(self, node_id, attributes);
-        let style = input_style(&control_style, self.focused_input == Some(node_id));
-        self.paint_input_control(node_id, attributes, &value, geometry, &style);
+        let style = input_style(&control_style, focused);
+        self.paint_input_control(node_id, attributes, &value, geometry, &style, focused);
         geometry.y + geometry.height + style.margin_bottom
     }
 
@@ -40,6 +54,7 @@ impl HtmlLayoutRenderer {
         style: &CssStyle,
     ) -> f32 {
         let geometry = checkbox_geometry(x, y, width, style);
+        self.record_input_geometry(node_id, geometry);
         self.paint_checkbox(geometry, attributes, style);
         self.push_target(
             node_id,
@@ -50,6 +65,16 @@ impl HtmlLayoutRenderer {
             HitTargetKind::Checkbox,
         );
         geometry.y + geometry.height + style.margin_bottom
+    }
+
+    fn record_input_geometry(&mut self, node_id: u64, geometry: InputGeometry) {
+        self.record_leaf_box_geometry(
+            node_id,
+            geometry.x,
+            geometry.y,
+            geometry.width,
+            geometry.height,
+        );
     }
 
     fn paint_checkbox(
@@ -109,13 +134,15 @@ impl HtmlLayoutRenderer {
         value: &str,
         geometry: InputGeometry,
         style: &CssStyle,
+        focused: bool,
     ) {
-        self.paint_box(
-            geometry.x,
-            geometry.y,
-            geometry.width,
-            geometry.height,
+        super::frame::paint_input_frame(
+            self,
+            geometry,
             style,
+            attributes,
+            focused,
+            super::uses_native_text_input_frame(attributes),
         );
         let (value, value_style) = super::values::input_display_value(attributes, value, style);
         self.paint_input_value(value, geometry, &value_style);

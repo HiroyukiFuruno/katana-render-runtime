@@ -49,17 +49,43 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self.assertNotIn("html-performance-evidence-acquire", self.release)
 
     def test_linux_native_and_publication_jobs_install_font_link_dependencies(self) -> None:
+        root = Path(__file__).parents[2]
+        setup_script = (root / "scripts/release/install-linux-runtime-prerequisites.sh").read_text(
+            encoding="utf-8"
+        )
+        install = re.search(
+            r"^sudo apt-get install -y ([^\n]+)$", setup_script, re.MULTILINE
+        )
+        self.assertIsNotNone(install)
+        runtime_packages = {
+            "fonts-ipafont-gothic",
+            "fonts-noto-cjk",
+            "graphviz",
+            "libfontconfig-dev",
+            "libfreetype-dev",
+        }
+        assert install is not None
+        self.assertEqual(set(shlex.split(install.group(1))), runtime_packages)
+
         workflows = (
             ("ci", self.ci, 2),
             ("preflight", self.preflight, 1),
             ("release", self.release, 1),
-            ("retry", self.retry, 1),
         )
-        for name, workflow, installs in workflows:
+        invocation = "bash scripts/release/install-linux-runtime-prerequisites.sh"
+        for name, workflow, invocations in workflows:
             with self.subTest(workflow=name):
-                commands = re.findall(r"^\s*sudo apt-get install -y ([^\n]+)$", workflow, re.MULTILINE)
-                packages = {"libfontconfig-dev", "libfreetype-dev"}
-                self.assertEqual(sum(packages.issubset(shlex.split(command)) for command in commands), installs)
+                self.assertEqual(workflow.count(invocation), invocations)
+
+        retry_commands = re.findall(
+            r"^\s*sudo apt-get install -y ([^\n]+)$", self.retry, re.MULTILINE
+        )
+        self.assertEqual(len(retry_commands), 1)
+        self.assertEqual(
+            set(shlex.split(retry_commands[0])),
+            {"libfontconfig-dev", "libfreetype-dev"},
+        )
+        self.assertNotIn(invocation, self.retry)
 
     def test_owned_svg_model_tests_are_in_both_rustfmt_recipes(self) -> None:
         root = Path(__file__).parents[2]
@@ -118,7 +144,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self,
     ) -> None:
         root = Path(__file__).parents[2]
-        for recipe in ("html-fidelity-check", "html-fidelity-interim-check"):
+        for recipe in ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"):
             with self.subTest(recipe=recipe):
                 command = next(
                     line.strip()
@@ -158,7 +184,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
 
     def test_html_fidelity_recipes_skip_heavy_followups_after_failure(self) -> None:
         root = Path(__file__).parents[2]
-        for recipe in ("html-fidelity-check", "html-fidelity-interim-check"):
+        for recipe in ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"):
             with self.subTest(recipe=recipe):
                 command = next(
                     line.strip()
@@ -191,6 +217,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                             *fidelity-suite.ts*) stage=fidelity ;;
                             *reports-final*) stage=reports ;;
                             *reports-interim*) stage=reports ;;
+                            *reports-release95*) stage=reports ;;
                             *) stage=unknown ;;
                           esac
                           record_stage "$stage"
@@ -247,6 +274,10 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
             ),
             (
+                "html-fidelity-release95-check",
+                ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
+            ),
+            (
                 "html-dynamic-fidelity-check",
                 ("cargo test --release -p katana-render-runtime", 'output="$base/dynamic"'),
             ),
@@ -255,6 +286,13 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 (
                     "cargo test --release -p katana-render-runtime",
                     'output="$base/dynamic-interim"',
+                ),
+            ),
+            (
+                "html-dynamic-fidelity-release95-check",
+                (
+                    "cargo test --release -p katana-render-runtime",
+                    'output="$base/dynamic-release95"',
                 ),
             ),
             (
@@ -269,6 +307,13 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 (
                     "cargo test --release -p katana-render-runtime",
                     'output="$base/input-state-interim"',
+                ),
+            ),
+            (
+                "html-input-state-fidelity-release95-check",
+                (
+                    "cargo test --release -p katana-render-runtime",
+                    'output="$base/input-state-release95"',
                 ),
             ),
             (
@@ -300,8 +345,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             'else just "$recipe"; fi',
         )
 
-        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-        environment = dict(os.environ, GITHUB_HEAD_REF="master", PR_HEAD_SHA=head)
+        environment = dict(os.environ, GITHUB_HEAD_REF="master")
         selection = subprocess.run(
             [
                 "python3",
@@ -315,7 +359,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             text=True,
             check=True,
         ).stdout.strip()
-        self.assertIn(selection, ("html-fidelity-check", "html-fidelity-interim-check"))
+        self.assertIn(selection, ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"))
         policy_path = (root / "scripts/release/html_fidelity_policy.py").resolve()
         isolated_command = recipe_command.replace(
             "python3 scripts/release/html_fidelity_policy.py",
@@ -332,6 +376,8 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                         "    @echo html-fidelity-check",
                         "html-fidelity-interim-check:",
                         "    @echo html-fidelity-interim-check",
+                        "html-fidelity-release95-check:",
+                        "    @echo html-fidelity-release95-check",
                         "",
                     )
                 ),
@@ -355,12 +401,12 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self.assertEqual(dispatched.stdout.strip(), selection)
 
         target = self.just_dry_run(selection)
-        phase, threshold = (
-            ("interim", "90")
-            if selection == "html-fidelity-interim-check"
-            else ("final", "99")
-        )
-        if phase == "interim":
+        phase, threshold = {
+            "html-fidelity-check": ("final", "99"),
+            "html-fidelity-interim-check": ("interim", "90"),
+            "html-fidelity-release95-check": ("release95", "95"),
+        }[selection]
+        if phase != "final":
             self.assertIn(f"--phase {phase} --min-score {threshold}", target)
         else:
             self.assertIn(f"--min-score {threshold}", target)
@@ -393,11 +439,17 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 "html-fidelity-interim-check",
                 "tmp/html-fidelity/interim/diagram-consumer",
             ),
+            (
+                "release95",
+                "95",
+                "html-fidelity-release95-check",
+                "tmp/html-fidelity/release95/diagram-consumer",
+            ),
         ):
             with self.subTest(phase=phase):
                 parent_command = self.just_dry_run(parent)
                 self.assertIn('base="${root:-tmp/html-fidelity}"', parent_command)
-                suffix = "diagram-consumer" if phase == "final" else "interim/diagram-consumer"
+                suffix = "diagram-consumer" if phase == "final" else f"{phase}/diagram-consumer"
                 self.assertIn(
                     f'just html-diagram-consumer-check {phase} "$base/{suffix}"',
                     parent_command,
@@ -794,6 +846,15 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             self.preflight.index("Acquire completed exact-source CI and paired performance evidence"),
         )
 
+    def test_pinned_ci_install_actions_explicitly_name_tools(self) -> None:
+        for name, workflow in (("CI", self.ci), ("preflight", self.preflight)):
+            steps = re.split(r"(?m)^      - ", workflow)
+            installations = [step for step in steps if "uses: taiki-e/install-action@" in step]
+            self.assertTrue(installations, name)
+            for step in installations:
+                with self.subTest(workflow=name, step=step.splitlines()[0]):
+                    self.assertRegex(step, r"(?m)^        with:\n          tool: [\w-]+(?:@[\w.-]+)?$")
+
     def test_post_merge_release_has_no_performance_or_actions_api_validation(self) -> None:
         for workflow in (self.release, self.retry):
             self.assertNotIn("run_html_performance.py", workflow)
@@ -806,7 +867,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         for label, workflow in (("preflight", self.preflight),):
             with self.subTest(workflow=label):
                 self.assertIn(
-                    "uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2",
+                    "uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
                     workflow,
                 )
                 self.assertIn('version: "0.13.0"', workflow)

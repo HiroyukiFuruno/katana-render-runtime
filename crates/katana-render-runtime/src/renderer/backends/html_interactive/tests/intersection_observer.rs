@@ -465,6 +465,25 @@ fn explicit_root_accepts_fixed_target_within_transformed_containing_block() -> T
 }
 
 #[test]
+fn identity_translate_keeps_fixed_target_in_its_containing_block_through_scroll() -> TestResult {
+    let mut session = start_with_viewport(
+        identity_translated_containing_block_fixed_target_document(),
+        160,
+        100,
+    )?;
+    assert_identity_translated_fixed(&session, "true:1", "150")?;
+
+    session
+        .dispatch_input(HtmlBrowserInput::Scroll {
+            delta_x: 0.0,
+            delta_y: 100.0,
+        })
+        .map_err(to_string)?;
+    assert_identity_translated_fixed(&session, "true:1", "150")?;
+    Ok(())
+}
+
+#[test]
 fn explicit_root_rejects_absolute_target_inside_fixed_ancestor() -> TestResult {
     let session = start_with_viewport(fixed_ancestor_absolute_target_document(), 160, 100)?;
     let snapshot = session.runtime.snapshot().map_err(to_string)?;
@@ -569,6 +588,10 @@ fn bordered_element_root_uses_its_padding_edge_for_intersection() -> TestResult 
     let session = start_with_viewport(bordered_element_root_document(), 160, 100)?;
     let snapshot = session.runtime.snapshot().map_err(to_string)?;
 
+    assert!(
+        snapshot.contains(r##"data-target-y-in-root="0:3""##),
+        "the target must occupy the root's top border: {snapshot}"
+    );
     assert!(
         snapshot.contains(r##"data-target="false:0""##),
         "a target positioned in the root border must not intersect its padding-edge root: {snapshot}"
@@ -1198,6 +1221,26 @@ new IntersectionObserver((entries) => {
 </script>"##
 }
 
+fn identity_translated_containing_block_fixed_target_document() -> &'static str {
+    r##"<style>
+html, body { margin: 0; }
+#root { width: 120px; }
+#spacer { height: 150px; }
+#translated { transform: translateX(0); width: 120px; height: 20px; }
+#identity-translated-fixed { position: fixed; top: 0; left: 0; width: 120px; height: 20px; }
+</style>
+<div id=root><div id=spacer></div><div id=translated><div id=identity-translated-fixed>Identity translated fixed</div></div></div><p id=observed></p>
+<script>
+const root = document.getElementById("root");
+new IntersectionObserver((entries) => {
+  const entry = entries[0];
+  const observed = document.getElementById("observed");
+  observed.setAttribute("data-identity-translated-fixed", `${entry.isIntersecting}:${entry.intersectionRatio}`);
+  observed.setAttribute("data-identity-translated-fixed-y", entry.boundingClientRect.y);
+}, { root }).observe(document.getElementById("identity-translated-fixed"));
+</script>"##
+}
+
 fn fixed_ancestor_absolute_target_document() -> &'static str {
     r##"<style>
 html, body { margin: 0; }
@@ -1318,7 +1361,7 @@ fn bordered_element_root_document() -> &'static str {
     r##"<style>
 html, body { margin: 0; }
 #root { position: relative; width: 80px; height: 40px; border: 4px solid; overflow: hidden; }
-#target { position: absolute; top: 0; left: 4px; width: 20px; height: 3px; }
+#target { position: absolute; top: -4px; left: 4px; width: 20px; height: 3px; }
 </style>
 <div id=root><div id=target>Border</div></div><p id=observed></p>
 <script>
@@ -1326,6 +1369,9 @@ const root = document.getElementById("root");
 new IntersectionObserver((entries) => {
   const entry = entries[0];
   const observed = document.getElementById("observed");
+  const rootRect = root.getBoundingClientRect();
+  const targetRect = entry.target.getBoundingClientRect();
+  observed.setAttribute("data-target-y-in-root", `${targetRect.top - rootRect.top}:${targetRect.bottom - rootRect.top}`);
   observed.setAttribute("data-target", `${entry.isIntersecting}:${entry.intersectionRatio}`);
   observed.setAttribute("data-root-metadata", __krrNativeDom("intersectionMetadata", root.__krrNodeId) === "null" ? "missing" : "present");
 }, { root }).observe(document.getElementById("target"));
@@ -1595,6 +1641,27 @@ fn observed_boolean_number(snapshot: &str, attribute: &str) -> TestResult<(bool,
         .parse::<f32>()
         .map_err(|error| format!("invalid {attribute} number {number:?}: {error}"))?;
     Ok((boolean, number))
+}
+
+fn assert_identity_translated_fixed(
+    session: &super::super::HtmlInteractiveSession,
+    expected_intersection: &str,
+    expected_y: &str,
+) -> TestResult {
+    let snapshot = session.runtime.snapshot().map_err(to_string)?;
+    assert!(
+        snapshot.contains(&format!(
+            r##"data-identity-translated-fixed="{expected_intersection}""##
+        )),
+        "the identity translate fixed descendant must retain its element root: {snapshot}"
+    );
+    assert!(
+        snapshot.contains(&format!(
+            r##"data-identity-translated-fixed-y="{expected_y}""##
+        )),
+        "the identity translate fixed descendant must keep its containing block coordinate: {snapshot}"
+    );
+    Ok(())
 }
 
 fn dispatch_scroll(session: &mut super::super::HtmlInteractiveSession) -> TestResult {

@@ -1,7 +1,7 @@
 use super::document::text_display_columns;
-use super::style::{CssStyle, CssTextSpacingTrim};
+use super::style::CssStyle;
 use super::text_measurement_diagnostic::{record_text_total_timing, start_text_total_timing};
-use crate::markdown::svg_rasterize::SvgRasterizeOps;
+use crate::markdown::svg_rasterize::{SvgRasterizeOps, TextSpacingTrim};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -29,11 +29,16 @@ struct TextMeasurementKey {
     italic: bool,
     letter_spacing: u32,
     font_feature_sha256: Option<[u8; SHA256_DIGEST_BYTES]>,
-    text_spacing_trim: u8,
+    text_spacing_trim: TextSpacingTrim,
 }
 
 impl TextMeasurementKey {
+    #[cfg(test)]
     fn new(text: &str, style: &CssStyle) -> Self {
+        Self::with_trim(text, style, style.shaping_trim(true))
+    }
+
+    fn with_trim(text: &str, style: &CssStyle, trim: TextSpacingTrim) -> Self {
         Self {
             text_sha256: Sha256::digest(text.as_bytes()).into(),
             font_context_sha256: font_context_digest(style),
@@ -45,10 +50,7 @@ impl TextMeasurementKey {
                 .font_feature_settings
                 .as_deref()
                 .map(|value| Sha256::digest(value.as_bytes()).into()),
-            text_spacing_trim: match style.text_spacing_trim {
-                CssTextSpacingTrim::Normal => 0,
-                CssTextSpacingTrim::SpaceAll => 1,
-            },
+            text_spacing_trim: trim,
         }
     }
 }
@@ -86,8 +88,12 @@ fn clear_measurements() {
 }
 
 pub(super) fn text_width(text: &str, style: &CssStyle) -> f32 {
+    text_width_at_inline_end(text, style, true)
+}
+
+pub(super) fn text_width_at_inline_end(text: &str, style: &CssStyle, end: bool) -> f32 {
     let started = start_text_total_timing();
-    let width = width::text_width_body(text, style);
+    let width = width::text_width_body(text, style, style.shaping_trim(end));
     record_text_total_timing(started);
     width
 }
@@ -298,7 +304,7 @@ mod tests {
         let cases = [
             (
                 "検索結果は通信環境や蔵書の更新状況によって表示順が変わる場合があり",
-                527.531_25,
+                526.093_75,
             ),
             (
                 "ます。利用者が操作を繰り返しても、現在の検索条件と結果件数を画面上部",
@@ -306,7 +312,7 @@ mod tests {
             ),
             (
                 "資料に付属するメディアや参考資料がある場合は、詳細欄にまとまりとして",
-                540.812_5,
+                541.125,
             ),
         ];
         for (text, expected) in cases {

@@ -20,6 +20,7 @@ fn writes_fixture_layout_diagnostic_when_requested() -> TestResult {
         1.0,
     )
     .map_err(to_string)?;
+    let capture = diagnostic_capture_from_selection(diagnostic_selection()?);
     let mut session = HtmlInteractiveSession::start(source, viewport).map_err(to_string)?;
     apply_diagnostic_scroll(&mut session)?;
     let layout = session.layout().map_err(to_string)?;
@@ -29,8 +30,135 @@ fn writes_fixture_layout_diagnostic_when_requested() -> TestResult {
     )
     .map_err(to_string)?;
     let snapshot = session.runtime.snapshot().map_err(to_string)?;
-    let report = diagnostic_report(&session, snapshot, viewport);
+    let report = diagnostic_report_with_capture(&session, snapshot, viewport, &capture);
     write_diagnostic_files(&output, &report, session.latest_frame())
+}
+
+struct DiagnosticSelection {
+    text: Option<String>,
+    id: Option<String>,
+    family: Option<String>,
+}
+
+#[cfg(not(target_os = "macos"))]
+struct DiagnosticCapture;
+
+fn diagnostic_selection() -> TestResult<DiagnosticSelection> {
+    Ok(DiagnosticSelection {
+        text: diagnostic_selected_text()?,
+        id: diagnostic_selected_svg_text_id()?,
+        family: diagnostic_selected_svg_font_family()?,
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn diagnostic_report_with_capture(
+    session: &HtmlInteractiveSession,
+    snapshot: String,
+    viewport: HtmlBrowserViewport,
+    capture: &Option<crate::markdown::svg_rasterize::GlyphPaintDiagnostic>,
+) -> serde_json::Value {
+    diagnostic_report(
+        session,
+        snapshot,
+        viewport,
+        diagnostic_glyph_paint(capture),
+        diagnostic_glyph_route(capture),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn diagnostic_report_with_capture(
+    session: &HtmlInteractiveSession,
+    snapshot: String,
+    viewport: HtmlBrowserViewport,
+    _: &DiagnosticCapture,
+) -> serde_json::Value {
+    diagnostic_report(session, snapshot, viewport, None, None)
+}
+
+#[cfg(target_os = "macos")]
+fn diagnostic_capture(
+    selected_text: Option<&str>,
+    selected_svg_text_id: Option<&str>,
+    selected_svg_font_family: Option<&str>,
+) -> Option<crate::markdown::svg_rasterize::GlyphPaintDiagnostic> {
+    selected_text.map(|text| match selected_svg_text_id {
+        Some(id) => match selected_svg_font_family {
+            Some(family) => {
+                crate::markdown::svg_rasterize::GlyphPaintDiagnostic::for_svg_font(text, id, family)
+            }
+            None => crate::markdown::svg_rasterize::GlyphPaintDiagnostic::for_svg_text(text, id),
+        },
+        None => crate::markdown::svg_rasterize::GlyphPaintDiagnostic::for_text(text),
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn diagnostic_capture_from_selection(
+    selection: DiagnosticSelection,
+) -> Option<crate::markdown::svg_rasterize::GlyphPaintDiagnostic> {
+    diagnostic_capture(
+        selection.text.as_deref(),
+        selection.id.as_deref(),
+        selection.family.as_deref(),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn diagnostic_capture_from_selection(selection: DiagnosticSelection) -> DiagnosticCapture {
+    let _ = (selection.text, selection.id, selection.family);
+    DiagnosticCapture
+}
+
+#[cfg(target_os = "macos")]
+fn diagnostic_glyph_paint(
+    capture: &Option<crate::markdown::svg_rasterize::GlyphPaintDiagnostic>,
+) -> Option<serde_json::Value> {
+    capture.as_ref().map(|scope| scope.projection())
+}
+
+#[cfg(target_os = "macos")]
+fn diagnostic_glyph_route(
+    capture: &Option<crate::markdown::svg_rasterize::GlyphPaintDiagnostic>,
+) -> Option<serde_json::Value> {
+    capture.as_ref().map(|scope| scope.route_projection())
+}
+
+fn diagnostic_selected_text() -> TestResult<Option<String>> {
+    let Ok(text) = std::env::var("KRR_HTML_LAYOUT_DIAGNOSTIC_TEXT") else {
+        return Ok(None);
+    };
+    if text.is_empty() || text.len() > 256 || !text.chars().any(is_cjk) {
+        return Err("diagnostic text must be a nonempty CJK string up to 256 bytes".into());
+    }
+    Ok(Some(text))
+}
+
+fn diagnostic_selected_svg_text_id() -> TestResult<Option<String>> {
+    let Ok(id) = std::env::var("KRR_HTML_LAYOUT_DIAGNOSTIC_SVG_TEXT_ID") else {
+        return Ok(None);
+    };
+    if id.is_empty() || id.len() > 128 || !id.starts_with("krr-html-text-") {
+        return Err(
+            "diagnostic SVG text id must be a krr-html-text identifier up to 128 bytes".into(),
+        );
+    }
+    Ok(Some(id))
+}
+
+fn diagnostic_selected_svg_font_family() -> TestResult<Option<String>> {
+    let Ok(family) = std::env::var("KRR_HTML_LAYOUT_DIAGNOSTIC_SVG_FONT_FAMILY") else {
+        return Ok(None);
+    };
+    if family.is_empty() || family.len() > 128 {
+        return Err("diagnostic SVG font family must be nonempty and up to 128 bytes".into());
+    }
+    Ok(Some(family))
+}
+
+fn is_cjk(character: char) -> bool {
+    matches!(character, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')
 }
 
 fn diagnostic_source() -> TestResult<HtmlBrowserSource> {
@@ -79,14 +207,23 @@ fn diagnostic_report(
     session: &HtmlInteractiveSession,
     snapshot: String,
     viewport: HtmlBrowserViewport,
+    glyph_paint: Option<serde_json::Value>,
+    glyph_route: Option<serde_json::Value>,
 ) -> serde_json::Value {
-    json!({
+    let mut report = json!({
         "viewport": { "width": viewport.width, "height": viewport.height, "scale": viewport.device_scale_factor },
         "snapshot": snapshot,
         "element_boxes": diagnostic_boxes(session),
         "projected_elements": projected_elements(session, viewport.width as f32),
         "latest_frame": diagnostic_frame(session),
-    })
+    });
+    if let Some(glyph_paint) = glyph_paint {
+        report["selected_glyph_paint"] = glyph_paint;
+    }
+    if let Some(glyph_route) = glyph_route {
+        report["selected_glyph_route"] = glyph_route;
+    }
+    report
 }
 
 fn diagnostic_boxes(session: &HtmlInteractiveSession) -> Vec<serde_json::Value> {

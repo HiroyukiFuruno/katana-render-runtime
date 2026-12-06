@@ -1,4 +1,6 @@
 use super::super::html_document::HtmlDocumentNode;
+use super::control_style::apply_disabled_select_opacity;
+use super::document::attribute;
 use super::layout::HtmlLayoutRenderer;
 use super::layout_flow::ListItemMarker;
 use super::style::CssStyle;
@@ -72,12 +74,13 @@ impl HtmlLayoutRenderer {
         let style = self.prepare_flow_style(element, layout, assigned_height);
         let (sticky_x, sticky_y) = self.flow_element_position(&style, layout);
         let scope = self.begin_element_paint_scope(element.node_id, &style);
-        let element_layout = LayoutContext {
-            style: &style,
-            x: sticky_x,
-            y: sticky_y,
-            ..layout
-        };
+        let used_border_box = layout
+            .used_border_box
+            .map(|used| used.translated(sticky_x - layout.x, sticky_y - layout.y));
+        let element_layout = sticky_flow_layout(&style, layout, sticky_x, sticky_y);
+        let element_layout = used_border_box.as_ref().map_or(element_layout, |used| {
+            element_layout.with_used_border_box(used)
+        });
         let bottom = render_flow_element_contents(
             self,
             element,
@@ -95,11 +98,22 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
         assigned_height: Option<f32>,
     ) -> CssStyle {
-        let mut style = CssStyle::from_element(element.tag, element.attributes, layout.style);
+        let mut style = self.element_style(element, layout.style);
+        if let Some(padding) = layout.resolved_padding {
+            style.apply_resolved_padding(padding);
+        } else {
+            style.resolve_padding_against_inline_size(layout.percentage_padding_inline_size);
+        }
         style.resolve_text_line_height(element.children);
         style.assign_outer_width(layout.width);
         if let Some(height) = assigned_height {
             style.assign_margin_box_height(height);
+        }
+        if element.tag == "select" {
+            apply_disabled_select_opacity(
+                &mut style,
+                attribute(element.attributes, "disabled").is_some(),
+            );
         }
         style
     }
@@ -117,6 +131,21 @@ impl HtmlLayoutRenderer {
         };
         (sticky_x, sticky_y)
     }
+}
+
+fn sticky_flow_layout<'a>(
+    style: &'a CssStyle,
+    layout: LayoutContext<'a>,
+    sticky_x: f32,
+    sticky_y: f32,
+) -> LayoutContext<'a> {
+    LayoutContext {
+        style,
+        x: sticky_x,
+        y: sticky_y,
+        ..layout
+    }
+    .with_static_flow_offset(layout.x - sticky_x, layout.y - sticky_y)
 }
 
 fn render_flow_element_contents(

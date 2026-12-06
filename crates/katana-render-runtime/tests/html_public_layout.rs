@@ -212,7 +212,11 @@ fn public_neutral_inline_keeps_its_declared_text_color() -> Result<(), Box<dyn s
     let frame = session
         .latest_frame()
         .ok_or("colored inline frame missing")?;
-    assert!(contains_rgb(frame, [255, 0, 0]));
+    /* WHY: ChromeのLCD描画でも、細い文字には純色の画素が生じない場合がある。 */
+    assert!(frame.pixels.as_chunks::<4>().0.iter().any(|pixel| {
+        let [red, green, blue, _] = *pixel;
+        red.saturating_sub(green.max(blue)) >= 32
+    }));
     Ok(())
 }
 

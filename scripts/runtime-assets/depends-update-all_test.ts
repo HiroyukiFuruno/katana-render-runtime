@@ -209,8 +209,10 @@ async function dependsUpdateCommandGroups(): Promise<{
 
 const mutationLockCommand =
   "python3 scripts/hooks/run_locked_command.py --protect-root-producer -- just depends-update-mutations";
+const cargoUpgradeCommand =
+  "{{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint --exclude image-webp";
 const dependencyMutationSteps = [
-  "{{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint",
+  cargoUpgradeCommand,
   'python3 scripts/release/update_html5ever_pair.py --cargo "{{CARGO}}"',
   "{{CARGO}} update",
   'python3 scripts/release/update_html_performance_harness_lock.py --cargo "{{CARGO}}"',
@@ -237,9 +239,7 @@ test("一括更新はRustのmajorとpinned依存を含め、TypeScriptを旧版�
   expect(mutationLines).toContain(
     'python3 scripts/release/update_html5ever_pair.py --cargo "{{CARGO}}"',
   );
-  expect(mutationLines).toContain(
-    "{{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint",
-  );
+  expect(mutationLines).toContain(cargoUpgradeCommand);
   expect(mutationLines).toContain("bun update --latest '!@moonrepo/*'");
   expect(mutationLines).toContain("bunx --no-install biome migrate --write");
   expect(mutationLines).not.toContain("bun add -d typescript@");

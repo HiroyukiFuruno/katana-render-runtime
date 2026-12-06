@@ -4,6 +4,7 @@ use std::{
 };
 
 const PUBLISHED_V0422_RELEASE_HEAD: &str = "185d056de67282a4056729296e57c164a6a343d6";
+const PUBLISHED_V0424_RELEASE_HEAD: &str = "8869e4d4b194368ff1224fb70874f577fc455e0d";
 const PUBLISHED_V0422_LEGACY_PIN: &str = "1bc497bdfd3b8c4318e9ee1609d147b6925b43e5";
 const PUBLISHED_V0422_MANIFEST: &str =
     "1ddeddc37c0735a7278755f26f8985aee9176fc978b437766d57be7d0e342d9e";
@@ -56,16 +57,16 @@ fn release_verify_tests_the_packaged_library_sources() -> Result<(), Box<dyn std
 }
 
 #[test]
-fn release_target_check_requires_v0_4_24_intent() -> Result<(), Box<dyn std::error::Error>> {
+fn release_target_check_requires_v0_4_25_intent() -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    assert_release_target_check(root, "0.4.24", "0.4.23", "missing-release-head", false)?;
-    assert_release_target_check(root, "0.4.24", "0.4.22", "HEAD", false)?;
+    assert_release_target_check(root, "0.4.25", "0.4.24", "missing-release-head", false)?;
+    assert_release_target_check(root, "0.4.24", "0.4.24", "HEAD", false)?;
     assert_release_target_check(root, "0.4.25", "0.4.23", "HEAD", false)?;
     assert_release_target_check(
         root,
+        "0.4.25",
         "0.4.24",
-        "0.4.23",
-        "8654789f69d24401b8ae67036db1cdb3e7f4294e",
+        PUBLISHED_V0424_RELEASE_HEAD,
         false,
     )?;
     for version in [
@@ -73,7 +74,7 @@ fn release_target_check_requires_v0_4_24_intent() -> Result<(), Box<dyn std::err
         "0.4.9", "0.4.10", "0.4.11", "0.4.12", "0.4.13", "0.4.14", "0.4.15", "0.4.16", "0.4.17",
         "0.4.18", "0.4.19", "0.4.20", "0.4.21", "0.4.22", "0.4.23", "0.5.0", "1.0.0", "2.0.0",
     ] {
-        assert_release_target_check(root, version, "0.4.23", "HEAD", false)?;
+        assert_release_target_check(root, version, "0.4.24", "HEAD", false)?;
     }
     Ok(())
 }
@@ -82,9 +83,15 @@ fn release_target_check_requires_v0_4_24_intent() -> Result<(), Box<dyn std::err
 fn v0_4_24_validation_snapshot_passes_the_release_contract()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let snapshot = current_release_validation_snapshot(root)?;
-    assert_release_target_check(root, "0.4.24", "0.4.23", &snapshot, true)?;
-    assert_release_target_check(root, "0.4.24", "0.4.24", &snapshot, true)?;
+    let checker = historical_release_target_checker(root, PUBLISHED_V0424_RELEASE_HEAD)?;
+    let snapshot = parse_release_validation_snapshot(&checker)?;
+    verify_release_validation_snapshot_commit(root, snapshot)?;
+    assert!(historical_release_target_check(
+        root, &checker, "0.4.24", "0.4.23", snapshot
+    )?);
+    assert!(historical_release_target_check(
+        root, &checker, "0.4.24", "0.4.24", snapshot
+    )?);
     Ok(())
 }
 
@@ -92,7 +99,7 @@ fn v0_4_24_validation_snapshot_passes_the_release_contract()
 fn published_v0_4_22_checker_keeps_its_historical_contract()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let checker = historical_release_target_checker(root)?;
+    let checker = historical_release_target_checker(root, PUBLISHED_V0422_RELEASE_HEAD)?;
     assert_historical_v0422_versions(root, &checker)?;
     assert_historical_v0422_pin(root, &checker)?;
     assert_historical_v0422_manifest(root, &checker)?;
@@ -446,7 +453,7 @@ fn linux_release_workflows_install_the_runtime_test_prerequisites()
     ] {
         let workflow = std::fs::read_to_string(root.join(workflow_path))?;
         assert!(
-            workflow.contains("sudo apt-get install -y fonts-noto-cjk graphviz"),
+            workflow.contains("run: bash scripts/release/install-linux-runtime-prerequisites.sh"),
             "{workflow_path} must install the Linux runtime test prerequisites"
         );
     }
@@ -594,7 +601,7 @@ fn assert_dependency_update_command_order(
     let (broad_upgrade, html_pair_update, lockfile_update) = positions;
     assert_eq!(
         commands[broad_upgrade],
-        "{{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint"
+        "{{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint --exclude image-webp"
     );
     assert_eq!(
         commands[html_pair_update],
@@ -958,13 +965,6 @@ fn release_target_check(
     Ok(output.status.success())
 }
 
-fn current_release_validation_snapshot(root: &Path) -> Result<String, Box<dyn std::error::Error>> {
-    let contract = std::fs::read_to_string(root.join("scripts/release/verify-release-target.py"))?;
-    let snapshot = parse_release_validation_snapshot(&contract)?;
-    verify_release_validation_snapshot_commit(root, snapshot)?;
-    Ok(snapshot.to_owned())
-}
-
 fn parse_release_validation_snapshot(contract: &str) -> Result<&str, Box<dyn std::error::Error>> {
     const DECLARATION: &str = "RELEASE_VALIDATION_SNAPSHOT = ";
     let declarations: Vec<_> = contract
@@ -1007,16 +1007,19 @@ fn verify_release_validation_snapshot_commit(
     Ok(())
 }
 
-fn historical_release_target_checker(root: &Path) -> Result<String, Box<dyn std::error::Error>> {
+fn historical_release_target_checker(
+    root: &Path,
+    commit: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
     let output = Command::new("git")
         .args([
             "show",
-            "185d056de67282a4056729296e57c164a6a343d6:scripts/release/verify-release-target.py",
+            &format!("{commit}:scripts/release/verify-release-target.py"),
         ])
         .current_dir(root)
         .output()?;
     if !output.status.success() {
-        return Err("published v0.4.22 release checker is unavailable".into());
+        return Err(format!("published release checker is unavailable: {commit}").into());
     }
     Ok(String::from_utf8(output.stdout)?)
 }

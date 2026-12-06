@@ -7,6 +7,7 @@ const LINK_ID: u64 = 3;
 const FIRST_ID: u64 = 4;
 const NEGATIVE_ID: u64 = 5;
 const DISABLED_ID: u64 = 6;
+const DISABLED_SELECT_ID: u64 = 22;
 const FIELDSET_ID: u64 = 7;
 const LEGEND_ID: u64 = 8;
 const LEGEND_BUTTON_ID: u64 = 9;
@@ -79,6 +80,25 @@ fn visibility_hidden_is_inherited_unless_a_descendant_is_visible() {
 
     let (ordered, _) = focus_candidates(&nodes);
     assert_eq!(ordered, vec![VISIBILITY_VISIBLE_CHILD_ID]);
+}
+
+#[test]
+fn disabled_select_is_excluded_from_keyboard_focus_candidates() {
+    let nodes = vec![element(
+        ROOT_ID,
+        "main",
+        vec![],
+        vec![element(
+            DISABLED_SELECT_ID,
+            "select",
+            vec![("disabled", "")],
+            vec![],
+        )],
+    )];
+
+    let (tab_order, pointer_focusable) = focus_candidates(&nodes);
+    assert!(!tab_order.contains(&DISABLED_SELECT_ID));
+    assert!(!pointer_focusable.contains(&DISABLED_SELECT_ID));
 }
 
 fn assert_next_candidates(ordered: &[u64]) {

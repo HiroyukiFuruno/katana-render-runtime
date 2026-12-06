@@ -22,6 +22,7 @@
 | feature / property | source symbol | catalog case | normal state | boundary / operation state | status / gap |
 | --- | --- | --- | --- | --- | --- |
 | color、font-family、font-style、font-weight、font-size、line-height、text-align、text-decoration | `static_snapshot_property` in `html_css_resolution.rs` | `typography` | 通常の段落・見出し | 日本語/英語混在、小数metrics、nowrap | `implemented`（static snapshotの対象。Chrome/KRR pairと全font fallbackは未検証） |
+| `writing-mode` | HTML CSS解決・layoutの実装入口は未確認（SVG textの`WritingMode`とは別責務） | `typography` | `vertical-rl` fixture | 縦方向の文字組み、block flow、glyph向き | `unverified`（PNG scoreだけでは無視された宣言との区別が付かないため、実装裏付けが得られるまで`passed`にしない） |
 | margin、paddingのlonghand/shorthand | `expand_box_shorthand`, `parse_declarations` in `html_css_shorthand.rs` / `html_css_rule.rs` | `layout` | boxの余白 | longhandとshorthandのcascade順 | `implemented`（既存unit test。visual全viewportはcatalog result待ち） |
 | background、background-color | `static_snapshot_property` / `html_css_apply.rs` | `decoration` | surface背景 | gradient、重なり、opacity | `unverified`（gradientのChrome/KRR score未登録） |
 | selector tag/class/id/universal、descendant、child | `CssSelector::parse`, `matches_at` in `html_css_selector*.rs` | `layout`, `decoration` | 通常selector | compound、ancestor、空白node | `implemented`（selector unit tests。catalog visual未実行） |

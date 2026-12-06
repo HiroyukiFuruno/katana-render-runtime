@@ -62,8 +62,11 @@ class Issue126ReleaseExceptionIntegrationTest(unittest.TestCase):
         return canonical_gate.Bundle(bundle_path)
 
     def test_v7_policy_exception_receives_only_authenticated_inputs(self) -> None:
-        repository = Path(__file__).resolve().parents[2]
         with tempfile.TemporaryDirectory() as temporary:
+            repository = Path(temporary)
+            (repository / "Cargo.toml").write_text(
+                '[workspace.package]\nversion = "0.4.24"\n', encoding="utf8",
+            )
             bundle = self.make_bundle(temporary)
             bundle_path = bundle.directory
             expected: JsonObject = {"catalogCondition": {
@@ -3625,7 +3628,7 @@ class PerformanceEvidenceTest(unittest.TestCase):
             ),
         )
         endpoint_attempt = json_object(json_array(self.transport["attempts"])[0])
-        with self.assertRaisesRegex(ValueError, "measurement/endpoint proof absent or false"):
+        with self.assertRaisesRegex(ValueError, "measurement/endpoint proof absent or false: sourceBeforeEqualsEnd"):
             gate.validate_attempt(gate.Bundle(self.bundle), self.root, endpoint_attempt)
         self.mutate_json(
             self.result_paths[0], lambda result: result.update(

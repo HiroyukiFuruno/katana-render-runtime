@@ -6,5 +6,13 @@
     "phase": "interim",
     "threshold": 90,
     "authorization": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/109"
+  },
+  "release95": {
+    "workBranch": "release/html-fidelity-106",
+    "preReleaseVersion": "0.4.24",
+    "version": "0.4.25",
+    "phase": "release95",
+    "threshold": 95,
+    "authorization": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/134"
   }
 }

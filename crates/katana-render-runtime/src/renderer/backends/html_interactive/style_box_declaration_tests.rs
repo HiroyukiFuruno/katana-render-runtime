@@ -141,6 +141,52 @@ mod tests {
     }
 
     #[test]
+    fn padding_cascade_ignores_invalid_shorthand_and_longhand_without_losing_provenance() {
+        let parent = CssStyle::browser_default();
+        let attributes = [(
+            "style".to_string(),
+            "padding:10% 12px; padding-left:25%; padding:invalid; padding-right:invalid"
+                .to_string(),
+        )];
+        let style = CssStyle::from_attributes(&attributes, &parent);
+
+        assert_eq!(style.padding_top, 0.0);
+        assert_eq!(style.padding_right, 12.0);
+        assert_eq!(style.padding_bottom, 0.0);
+        assert_eq!(style.padding_left, 12.0);
+        assert_eq!(
+            style.taffy_box_overrides.padding,
+            [
+                Some(CssLength::Percent(0.1)),
+                None,
+                Some(CssLength::Percent(0.1)),
+                Some(CssLength::Percent(0.25)),
+            ]
+        );
+    }
+
+    #[test]
+    fn valid_padding_shorthand_replaces_percentage_provenance_after_invalid_declaration() {
+        let parent = CssStyle::browser_default();
+        let attributes = [(
+            "style".to_string(),
+            "padding:10%; padding:invalid; padding:12px".to_string(),
+        )];
+        let style = CssStyle::from_attributes(&attributes, &parent);
+
+        assert_eq!(
+            [
+                style.padding_top,
+                style.padding_right,
+                style.padding_bottom,
+                style.padding_left,
+            ],
+            [12.0; 4]
+        );
+        assert_eq!(style.taffy_box_overrides.padding, [None; 4]);
+    }
+
+    #[test]
     fn apply_padding_property_drops_unknown_name_unmodified() {
         let mut style = CssStyle::browser_default();
         style.padding_left = PADDING_LEFT_DEFAULT;

@@ -29,11 +29,16 @@ mod layout_position;
 mod layout_render;
 mod layout_scroll_extent;
 mod layout_select;
+#[cfg(test)]
+#[path = "html_interactive/layout_select_appearance_tests.rs"]
+mod layout_select_appearance_tests;
 mod layout_sticky;
 mod layout_structures;
 mod layout_summary;
 mod layout_table;
 mod layout_text;
+mod layout_vertical_columns;
+mod layout_vertical_inline;
 mod layout_viewport_overflow;
 mod session;
 mod session_geometry;

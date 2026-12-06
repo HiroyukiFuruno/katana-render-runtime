@@ -37,6 +37,7 @@ pub(super) fn inline_flex_metrics(
     if style.display != Display::Flex || !style.inline_block {
         return None;
     }
+    style.resolve_margin_against_inline_size(available);
     style.resolve_text_line_height(children);
     text_flex_metrics(children, &style, available)
 }

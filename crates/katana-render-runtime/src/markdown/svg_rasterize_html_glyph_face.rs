@@ -1,10 +1,25 @@
-use super::super::physical_font_face as ttc;
+use super::super::text_shaping::harfrust::{
+    eligible_immutable_system_path, map_immutable_font_data,
+};
 use super::types::{CachedTypeface, FaceMetadata};
-use super::{CachedFace, HTML_FONT_MANAGER, HtmlGlyphRasterizer};
+use super::{CachedFace, HtmlGlyphRasterizer};
+use crate::resource_bytes::{FontSnapshot, ResourceBytes};
 use resvg::usvg;
+#[cfg(test)]
 use skia_safe::Data;
 use skrifa::{FontRef, MetadataProvider, raw::TableProvider};
-use std::path::Path;
+use std::{path::Path, sync::Arc};
+
+struct FontBytes(Arc<FontSnapshot>);
+
+impl AsRef<[u8]> for FontBytes {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_ref().as_ref()
+    }
+}
+
+#[path = "svg_rasterize_html_glyph_physical_cache.rs"]
+pub(super) mod physical_cache;
 
 impl HtmlGlyphRasterizer<'_> {
     pub(super) fn ensure_face(&self, id: usvg::fontdb::ID) -> Result<Option<CachedFace>, String> {
@@ -41,22 +56,22 @@ impl HtmlGlyphRasterizer<'_> {
         path: &Path,
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
-        let data = self.map_face_data(id, path)?;
-        self.create_backend_face(&data, index)
+        let snapshot = self.face_snapshot(id, path)?;
+        self.cached_file_face(id, path, index, snapshot)
     }
 
+    #[cfg(test)]
     pub(super) fn create_backend_face(
         &self,
         data: &Data,
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
-        let font_mgr = self
-            .font_mgr
-            .get_or_init(|| HTML_FONT_MANAGER.with(Clone::clone));
-        let Some(typeface) = ttc::create_physical_typeface(data, index, font_mgr)? else {
-            return Ok(None);
-        };
-        Ok(Some(CachedTypeface::Skia(typeface)))
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(data.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        self.cached_backend_face(digest, index, || (data.clone(), None))
     }
 
     pub(super) fn face_file(
@@ -91,13 +106,46 @@ impl HtmlGlyphRasterizer<'_> {
             .ok_or_else(|| format!("SVG font face {id:?} cannot be parsed"))
     }
 
+    #[cfg(test)]
     pub(super) fn map_face_data(&self, id: usvg::fontdb::ID, path: &Path) -> Result<Data, String> {
-        let Some(data) = Data::from_filename(path) else {
-            return Err(format!("SVG font file {} cannot be mapped", path.display()));
-        };
+        Ok(Data::new_with_owner(FontBytes(
+            self.face_snapshot(id, path)?,
+        )))
+    }
+
+    fn face_snapshot(
+        &self,
+        id: usvg::fontdb::ID,
+        path: &Path,
+    ) -> Result<Arc<FontSnapshot>, String> {
+        let snapshot = ResourceBytes::font_snapshot(path, |length| {
+            eligible_immutable_system_path(path, length)
+                .ok()
+                .filter(|eligible| *eligible)?;
+            map_immutable_font_data(path, length).ok()
+        })
+        .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
+        /* WHY: 読み取り専用のシステムスナップショットでは同じパスの内容が変わらない。 */
+        if snapshot.is_immutable_mapping()
+            && matches!(
+                self.database.face_source(id),
+                Some((usvg::fontdb::Source::File(registered), _)) if registered == path
+            )
+        {
+            return Ok(snapshot);
+        }
+        self.verify_face_snapshot(id, path, snapshot)
+    }
+
+    fn verify_face_snapshot(
+        &self,
+        id: usvg::fontdb::ID,
+        path: &Path,
+        snapshot: Arc<FontSnapshot>,
+    ) -> Result<Arc<FontSnapshot>, String> {
         let Some(same_bytes) = self
             .database
-            .with_face_data(id, |bytes, _| bytes == data.as_bytes())
+            .with_face_data(id, |bytes, _| bytes == snapshot.as_ref().as_ref())
         else {
             return Err(format!("SVG font face {id:?} data is unavailable"));
         };
@@ -107,7 +155,7 @@ impl HtmlGlyphRasterizer<'_> {
                 path.display()
             ));
         }
-        Ok(data)
+        Ok(snapshot)
     }
 }
 

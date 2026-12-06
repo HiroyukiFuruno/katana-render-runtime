@@ -15,7 +15,10 @@ LEGACY_PRODUCER_SHA256 = frozenset({
     "721ec42d4ba7ce2e06beba9cda6458e68f7b0e27222b3f9cd1fb16e6eec63736",
 })
 # 現行の測定には実行ファイルの固定処理も含めて照合する。
-CPU_PRODUCER_SHA256 = "9ba41f12d73e0e9afaab9ca3d6f94d3c25860fb6bffae6e24fffb6841fae6b5a"
+CPU_PRODUCER_SHA256 = "e22d240c16cfe3650e340472709f7a9e6fa1b6470c2ef898f4e523e41e135f20"
+HISTORICAL_FROZEN_CPU_PRODUCER_SHA256 = frozenset({
+    "9ba41f12d73e0e9afaab9ca3d6f94d3c25860fb6bffae6e24fffb6841fae6b5a",
+})
 HISTORICAL_CPU_PRODUCER_SHA256 = frozenset({
     "d85831696766a9087f9c589c2bc3a545ce918e40d7d79094ee769824f236dc4e",
     "903e06b4a0667eba4a4009accafc3b0adb14cc68db087aeb07a3369b0478a4a2",
@@ -65,7 +68,7 @@ def _method(records: Mapping[str, tuple[str, int]]) -> str:
     if records.get(ADAPTER, ("", 0))[0] == CPU_ADAPTER_SHA256:
         if producer in HISTORICAL_CPU_PRODUCER_SHA256:
             return "cpu-busy"
-        if (producer == CPU_PRODUCER_SHA256
+        if ((producer == CPU_PRODUCER_SHA256 or producer in HISTORICAL_FROZEN_CPU_PRODUCER_SHA256)
                 and records.get(FREEZE_HELPER, ("", 0))[0] == FREEZE_HELPER_SHA256):
             return "cpu-busy"
     raise ValueError("unreviewed host-load producer source")

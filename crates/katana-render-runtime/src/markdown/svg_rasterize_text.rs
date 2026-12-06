@@ -1,3 +1,4 @@
+use super::font::platform::{PlatformFontStrategy, font_platform};
 use super::text_shaping::{
     FontShape, TextSpacingTrim, shaped_text_width_in_database_with_trim,
     shaped_text_width_with_trim,
@@ -139,8 +140,7 @@ impl HtmlTextMeasure<'_> {
                     database,
                     text,
                     self.font_family,
-                    FontShape::new(self.font_size, self.font_weight, self.italic)
-                        .with_trim(self.trim),
+                    self.shaped_font(),
                     self.letter_spacing,
                     self.font_feature_settings,
                 )
@@ -156,10 +156,18 @@ impl HtmlTextMeasure<'_> {
         shaped_text_width_with_trim(
             text,
             self.font_family,
-            FontShape::new(self.font_size, self.font_weight, self.italic).with_trim(self.trim),
+            self.shaped_font(),
             self.letter_spacing,
             self.font_feature_settings,
         )
+    }
+
+    fn shaped_font(&self) -> FontShape {
+        let mut shape =
+            FontShape::new(self.font_size, self.font_weight, self.italic).with_trim(self.trim);
+        /* WHY: CSS側のサイズ精度を確定した後で、描画環境の測定精度を適用する。 */
+        shape.size = font_platform().html_layout_font_size(shape.size);
+        shape
     }
 
     fn fallback_measure(&self, text: &str) -> Result<f32, SvgRasterizeError> {

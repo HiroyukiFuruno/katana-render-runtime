@@ -11,6 +11,16 @@ resolver = "2"
 [profile.dev]
 debug = 1
 
+# WHY: 要件書の検証で繰り返し通る字形処理だけを最適化し、デバッグビルドでも初回表示の期限を維持する。
+[profile.dev.package.harfrust]
+opt-level = 2
+
+[profile.dev.package.read-fonts]
+opt-level = 2
+
+[profile.dev.package.font-types]
+opt-level = 2
+
 # WHY: 通常の開発用行情報を維持し、coverage専用の生成物だけ縮小する。
 [profile.krr-coverage]
 inherits = "dev"
@@ -18,18 +28,18 @@ debug = 0
 incremental = false
 
 [workspace.package]
-version = "0.4.24"
+version = "0.4.25"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/HiroyukiFuruno/katana-render-runtime"
-rust-version = "1.95.0"
+rust-version = "1.96.0"
 authors = ["Hiroyuki Furuno"]
 description = "Versioned render runtime for KatanA diagrams and math (Mermaid, Draw.io, ZenUML, PlantUML, MathJax)."
 
 [workspace.dependencies]
 moka = { version = "0.12.16", features = ["sync"] }
-katana-render-runtime = { path = "crates/katana-render-runtime", version = "0.4.24" }
-katana-render-runtime-assets = { path = "crates/katana-render-runtime-assets", version = "=0.4.24" }
+katana-render-runtime = { path = "crates/katana-render-runtime", version = "0.4.25" }
+katana-render-runtime-assets = { path = "crates/katana-render-runtime-assets", version = "=0.4.25" }
 katana-ast-lint = "=0.5.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -44,7 +54,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
 toml = "1.2"
 base64 = "0.23"
-brotli-decompressor = "6.3.1"
+brotli-decompressor = "6.4.1"
 include_dir = "0.7.4"
 jni = { version = "0.22.4", features = ["invocation"] }
 rustybuzz = "0.20.1"
@@ -60,6 +70,7 @@ xmltree = "0.12"
 icu_properties = "2.4.0"
 percent-encoding = "2.3"
 cssparser = "0.38"
-taffy = { version = "0.15.1", default-features = false, features = ["std", "taffy_tree", "block_layout", "flexbox", "grid", "content_size", "parse"] }
+cssparser-color = "0.6.0"
+taffy = { version = "0.16.1", default-features = false, features = ["std", "taffy_tree", "block_layout", "flexbox", "grid", "content_size", "parse"] }
 unicode-linebreak = "0.1.5"
 unicode-width = "0.2.3"

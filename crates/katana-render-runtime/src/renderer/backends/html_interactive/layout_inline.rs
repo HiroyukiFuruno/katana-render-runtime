@@ -1,3 +1,5 @@
+#[path = "layout_inline_following.rs"]
+mod following;
 #[path = "layout_inline_fragment.rs"]
 mod fragment;
 #[path = "layout_inline_fragments.rs"]
@@ -22,12 +24,19 @@ mod state;
 #[path = "layout_inline_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "layout_inline_writing_mode_tests.rs"]
+mod writing_mode_tests;
+
 use fragment::{advance_inline_text, inline_flow_fragment};
 #[path = "layout_inline_atomic.rs"]
 mod atomic;
 #[path = "layout_inline_atomic_metrics.rs"]
 mod atomic_metrics;
 pub(super) use measure::InlineMeasurement;
+pub(in crate::renderer::backends::html_interactive) use render::whitespace::{
+    remember_pending_space, take_pending_space,
+};
 use state::InlineFlowState;
 
 #[cfg(test)]

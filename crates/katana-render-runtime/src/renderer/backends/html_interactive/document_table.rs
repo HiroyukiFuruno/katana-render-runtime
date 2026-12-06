@@ -12,6 +12,10 @@ pub(in crate::renderer::backends::html_interactive) struct TableCell {
     pub(in crate::renderer::backends::html_interactive) children: Vec<HtmlDocumentNode>,
 }
 
+#[path = "document_table_grid.rs"]
+mod grid;
+pub(in crate::renderer::backends::html_interactive) use grid::{TableGrid, TablePlacement};
+
 #[derive(Debug, Clone, Copy)]
 pub(in crate::renderer::backends::html_interactive) struct TableElementIds {
     pub(in crate::renderer::backends::html_interactive) cell: u64,

@@ -15,6 +15,12 @@ impl PlatformFontStrategy for FontconfigFonts {
 
     #[cfg(target_os = "linux")]
     fn compatible_named_family(&self, requested: &str) -> Option<&'static str> {
+        if requested.eq_ignore_ascii_case("Helvetica") {
+            static FAMILY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+            return FAMILY
+                .get_or_init(|| fontconfig_matched_family("Helvetica"))
+                .as_deref();
+        }
         /* WHY: FontconfigのArial互換書体を日本語用の汎用書体より先に試し、明示された書体の優先順を保つ。 */
         requested
             .eq_ignore_ascii_case("Arial")
@@ -47,6 +53,18 @@ impl PlatformFontStrategy for FontconfigFonts {
             .eq_ignore_ascii_case("ja")
             .then_some("Noto Sans JP, Noto Sans CJK JP, sans-serif")
     }
+
+    #[cfg(target_os = "linux")]
+    fn html_layout_font_size(&self, size: f32) -> f32 {
+        /* WHY: SkiaのFreeTypeバックエンドは文字幅を求める前にサイズを26.6固定小数点へ変換する。 */
+        const FREETYPE_FRACTIONAL_UNITS: f32 = 64.0;
+        let quantized = (size * FREETYPE_FRACTIONAL_UNITS).trunc() / FREETYPE_FRACTIONAL_UNITS;
+        if quantized.is_finite() && quantized > 0.0 {
+            quantized
+        } else {
+            size
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -58,4 +76,13 @@ fn fontconfig_matched_family(pattern: &str) -> Option<String> {
     let name = String::from_utf8(output.stdout).ok()?;
     let name = name.trim();
     (output.status.success() && !name.is_empty()).then(|| name.to_owned())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn linux_html_layout_uses_freetype_fractional_font_sizes() {
+    let fonts = FontconfigFonts;
+    assert_eq!(fonts.html_layout_font_size(11.76), 11.75);
+    assert_eq!(fonts.html_layout_font_size(12.0), 12.0);
+    assert_eq!(fonts.html_layout_font_size(0.01), 0.01);
 }

@@ -1,7 +1,11 @@
 use super::helpers::{
-    accept_flow_result, container_height, horizontal_box_geometry, inline_container_width,
+    accept_flow_result, container_geometry, container_height, horizontal_box_geometry,
+    inline_container_width,
 };
-use super::{CssStyle, DetailsContext, HtmlBrowserViewport, HtmlDocumentNode, HtmlLayoutRenderer};
+use super::{
+    CssStyle, DetailsContext, HtmlBrowserViewport, HtmlDocumentNode, HtmlLayoutRenderer,
+    LayoutContext,
+};
 use std::collections::HashMap;
 
 #[test]
@@ -30,6 +34,120 @@ fn overflow_paint_without_an_element_owner_records_layout_error() {
     assert_eq!(
         renderer.layout_error.as_deref(),
         Some("overflow paint clip has no owner")
+    );
+}
+
+#[test]
+fn premeasured_auto_height_is_consumed_once_by_its_sticky_owner() {
+    let mut renderer = test_renderer();
+    let style = relative_style();
+    renderer.ownership.rendering_elements.push(11);
+    let layout = LayoutContext::new(0.0, 0.0, 100.0, &style, DetailsContext::NONE);
+    renderer.push_premeasured_auto_container_height(11, &[], layout, &style, 180.0);
+    let geometry = container_geometry(0.0, 0.0, 100.0, &style);
+
+    assert_eq!(
+        renderer
+            .resolve_container_containing_block(&[], &geometry, &style, DetailsContext::NONE)
+            .map(|block| block.height),
+        Some(180.0)
+    );
+    assert_eq!(
+        renderer
+            .resolve_container_containing_block(&[], &geometry, &style, DetailsContext::NONE)
+            .map(|block| block.height),
+        Some(0.0)
+    );
+
+    renderer.pop_premeasured_auto_container_height(11);
+    assert_eq!(renderer.ownership.rendering_elements.pop(), Some(11));
+}
+
+#[test]
+fn premeasured_auto_height_remains_scoped_across_nested_sticky_owners() {
+    let mut renderer = test_renderer();
+    let style = relative_style();
+    let outer_layout = LayoutContext::new(0.0, 0.0, 100.0, &style, DetailsContext::NONE);
+    renderer.ownership.rendering_elements.push(1);
+    renderer.push_premeasured_auto_container_height(1, &[], outer_layout, &style, 180.0);
+
+    let inner_layout = LayoutContext::new(0.0, 0.0, 40.0, &style, DetailsContext::NONE);
+    renderer.ownership.rendering_elements.push(2);
+    renderer.push_premeasured_auto_container_height(2, &[], inner_layout, &style, 40.0);
+    let inner_geometry = container_geometry(0.0, 0.0, 40.0, &style);
+    assert_eq!(
+        renderer
+            .resolve_container_containing_block(&[], &inner_geometry, &style, DetailsContext::NONE,)
+            .map(|block| block.height),
+        Some(40.0)
+    );
+    renderer.pop_premeasured_auto_container_height(2);
+    assert_eq!(renderer.ownership.rendering_elements.pop(), Some(2));
+
+    let outer_geometry = container_geometry(0.0, 0.0, 100.0, &style);
+    assert_eq!(
+        renderer
+            .resolve_container_containing_block(&[], &outer_geometry, &style, DetailsContext::NONE,)
+            .map(|block| block.height),
+        Some(180.0)
+    );
+    renderer.pop_premeasured_auto_container_height(1);
+    assert_eq!(renderer.ownership.rendering_elements.pop(), Some(1));
+}
+
+#[test]
+fn premeasured_auto_height_does_not_cross_owner_or_width_boundaries() {
+    let mut renderer = test_renderer();
+    let style = relative_style();
+    let layout = LayoutContext::new(0.0, 0.0, 100.0, &style, DetailsContext::NONE);
+    renderer.ownership.rendering_elements.push(1);
+    renderer.push_premeasured_auto_container_height(1, &[], layout, &style, 180.0);
+
+    renderer.ownership.rendering_elements.push(2);
+    let normal_flow_geometry = container_geometry(0.0, 0.0, 100.0, &style);
+    assert_containing_block_height(&mut renderer, &normal_flow_geometry, &style, 0.0);
+    assert_eq!(renderer.ownership.rendering_elements.pop(), Some(2));
+
+    let other_width = container_geometry(0.0, 0.0, 120.0, &style);
+    assert_containing_block_height(&mut renderer, &other_width, &style, 0.0);
+    let matching_width = container_geometry(0.0, 0.0, 100.0, &style);
+    assert_containing_block_height(&mut renderer, &matching_width, &style, 180.0);
+    renderer.pop_premeasured_auto_container_height(1);
+    assert_eq!(renderer.ownership.rendering_elements.pop(), Some(1));
+}
+
+fn test_renderer() -> HtmlLayoutRenderer {
+    const WIDTH: u32 = 320;
+    const HEIGHT: u32 = 240;
+    HtmlLayoutRenderer::new(
+        HtmlBrowserViewport {
+            width: WIDTH,
+            height: HEIGHT,
+            device_scale_factor: 1.0,
+        },
+        0.0,
+        &HashMap::new(),
+        None,
+    )
+}
+
+fn relative_style() -> CssStyle {
+    let mut style = CssStyle::browser_default();
+    style.apply("position", "relative");
+    style
+}
+
+fn assert_containing_block_height(
+    renderer: &mut HtmlLayoutRenderer,
+    geometry: &super::ContainerGeometry,
+    style: &CssStyle,
+    expected: f32,
+) {
+    assert_eq!(
+        renderer
+            .resolve_container_containing_block(&[], geometry, style, DetailsContext::NONE)
+            .map(|block| block.height),
+        Some(expected)
     );
 }
 
@@ -86,6 +204,16 @@ fn container_height_is_clamped_by_max_height() {
     style.max_height = Some(20.0);
 
     assert_eq!(container_height(100.0, 0.0, &style), 20.0);
+}
+
+#[test]
+fn container_height_keeps_the_minimum_when_maximum_is_smaller() {
+    let mut style = CssStyle::browser_default();
+    style.min_height = 80.0;
+    style.automatic_min_height = false;
+    style.max_height = Some(20.0);
+
+    assert_eq!(container_height(10.0, 0.0, &style), 80.0);
 }
 
 #[test]

@@ -36,6 +36,7 @@ RETAINED_REASONS = {
     "crc32fast": "same SDK and measurement dependency as the immutable reference",
     "flate2": "same SDK and PNG measurement dependency as the immutable reference",
     "smallvec": "same SDK and URL measurement dependency as the immutable reference",
+    "image-webp": "same image-decoding dependency as the immutable reference",
 }
 
 

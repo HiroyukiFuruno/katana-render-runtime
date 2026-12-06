@@ -313,6 +313,81 @@ class CapacityStateIntegrationTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "pinned file changed"):
             typed_producer.load_capacity_binding(self.root, prior_binding, prior_digest)
 
+    def test_isolated_catalog_binding_preserves_legacy_and_physical_identity(self) -> None:
+        initialized = self.run_initializer(CI="true", GITHUB_ACTIONS="true")
+        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+        legacy = self.root / "tmp/html-interaction-suite/krr.json"
+        legacy.parent.mkdir()
+        legacy.write_bytes(b"protected legacy")
+        legacy_before = (legacy.stat().st_ino, legacy.read_bytes())
+        catalog = self.root / "tmp/html-performance-stage90/run-1"
+        report = catalog / "interaction/krr.json"
+        report.parent.mkdir(parents=True)
+        report.write_bytes(b"isolated interaction")
+        directory = catalog / "capacity"
+
+        digest = write_html_performance_binding(
+            str(self.root), report, directory=directory, catalog_root=catalog
+        )
+
+        self.assertEqual((legacy.stat().st_ino, legacy.read_bytes()), legacy_before)
+        self.assert_physical_interaction_record(report, directory / "protected-refs.json")
+        self.assert_binding_roundtrip(report, directory / "binding.json",
+                                      directory / "protected-refs.json", digest)
+        replacement = report.with_name("replacement.json")
+        replacement.write_bytes(report.read_bytes())
+        replacement.replace(report)
+        with self.assertRaisesRegex(RuntimeError, "physical|identity|changed"):
+            typed_producer.load_capacity_binding(self.root, directory / "binding.json", digest)
+
+    def test_isolated_catalog_requires_exact_opted_in_run_and_path(self) -> None:
+        initialized = self.run_initializer(CI="true", GITHUB_ACTIONS="true")
+        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+        stage = self.root / "tmp/html-performance-stage90"
+        catalog = stage / "run-1"
+        report = catalog / "interaction/krr.json"
+        report.parent.mkdir(parents=True)
+        report.write_bytes(b"interaction")
+        cases = [
+            (report, None),
+            (report, stage / "run-2"),
+            (catalog / "interaction/other.json", catalog),
+            (report, stage),
+            (report, stage / "nested/run-1"),
+            (stage / "run-1/../run-1/interaction/krr.json", catalog),
+        ]
+        for candidate, requested_catalog in cases:
+            with self.subTest(candidate=candidate, catalog=requested_catalog):
+                with self.assertRaises((RuntimeError, OSError)):
+                    write_html_performance_binding(
+                        str(self.root), candidate, catalog_root=requested_catalog
+                    )
+        self.assertFalse((self.root / "tmp/html-performance-capacity").exists())
+
+    def test_isolated_catalog_rejects_symlinks_at_each_report_component(self) -> None:
+        initialized = self.run_initializer(CI="true", GITHUB_ACTIONS="true")
+        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+        stage = self.root / "tmp/html-performance-stage90"
+        stage.mkdir()
+        real = self.root / "tmp/real-catalog"
+        (real / "interaction").mkdir(parents=True)
+        (real / "interaction/krr.json").write_bytes(b"interaction")
+        linked_run = stage / "linked-run"
+        linked_run.symlink_to(real, target_is_directory=True)
+        linked_parent = stage / "linked-parent"
+        linked_parent.mkdir()
+        (linked_parent / "interaction").symlink_to(real / "interaction", target_is_directory=True)
+        linked_file = stage / "linked-file"
+        (linked_file / "interaction").mkdir(parents=True)
+        (linked_file / "interaction/krr.json").symlink_to(real / "interaction/krr.json")
+        for catalog in (linked_run, linked_parent, linked_file):
+            with self.subTest(catalog=catalog):
+                with self.assertRaises((RuntimeError, OSError)):
+                    write_html_performance_binding(
+                        str(self.root), catalog / "interaction/krr.json", catalog_root=catalog
+                    )
+        self.assertFalse((self.root / "tmp/html-performance-capacity").exists())
+
     def write_recipe_python_shim(
         self, launcher: Path, script: Path, initializer_exit: int = 0
     ) -> None:

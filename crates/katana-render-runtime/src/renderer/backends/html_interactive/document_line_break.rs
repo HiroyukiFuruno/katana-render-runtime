@@ -2,7 +2,7 @@ use unicode_linebreak::{BreakClass, break_property, linebreaks};
 
 pub(in super::super) fn css_auto_linebreak_ends(text: &str) -> Vec<usize> {
     if !text.chars().any(is_conditional_japanese_starter) {
-        return suppress_slash_letter_breaks(text, linebreaks(text).map(|(end, _)| end).collect());
+        return css_break_opportunities(text, linebreaks(text).map(|(end, _)| end).collect());
     }
     /* WHY: Chromeのauto改行ではCJをIDとして扱い、他の禁則・結合制御は維持する。 */
     let mut normalized = String::with_capacity(text.len());
@@ -23,7 +23,25 @@ pub(in super::super) fn css_auto_linebreak_ends(text: &str) -> Vec<usize> {
                 .map(|index| offsets[index].1)
         })
         .collect();
-    suppress_slash_letter_breaks(text, ends)
+    css_break_opportunities(text, ends)
+}
+
+fn css_break_opportunities(text: &str, ends: Vec<usize>) -> Vec<usize> {
+    let mut ends = suppress_slash_letter_breaks(text, ends);
+    /* WHY: Chromeは数字に挟まれたASCIIハイフンの直後で折り返せる。 */
+    const HYPHEN_CONTEXT_BYTES: usize = 3;
+    for (index, neighbors) in text.as_bytes().windows(HYPHEN_CONTEXT_BYTES).enumerate() {
+        if let [left, b'-', right] = neighbors
+            && left.is_ascii_digit()
+            && right.is_ascii_digit()
+        {
+            let end = index + 2;
+            if let Err(position) = ends.binary_search(&end) {
+                ends.insert(position, end);
+            }
+        }
+    }
+    ends
 }
 
 pub(super) fn suppress_slash_letter_breaks(text: &str, ends: Vec<usize>) -> Vec<usize> {

@@ -4784,7 +4784,10 @@ def main() -> None:
         from initialize_ci_capacity_state import write_html_performance_binding
 
         directory = destination.parent / "capacity"
-        checksum = write_html_performance_binding(str(repo), args.interaction_report, directory=directory)
+        catalog_root = catalog_plan.parent.parent if catalog_plan is not None else None
+        checksum = write_html_performance_binding(
+            str(repo), args.interaction_report, directory=directory, catalog_root=catalog_root,
+        )
         return directory / "binding.json", checksum, catalog_plan
     output = (retained_runs.managed_output(repo, baseline=args.retention_baseline)
               if managed else nullcontext(unmanaged_output))

@@ -106,7 +106,7 @@ fn japanese_system_font_advance_matches_chrome_dom() -> Result<(), String> {
     let text = "検索結果は通信環境や蔵書の更新状況によって表示順が変わる場合があり";
     let width = super::super::shaped_text_width(text, family, 16.0, 400, false, 0.0, None)
         .ok_or_else(|| "missing shaped font advance".to_string())?;
-    assert!((width - 527.531_25).abs() <= 1.0 / 64.0, "width {width}");
+    assert!((width - 526.093_75).abs() <= 1.0 / 64.0, "width {width}");
     Ok(())
 }
 

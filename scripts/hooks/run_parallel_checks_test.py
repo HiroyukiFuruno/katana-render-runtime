@@ -34,6 +34,7 @@ EXPECTED_AUTHORITY_PATHS = frozenset(
         "scripts/html/moon-quality-inputs.ts",
         "scripts/html/harness-contract-policy.json",
         "scripts/hooks/run_parallel_checks.py",
+        "scripts/hooks/full_check_admission.py",
         "scripts/release/native_coverage_local_aggregate.py",
         "scripts/release/native_coverage_local_anchor.py",
         "scripts/release/native_coverage_local_context.py",
@@ -83,6 +84,7 @@ class MoonBridgeTest(unittest.TestCase):
         head_values: list[str] | None = None,
         duplicate_preflight: bool = False,
         lock_contention: bool = False,
+        preflight_error: bool = False,
     ) -> tuple[
         int,
         list[tuple[list[str], dict[str, object]]],
@@ -174,6 +176,20 @@ class MoonBridgeTest(unittest.TestCase):
                         )
                     )
                 stack.enter_context(mock.patch("subprocess.run", side_effect=fake_run))
+                preflight_result = subprocess.CompletedProcess(
+                    ["bun", "scripts/html/harness-contract-cli.ts"],
+                    preflight_return,
+                    stdout=preflight_text,
+                    stderr="",
+                )
+                self.run_preflight = stack.enter_context(
+                    mock.patch.object(
+                        bridge,
+                        "run_preflight",
+                        side_effect=ReviewError("admission rejected") if preflight_error else None,
+                        return_value=preflight_result,
+                    )
+                )
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     result = run_checks(4)
             return result, calls, received_request, calls
@@ -181,7 +197,7 @@ class MoonBridgeTest(unittest.TestCase):
     def test_runs_fixed_moon_command_and_consumes_bound_verification_proof(self) -> None:
         result, calls, request, actual_calls = self.run_isolated()
         self.assertEqual(result, 0)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
         self.assertIsNotNone(request)
         assert request is not None
         self.assertEqual(
@@ -208,9 +224,8 @@ class MoonBridgeTest(unittest.TestCase):
         for key in ("startedNs", "finishedNs", "reportMtimeNs"):
             self.assertIsInstance(request[key], str)
             self.assertTrue(str(request[key]).isdecimal())
-        self.assertEqual(actual_calls[0][0], ["bun", "scripts/html/harness-contract-cli.ts"])
         self.assertEqual(
-            actual_calls[1][0],
+            actual_calls[0][0],
             [
                 "bun",
                 "run",
@@ -224,23 +239,30 @@ class MoonBridgeTest(unittest.TestCase):
                 "--no-actions",
             ],
         )
-        self.assertEqual(actual_calls[2][0], bridge.VERIFY_COMMAND)
+        self.assertEqual(actual_calls[1][0], bridge.VERIFY_COMMAND)
         self.assertFalse(actual_calls[0][1]["shell"])
         self.assertFalse(actual_calls[1][1]["shell"])
-        self.assertFalse(actual_calls[2][1]["shell"])
+        self.run_preflight.assert_called_once_with(ROOT)
 
     def test_preflight_nonzero_code_stops_before_moon(self) -> None:
         result, calls, request, actual_calls = self.run_isolated(preflight_return=37)
         self.assertEqual(result, 37)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 0)
         self.assertIsNone(request)
-        self.assertEqual(actual_calls[0][0], ["bun", "scripts/html/harness-contract-cli.ts"])
+        self.assertEqual(actual_calls, [])
 
     def test_preflight_duplicate_json_is_rejected_before_moon(self) -> None:
         result, calls, request, _ = self.run_isolated(duplicate_preflight=True)
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 0)
         self.assertIsNone(request)
+
+    def test_admission_rejection_stops_before_moon(self) -> None:
+        result, calls, request, actual_calls = self.run_isolated(preflight_error=True)
+        self.assertEqual(result, 1)
+        self.assertEqual(len(calls), 0)
+        self.assertIsNone(request)
+        self.assertEqual(actual_calls, [])
 
     def test_runner_requires_repository_root_working_directory(self) -> None:
         with (
@@ -257,7 +279,7 @@ class MoonBridgeTest(unittest.TestCase):
         wrong[next(iter(wrong))] = "0" * 64
         result, calls, _request, _ = self.run_isolated(authority_hashes=[wrong])
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 0)
 
     def test_current_typescript_preflight_authority_registry_is_consumed_exactly(self) -> None:
         producer_expression = (
@@ -279,7 +301,7 @@ class MoonBridgeTest(unittest.TestCase):
         )
         result, calls, request, _ = self.run_isolated(preflight_text=preflight.stdout)
         self.assertEqual(result, 0)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
         self.assertIsNotNone(request)
 
     def test_authority_registry_rejects_duplicate_empty_and_unsafe_inputs(self) -> None:
@@ -300,14 +322,14 @@ class MoonBridgeTest(unittest.TestCase):
     def test_moon_nonzero_exit_is_forwarded_without_verification(self) -> None:
         result, calls, request, actual_calls = self.run_isolated(moon_return=23)
         self.assertEqual(result, 23)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertIsNone(request)
-        self.assertEqual(actual_calls[1][0][-1], "--no-actions")
+        self.assertEqual(actual_calls[0][0][-1], "--no-actions")
 
     def test_missing_report_is_rejected_after_zero_exit(self) -> None:
         result, calls, request, _ = self.run_isolated(report_text=None)
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertIsNone(request)
 
     def test_malformed_and_duplicate_report_json_are_rejected(self) -> None:
@@ -315,7 +337,7 @@ class MoonBridgeTest(unittest.TestCase):
             with self.subTest(report_text=report_text):
                 result, calls, request, _ = self.run_isolated(report_text=report_text)
                 self.assertEqual(result, 1)
-                self.assertEqual(len(calls), 2)
+                self.assertEqual(len(calls), 1)
                 self.assertIsNone(request)
 
     def test_unchanged_old_success_report_is_rejected(self) -> None:
@@ -325,13 +347,13 @@ class MoonBridgeTest(unittest.TestCase):
             prior_report=old_report,
         )
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertIsNone(request)
 
     def test_verifier_nonzero_and_mismatched_proof_are_not_success(self) -> None:
         failed, calls, _request, _ = self.run_isolated(verifier_return=31)
         self.assertEqual(failed, 31)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
 
         wrong_proof = json.dumps(
             {
@@ -347,7 +369,7 @@ class MoonBridgeTest(unittest.TestCase):
         )
         result, calls, _request, _ = self.run_isolated(verifier_stdout=wrong_proof)
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
 
         input_sha256 = bridge._authority_sha256(ROOT)
         request: dict[str, object] = {
@@ -377,25 +399,25 @@ class MoonBridgeTest(unittest.TestCase):
         changed[next(iter(current))] = "0" * 64
         result, calls, request, _ = self.run_isolated(authority_hashes=[current, changed])
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertIsNone(request)
 
         result, calls, request, _ = self.run_isolated(
             authority_hashes=[current, current, current, changed]
         )
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
         self.assertIsNotNone(request)
 
         result, calls, request, _ = self.run_isolated(head_values=[HEAD, "b" * 40])
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 1)
         self.assertIsNone(request)
 
     def test_lock_contention_prevents_moon_start(self) -> None:
         result, calls, request, _ = self.run_isolated(lock_contention=True)
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 0)
         self.assertIsNone(request)
 
     def test_r22_interrupted_report_excerpt_requires_verifier_rejection(self) -> None:
@@ -429,7 +451,7 @@ class MoonBridgeTest(unittest.TestCase):
             verifier_return=1,
         )
         self.assertEqual(result, 1)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 2)
         self.assertIsNotNone(request)
         assert request is not None
         self.assertIn('"status": "interrupted"', str(request["reportText"]))

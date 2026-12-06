@@ -84,11 +84,13 @@ class ToolFingerprintInputsTest(unittest.TestCase):
               patch.object(tempfile, "gettempdir", return_value=str(self.home))):
             before = inputs.collect_quality_inputs(self.root, environment)
             self.assertNotIn("private-value", before)
-            for scope in ("run-one", "run-two"):
-                with self.subTest(cleanup_scope=scope):
-                    self.assertEqual(before, inputs.collect_quality_inputs(
-                        self.root, {**environment, "WORKSPACE_RUST_CLEANUP_SCOPE": scope}))
+            for name in ("WORKSPACE_RUST_CLEANUP_SCOPE", "CODEX_TOOL_CALL_ID"):
+                for scope in ("run-one", "run-two"):
+                    with self.subTest(metadata=name, scope=scope):
+                        self.assertEqual(before, inputs.collect_quality_inputs(
+                            self.root, {**environment, name: scope}))
             for change in ({"WORKSPACE_RUST_CLEANUP_SCOPE_OTHER": "run-one"},
+                           {"CODEX_TOOL_CALL_ID_OTHER": "run-one"},
                            {"CARGO_CAPACITY_PROTECTED_REFS": "protected"}):
                 with self.subTest(changed_key=next(iter(change))):
                     self.assertNotEqual(before, inputs.collect_quality_inputs(self.root, {**environment, **change}))

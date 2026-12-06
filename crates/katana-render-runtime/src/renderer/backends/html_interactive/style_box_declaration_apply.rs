@@ -116,13 +116,16 @@ impl CssStyle {
     }
 
     fn apply_border_radius(&mut self, value: &str) {
-        self.border_radius = CssLength::parse(
+        let Some(radius) = CssLength::parse(
             value,
             self.font_size,
             self.viewport_width,
             self.viewport_height,
-        )
-        .unwrap_or(self.border_radius);
+        ) else {
+            return;
+        };
+        self.border_radius = radius;
+        self.explicit_border_radius = true;
     }
 
     fn apply_border_widths(&mut self, value: &str) {
@@ -135,6 +138,7 @@ impl CssStyle {
         ) else {
             return;
         };
+        self.border_width_explicit = true;
         self.border_width = top;
         self.border_top_width = None;
         self.border_right_width = (right != top).then_some(right);
@@ -235,6 +239,7 @@ mod tests {
         style.apply_border_side_width("border-top-width", "9px");
 
         assert_eq!(style.border_top_width, Some(9.0));
+        assert!(!style.border_width_explicit);
 
         style.apply_border_side_width("width", "12px");
         assert_eq!(style.border_top_width, Some(9.0));

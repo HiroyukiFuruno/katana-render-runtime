@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { assertFeatureResultReportsComplete, loadFeatureCatalog } from "./feature-catalog";
 import { parseSuiteOptions } from "./fidelity-suite";
-import { assertInterimFeatureResultReportsComplete } from "./interim-feature-results";
+import {
+  assertInterimFeatureResultReportsComplete,
+  assertRelease95FeatureResultReportsComplete,
+} from "./interim-feature-results";
 
 test("integrated suite defaults to final99 and requires explicit immutable interim90", () => {
   expect(parseSuiteOptions(["--binary", "unused"]).minScore).toBe(99);
@@ -15,6 +18,54 @@ test("integrated suite defaults to final99 and requires explicit immutable inter
   expect(() =>
     parseSuiteOptions(["--binary", "unused", "--phase", "interim", "--min-score", "99"]),
   ).toThrow(/interim.*90/);
+  expect(
+    parseSuiteOptions(["--binary", "unused", "--phase", "release95", "--min-score", "95"]).phase,
+  ).toBe("release95");
+  expect(() =>
+    parseSuiteOptions(["--binary", "unused", "--phase", "release95", "--min-score", "99"]),
+  ).toThrow(/release95.*95/);
+});
+
+test("release95 consumer requires its explicit phase envelope", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "release95-control-"));
+  const catalog = loadFeatureCatalog();
+  const result = (entry: (typeof catalog.visualAspects)[number]) => ({
+    caseId: entry.id,
+    status: "passed",
+    features: Object.fromEntries(entry.features.map((feature) => [feature, "passed"])),
+  });
+  const visualPath = path.join(directory, "visual.json");
+  const scriptPath = path.join(directory, "script.json");
+  try {
+    fs.writeFileSync(
+      visualPath,
+      JSON.stringify({
+        phase: "release95",
+        threshold: 95,
+        results: catalog.visualAspects.map(result),
+      }),
+    );
+    fs.writeFileSync(
+      scriptPath,
+      JSON.stringify({
+        phase: "release95",
+        threshold: 95,
+        results: catalog.scriptCases.map(result),
+      }),
+    );
+    expect(() =>
+      assertRelease95FeatureResultReportsComplete(catalog, visualPath, scriptPath),
+    ).not.toThrow();
+    fs.writeFileSync(
+      scriptPath,
+      JSON.stringify({ phase: "interim", threshold: 90, results: catalog.scriptCases.map(result) }),
+    );
+    expect(() =>
+      assertRelease95FeatureResultReportsComplete(catalog, visualPath, scriptPath),
+    ).toThrow(/release95.*95/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("interim consumer preserves full catalog coverage and final refuses interim evidence", () => {

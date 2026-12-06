@@ -1,7 +1,9 @@
 use super::session_interaction::discarded_runtime_error;
 use super::{HtmlNodeIds, StaticHtmlRuntimeSession};
 use crate::private_v8 as v8;
+#[cfg(test)]
 use crate::renderer::backends::html_document::HtmlDocumentNode;
+use crate::renderer::backends::html_document::InteractiveDocumentProjection;
 use crate::renderer::backends::html_runtime::types::HtmlRuntimeError;
 use std::collections::HashSet;
 
@@ -50,6 +52,7 @@ impl StaticHtmlRuntimeSession {
         self.interactive_nodes_at_width_with_focus(viewport_width, &no_nodes, &no_nodes, &no_nodes)
     }
 
+    #[cfg(test)]
     pub(in crate::renderer::backends) fn interactive_nodes_at_width_with_focus(
         &self,
         viewport_width: f32,
@@ -61,6 +64,25 @@ impl StaticHtmlRuntimeSession {
             .dom_document()?
             .borrow()
             .interactive_nodes_with_styles_at_width_and_focus(
+                &self.external_stylesheets,
+                viewport_width,
+                hovered_nodes,
+                focused_nodes,
+                focus_visible_nodes,
+            ))
+    }
+
+    pub(in crate::renderer::backends) fn interactive_projection_at_width_with_focus(
+        &self,
+        viewport_width: f32,
+        hovered_nodes: &HtmlNodeIds,
+        focused_nodes: &HtmlNodeIds,
+        focus_visible_nodes: &HtmlNodeIds,
+    ) -> Result<InteractiveDocumentProjection, HtmlRuntimeError> {
+        Ok(self
+            .dom_document()?
+            .borrow()
+            .interactive_projection_with_styles_at_width_and_focus(
                 &self.external_stylesheets,
                 viewport_width,
                 hovered_nodes,

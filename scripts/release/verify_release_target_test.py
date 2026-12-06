@@ -28,6 +28,7 @@ REQUIRED_CANDIDATE_ANCESTORS = (
 REJECTED_STALE_V0424_VALIDATION_SNAPSHOT = "536658729364519837b50b10e1fb2ad8139ced1e"
 REJECTED_V0424_VALIDATION_SNAPSHOT = "db20e187c39e56589dadb2356da150bd3e820987"
 PUBLISHED_V0423_SNAPSHOT = "8654789f69d24401b8ae67036db1cdb3e7f4294e"
+PUBLISHED_V0424_SNAPSHOT = "8869e4d4b194368ff1224fb70874f577fc455e0d"
 PUBLISHED_V0422_SNAPSHOT = "185d056de67282a4056729296e57c164a6a343d6"
 PUBLISHED_V0422_RELEASE_BASE = "7f984d16400fe3e097a3380dd7641d78c5852352"
 PUBLISHED_V0422_RELEASE_MANIFEST = "1ddeddc37c0735a7278755f26f8985aee9176fc978b437766d57be7d0e342d9e"
@@ -172,46 +173,46 @@ class VerifyReleaseTargetTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), PUBLISHED_V0422_RELEASE_MANIFEST)
 
-    def test_accepts_v0424_after_published_v0423(self) -> None:
-        result = self.run_check("v0.4.24", "v0.4.23")
+    def test_accepts_v0425_after_published_v0424(self) -> None:
+        result = self.run_check("v0.4.25", "v0.4.24")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_current_release_validation_snapshot_passes_release_content_contract(self) -> None:
         result = self.run_check(
-            "v0.4.24", "v0.4.23", VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
+            "v0.4.25", "v0.4.24", VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_allows_idempotent_retry_after_v0424(self) -> None:
-        result = self.run_check("v0.4.24", "v0.4.24")
+    def test_allows_idempotent_retry_after_v0425(self) -> None:
+        result = self.run_check("v0.4.25", "v0.4.25")
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_rejects_v0424_before_v0423_is_published(self) -> None:
-        result = self.run_check("v0.4.24", "v0.4.22")
-        self.assertNotEqual(result.returncode, 0)
-
-    def test_rejects_skipped_target(self) -> None:
+    def test_rejects_v0425_before_v0424_is_published(self) -> None:
         result = self.run_check("v0.4.25", "v0.4.23")
         self.assertNotEqual(result.returncode, 0)
 
-    def test_rejects_old_target(self) -> None:
-        result = self.run_check("v0.4.23", "v0.4.23")
+    def test_rejects_skipped_target(self) -> None:
+        result = self.run_check("v0.4.26", "v0.4.24")
         self.assertNotEqual(result.returncode, 0)
 
-    def test_rejects_published_v0423_as_a_fake_v0424_candidate(self) -> None:
+    def test_rejects_old_target(self) -> None:
+        result = self.run_check("v0.4.24", "v0.4.24")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_published_v0424_as_a_fake_v0425_candidate(self) -> None:
         result = self.run_check(
-            "v0.4.24", "v0.4.23", PUBLISHED_V0423_SNAPSHOT
+            "v0.4.25", "v0.4.24", PUBLISHED_V0424_SNAPSHOT
         )
         self.assertNotEqual(result.returncode, 0)
 
-    def test_rejects_the_old_v0424_release_validation_snapshot(self) -> None:
+    def test_rejects_the_old_v0425_release_validation_snapshot(self) -> None:
         result = self.run_check(
-            "v0.4.24", "v0.4.23", REJECTED_V0424_VALIDATION_SNAPSHOT
+            "v0.4.25", "v0.4.24", REJECTED_V0424_VALIDATION_SNAPSHOT
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("required release candidate ancestor", result.stderr)
 
-    def test_rejects_stale_v0424_validation_snapshot_missing_later_pins(self) -> None:
+    def test_rejects_stale_v0425_validation_snapshot_missing_later_pins(self) -> None:
         for snapshot in (
             REJECTED_STALE_V0424_VALIDATION_SNAPSHOT,
             "c5215a281321a00a8a9059c7e9fa36c10aa54c3d",
@@ -234,14 +235,14 @@ class VerifyReleaseTargetTests(unittest.TestCase):
             "fab7a614e607b2e6d57b5c0ea8c650faf6730d44",
         ):
             with self.subTest(snapshot=snapshot):
-                result = self.run_check("v0.4.24", "v0.4.23", snapshot)
+                result = self.run_check("v0.4.25", "v0.4.24", snapshot)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("required release candidate ancestor", result.stderr)
 
-    def test_rejects_head_missing_a_v0424_candidate_ancestor(self) -> None:
+    def test_rejects_head_missing_a_v0425_candidate_ancestor(self) -> None:
         for commit in REQUIRED_CANDIDATE_ANCESTORS:
             parent = self.source_git("rev-parse", f"{commit}^")
-            result = self.run_check("v0.4.24", "v0.4.23", parent)
+            result = self.run_check("v0.4.25", "v0.4.24", parent)
             self.assertNotEqual(result.returncode, 0, commit)
 
     def test_missing_required_commits_uses_git_reachability_and_preserves_order(self) -> None:
@@ -352,7 +353,7 @@ class VerifyReleaseTargetTests(unittest.TestCase):
                     required_commit,
                 )
 
-            result = self.run_check("v0.4.24", "v0.4.23", "manifest-mismatch", repository)
+            result = self.run_check("v0.4.25", "v0.4.24", "manifest-mismatch", repository)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("required release content manifest", result.stderr)
 
@@ -362,7 +363,7 @@ class VerifyReleaseTargetTests(unittest.TestCase):
                 sys.executable,
                 str(SCRIPT),
                 "--target-version",
-                "v0.4.24",
+                "v0.4.25",
                 "--head-ref",
                 "HEAD",
                 "--print-release-manifest",
@@ -425,14 +426,14 @@ class VerifyReleaseTargetTests(unittest.TestCase):
 
     def test_rejects_release_candidate_before_the_pr_default_base(self) -> None:
         parent = self.source_git("rev-parse", f"{REQUIRED_CANDIDATE_ANCESTORS[0]}^")
-        result = self.run_check("v0.4.24", "v0.4.23", parent)
+        result = self.run_check("v0.4.25", "v0.4.24", parent)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(REQUIRED_CANDIDATE_ANCESTORS[0], result.stderr)
 
     def test_rejects_head_missing_current_release_candidate_ancestor(self) -> None:
         required_commit = REQUIRED_RELEASE_COMMITS[0]
         parent = self.source_git("rev-parse", f"{required_commit}^")
-        result = self.run_check("v0.4.24", "v0.4.23", parent)
+        result = self.run_check("v0.4.25", "v0.4.24", parent)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(required_commit, result.stderr)
 
@@ -566,7 +567,7 @@ class VerifyReleaseTargetTests(unittest.TestCase):
                 )
 
                 rejected_squash = self.run_check(
-                    "v0.4.24", "v0.4.23", "HEAD", fresh_repository
+                    "v0.4.25", "v0.4.24", "HEAD", fresh_repository
                 )
                 self.assertNotEqual(rejected_squash.returncode, 0)
                 self.assertIn(REQUIRED_RELEASE_COMMITS[0], rejected_squash.stderr)
@@ -580,7 +581,7 @@ class VerifyReleaseTargetTests(unittest.TestCase):
                     "release tree without the reviewed default base",
                 )
                 git("branch", "-f", "invalid", invalid_squash)
-                rejected = self.run_check("v0.4.24", "v0.4.23", "invalid", repository)
+                rejected = self.run_check("v0.4.25", "v0.4.24", "invalid", repository)
                 self.assertNotEqual(rejected.returncode, 0)
                 self.assertIn(REQUIRED_CANDIDATE_ANCESTORS[0], rejected.stderr)
 
@@ -613,7 +614,7 @@ class VerifyReleaseTargetTests(unittest.TestCase):
                         required_commit,
                     )
                 rejected_manifest = self.run_check(
-                    "v0.4.24", "v0.4.23", "arbitrary-tree", repository
+                    "v0.4.25", "v0.4.24", "arbitrary-tree", repository
                 )
                 self.assertNotEqual(rejected_manifest.returncode, 0)
                 self.assertIn("required release content manifest", rejected_manifest.stderr)

@@ -4,7 +4,19 @@ use super::COLLAPSED_BORDER_SHARE;
 #[cfg(test)]
 pub(super) use super::cell::table_cell_height;
 pub(super) use super::cell::{table_cell_horizontal_inset, table_cell_style};
-use super::{CssStyle, TableCell};
+use super::{CssStyle, TableCell, TableGrid};
+
+pub(super) fn table_track_extent(
+    tracks: &[f32],
+    start: usize,
+    span: usize,
+    style: &CssStyle,
+) -> f32 {
+    let start = start.min(tracks.len());
+    let end = start.saturating_add(span).min(tracks.len());
+    tracks[start..end].iter().sum::<f32>()
+        + (end - start).saturating_sub(1) as f32 * super::table_border_spacing(style)
+}
 
 #[path = "layout_table_columns.rs"]
 mod columns;
@@ -71,19 +83,21 @@ pub(super) fn table_horizontal_edges(rows: &[Vec<TableCell>], style: &CssStyle) 
 
 pub(super) fn table_geometry(
     rows: &[Vec<TableCell>],
+    grid: &TableGrid,
     width: f32,
     style: &CssStyle,
 ) -> (f32, f32, Vec<f32>) {
     let (left, right) = table_horizontal_edges(rows, style);
-    let columns = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
+    let columns = grid.columns;
     let available =
         (width - left - right - super::table_border_spacing(style) * (columns + 1) as f32)
-            .max(super::MIN_LAYOUT_WIDTH);
-    (
-        left,
-        right,
-        TableColumnWidths::resolve(rows, columns, available, style),
-    )
+            .max(MIN_LAYOUT_WIDTH);
+    let widths = if grid.has_spans() {
+        TableColumnWidths::resolve_grid(rows, grid, available, style)
+    } else {
+        TableColumnWidths::resolve(rows, columns, available, style)
+    };
+    (left, right, widths)
 }
 
 pub(super) fn table_cell_paint_bounds(
@@ -124,4 +138,19 @@ pub(super) fn row_bottom_border(row: &[TableCell], row_index: usize, style: &Css
     row.iter()
         .map(|cell| table_cell_style(cell, row_index, style).border_bottom_width())
         .fold(0.0, f32::max)
+}
+
+pub(super) fn table_render_geometry(
+    rows: &[Vec<TableCell>],
+    x: f32,
+    width: f32,
+    style: &CssStyle,
+) -> (f32, f32, TableGrid, f32, Vec<f32>) {
+    let table_x = x + style.margin_left;
+    let width =
+        (style.explicit_width(width).unwrap_or(width) - style.margin_left - style.margin_right)
+            .max(MIN_LAYOUT_WIDTH);
+    let grid = TableGrid::from_rows(rows);
+    let (left_border, _right_border, column_widths) = table_geometry(rows, &grid, width, style);
+    (table_x, width, grid, left_border, column_widths)
 }

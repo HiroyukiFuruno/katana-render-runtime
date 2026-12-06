@@ -867,22 +867,16 @@ test.describe("paint projection evaluates actual candidate pixels", () => {
     ) {
       throw new Error("Paint projection fixture did not produce every expected raster");
     }
-    const identityServer = await chromium.launchServer({ headless: true });
-    try {
-      const spawnedExecutable = identityServer.process().spawnfile;
-      if (spawnedExecutable === undefined || !path.isAbsolute(spawnedExecutable)) {
-        throw new Error("Launched Chromium process executable path is unavailable");
-      }
-      const actualExecutable = fs.realpathSync(spawnedExecutable);
-      expect(projected.browserExecutablePath).toBe(actualExecutable);
-      expect(neutral.browserExecutablePath).toBe(actualExecutable);
-      expect(projected.browserExecutableSha256).toBe(fileSha256(actualExecutable));
-      expect(neutral.browserExecutableSha256).toBe(fileSha256(actualExecutable));
-    } finally {
-      await identityServer.close();
-    }
     observation = {
       fixture,
+      projectedBrowser: {
+        path: projected.browserExecutablePath,
+        sha256: projected.browserExecutableSha256,
+      },
+      neutralBrowser: {
+        path: neutral.browserExecutablePath,
+        sha256: neutral.browserExecutableSha256,
+      },
       projectedReferencePngPath: projectedRecord.projectedReferencePngPath,
       neutralOfficialPngPath: neutralOfficial.neutralPngPath,
       neutralCandidatePngPath: neutralCandidate.neutralPngPath,
@@ -890,6 +884,25 @@ test.describe("paint projection evaluates actual candidate pixels", () => {
       projectedDirectory: path.join(fixtureRoot, "projected"),
       neutralDirectory: path.join(fixtureRoot, "neutral"),
     };
+  });
+
+  test("raster batches use the launched Chromium executable", async () => {
+    const { projectedBrowser, neutralBrowser } = requirePaintProjectionObservation(observation);
+    const identityServer = await chromium.launchServer({ headless: true });
+    try {
+      const spawnedExecutable = identityServer.process().spawnfile;
+      if (spawnedExecutable === undefined || !path.isAbsolute(spawnedExecutable)) {
+        throw new Error("Launched Chromium process executable path is unavailable");
+      }
+      const actualExecutable = fs.realpathSync(spawnedExecutable);
+      const actualSha256 = fileSha256(actualExecutable);
+      expect(projectedBrowser.path).toBe(actualExecutable);
+      expect(neutralBrowser.path).toBe(actualExecutable);
+      expect(projectedBrowser.sha256).toBe(actualSha256);
+      expect(neutralBrowser.sha256).toBe(actualSha256);
+    } finally {
+      await identityServer.close();
+    }
   });
 
   test.afterAll(async () => {
@@ -1052,6 +1065,8 @@ function createNativeShapeBridgeFixture(fixture: PaintProjectionFixture): {
 
 interface PaintProjectionObservation {
   fixture: PaintProjectionFixture;
+  projectedBrowser: { path: string; sha256: string };
+  neutralBrowser: { path: string; sha256: string };
   projectedReferencePngPath: string;
   neutralOfficialPngPath: string;
   neutralCandidatePngPath: string;

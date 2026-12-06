@@ -1,13 +1,19 @@
+use super::select_background::CssSelectBackground;
 use super::text_spacing_trim::CssTextSpacingTrim;
+use super::{CssOutline, CssTextFlow};
 use taffy::style::{AlignItems, Display, FlexDirection, FlexWrap, JustifyContent};
 
 #[path = "style_border_style.rs"]
 mod border_style;
 pub(in crate::renderer::backends::html_interactive) use border_style::CssBorderStyle;
+#[path = "style_float.rs"]
+mod float;
+pub(in crate::renderer::backends::html_interactive) use float::CssFloat;
 #[path = "style_value_types.rs"]
 mod value_types;
 pub(in crate::renderer::backends::html_interactive) use value_types::{
-    CssGridTrack, CssGridTrackBreadth, CssLength, CssTextTransform, CssWhiteSpace,
+    CssGridTrack, CssGridTrackBreadth, CssLength, CssTextTransform, CssTextWrapProvenance,
+    CssWhiteSpace,
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -70,18 +76,12 @@ pub(in crate::renderer::backends::html_interactive) enum CssPosition {
     Sticky,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(in crate::renderer::backends::html_interactive) enum CssFloat {
-    #[default]
-    None,
-    Left,
-    Right,
-}
-
 #[derive(Debug, Clone, Default)]
 pub(in crate::renderer::backends::html_interactive) struct CssStyle {
+    pub(in crate::renderer::backends::html_interactive) outline: Option<CssOutline>,
     pub(in crate::renderer::backends::html_interactive) color: String,
     pub(in crate::renderer::backends::html_interactive) background: Option<String>,
+    pub(in crate::renderer::backends::html_interactive) select_background: CssSelectBackground,
     pub(in crate::renderer::backends::html_interactive) box_shadow: Option<CssBoxShadow>,
     pub(in crate::renderer::backends::html_interactive) opacity: f32,
     pub(in crate::renderer::backends::html_interactive) border: Option<String>,
@@ -115,11 +115,14 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
         super::font_context::FontContext,
     pub(in crate::renderer::backends::html_interactive) font_feature_settings: Option<String>,
     pub(in crate::renderer::backends::html_interactive) text_spacing_trim: CssTextSpacingTrim,
+    pub(in crate::renderer::backends::html_interactive) text_flow: CssTextFlow,
+    pub(in crate::renderer::backends::html_interactive) inline_following_text: Option<char>,
     pub(in crate::renderer::backends::html_interactive) italic: bool,
     pub(in crate::renderer::backends::html_interactive) text_align: CssTextAlign,
     pub(in crate::renderer::backends::html_interactive) vertical_align: CssVerticalAlign,
     pub(in crate::renderer::backends::html_interactive) text_transform: CssTextTransform,
     pub(in crate::renderer::backends::html_interactive) white_space: CssWhiteSpace,
+    pub(in crate::renderer::backends::html_interactive) text_wrap_provenance: CssTextWrapProvenance,
     pub(in crate::renderer::backends::html_interactive) allow_emergency_wrap: bool,
     pub(in crate::renderer::backends::html_interactive) list_style_none: bool,
     pub(in crate::renderer::backends::html_interactive) letter_spacing: f32,
@@ -147,7 +150,9 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) percentage_height_basis: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) position: CssPosition,
     pub(in crate::renderer::backends::html_interactive) float: CssFloat,
+    pub(in crate::renderer::backends::html_interactive) clear: super::CssClear,
     pub(in crate::renderer::backends::html_interactive) appearance_none: bool,
+    pub(in crate::renderer::backends::html_interactive) input_author_frame_override: bool,
     pub(in crate::renderer::backends::html_interactive) rotation_degrees: f32,
     pub(in crate::renderer::backends::html_interactive) has_transform: bool,
     pub(in crate::renderer::backends::html_interactive) z_index: Option<i32>,
@@ -155,6 +160,8 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) inset_right: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) inset_bottom: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) inset_left: Option<f32>,
+    pub(in crate::renderer::backends::html_interactive) taffy_box_overrides:
+        super::CssTaffyBoxOverrides,
     pub(in crate::renderer::backends::html_interactive) font_weight: u16,
     pub(in crate::renderer::backends::html_interactive) underline: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_text_decoration: bool,
@@ -177,10 +184,16 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) column_gap: f32,
     pub(in crate::renderer::backends::html_interactive) break_inside_avoid: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_color: bool,
+    pub(in crate::renderer::backends::html_interactive) explicit_opacity: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_typography: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_background: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_padding: bool,
+    pub(in crate::renderer::backends::html_interactive) explicit_padding_left: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_border: bool,
+    pub(in crate::renderer::backends::html_interactive) explicit_border_radius: bool,
+    pub(in crate::renderer::backends::html_interactive) border_shorthand_explicit: bool,
+    pub(in crate::renderer::backends::html_interactive) border_style_explicit: bool,
+    pub(in crate::renderer::backends::html_interactive) border_width_explicit: bool,
     pub(in crate::renderer::backends::html_interactive) explicit_width: bool,
     pub(in crate::renderer::backends::html_interactive) viewport_width: f32,
     pub(in crate::renderer::backends::html_interactive) viewport_height: f32,

@@ -13,6 +13,7 @@ import time
 
 from local_review_lock import review_lock
 from local_review_state import ReviewError, command, strict_json
+from full_check_admission import run_preflight
 
 
 VERIFY_COMMAND = ["bun", "scripts/html/harness-contract-cli.ts", "--verify-moon-run"]
@@ -23,6 +24,7 @@ REQUIRED_AUTHORITY_BOOTSTRAP_PATHS = {
     AUTHORITY_REGISTRY_PATH,
     "scripts/html/harness-contract-cli.ts",
     "scripts/hooks/run_parallel_checks.py",
+    "scripts/hooks/full_check_admission.py",
 }
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}\Z")
 HEAD_PATTERN = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
@@ -237,20 +239,7 @@ def run_checks(jobs: int) -> int:
         authority_paths = _authority_paths(root)
         input_sha256_before = _authority_sha256(root, authority_paths)
         head_before = _head(root)
-        preflight = subprocess.run(
-            ["bun", "scripts/html/harness-contract-cli.ts"],
-            check=False,
-            shell=False,
-            cwd=root,
-            capture_output=True,
-            text=True,
-        )
-        if preflight.stdout:
-            sys.stdout.write(preflight.stdout)
-            sys.stdout.flush()
-        if preflight.stderr:
-            sys.stderr.write(preflight.stderr)
-            sys.stderr.flush()
+        preflight = run_preflight(root)
         if preflight.returncode != 0:
             return preflight.returncode
         _preflight_authority(preflight.stdout, input_sha256_before, authority_paths)

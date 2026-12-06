@@ -10,6 +10,8 @@ import {
   scopedOutputFilename,
   scrollPositionsMatch,
   validateViewportScrollCoverage,
+  visualCaseStatus,
+  visualFeatureStatus,
 } from "./fidelity-suite";
 import { sha256File } from "./reference-capture";
 
@@ -98,6 +100,18 @@ describe("HTML fidelity suite options", () => {
     expect(scrollPositionsMatch(600, 600)).toBe(true);
     expect(scrollPositionsMatch(600, 600.009)).toBe(true);
     expect(scrollPositionsMatch(600, 600.011)).toBe(false);
+  });
+
+  test("final does not certify writing-mode from a matching visual capture alone", () => {
+    const finalStatuses = {
+      "font-family": visualFeatureStatus("font-family", true),
+      "writing-mode": visualFeatureStatus("writing-mode", true),
+    };
+    expect(finalStatuses).toEqual({ "font-family": "passed", "writing-mode": "unverified" });
+    expect(visualCaseStatus(finalStatuses)).toBe("unverified");
+    expect(visualFeatureStatus("writing-mode", false)).toBe("failed");
+    expect(visualFeatureStatus("writing-mode", true, true)).toBe("passed");
+    expect(visualFeatureStatus("writing-mode", false, true)).toBe("failed");
   });
 
   test("retains viewport coverage failures without skipping invalid results", () => {

@@ -1,4 +1,6 @@
 use super::super::html_document::HtmlDocumentNode;
+use super::control_style::apply_disabled_select_opacity;
+use super::document::attribute;
 use super::layout::HtmlLayoutRenderer;
 use super::layout_flow::ListItemMarker;
 use super::style::{CssPosition, CssStyle};
@@ -12,12 +14,16 @@ pub(super) struct ElementPaintScope {
     auto_clip_paint_order: Option<u64>,
 }
 
+#[path = "layout_element_context.rs"]
+mod context;
 #[path = "layout_element_box.rs"]
 mod element_box;
 #[path = "layout_element_hit.rs"]
 mod hit;
 #[path = "layout_element_margin.rs"]
 mod margin;
+#[path = "layout_element_style.rs"]
+mod style;
 #[path = "layout_element_styled.rs"]
 mod styled;
 
@@ -34,8 +40,23 @@ impl HtmlLayoutRenderer {
         inherited: &CssStyle,
         details: DetailsContext,
     ) -> f32 {
+        let static_flow_offset = self.current_static_flow_offset();
+        self.render_node_with_layout_context(
+            node,
+            LayoutContext::new(x, y, width, inherited, details)
+                .with_static_flow_offset(static_flow_offset.0, static_flow_offset.1),
+        )
+    }
+
+    pub(super) fn render_node_with_layout_context(
+        &mut self,
+        node: &HtmlDocumentNode,
+        layout: LayoutContext<'_>,
+    ) -> f32 {
         match node {
-            HtmlDocumentNode::Text(text) => self.render_text(text, x, y, width, inherited),
+            HtmlDocumentNode::Text(text) => {
+                self.render_text(text, layout.x, layout.y, layout.width, layout.style)
+            }
             HtmlDocumentNode::Element {
                 node_id,
                 tag,
@@ -48,7 +69,7 @@ impl HtmlLayoutRenderer {
                     attributes,
                     children,
                 },
-                LayoutContext::new(x, y, width, inherited, details),
+                layout,
             ),
         }
     }
@@ -59,7 +80,19 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
     ) -> f32 {
         let mut style = self.element_style(element, layout.style);
-        self.enter_collapsible_margins(element, layout.style, &mut style);
+        if let Some(padding) = layout.resolved_padding {
+            style.apply_resolved_padding(padding);
+        } else {
+            style.resolve_padding_against_inline_size(layout.percentage_padding_inline_size);
+        }
+        style.resolve_margin_against_inline_size(layout.percentage_padding_inline_size);
+        if element.tag == "select" {
+            apply_disabled_select_opacity(
+                &mut style,
+                attribute(element.attributes, "disabled").is_some(),
+            );
+        }
+        self.enter_collapsible_margins(element, layout.style, &mut style, layout.width);
         let scope = self.begin_element_paint_scope(element.node_id, &style);
         let bottom = self.render_positioned_or_flow_element(element, layout, &mut style);
         self.finish_element_paint_scope(scope, element.node_id, &style);
@@ -112,13 +145,6 @@ impl HtmlLayoutRenderer {
             self.ownership.inline_fragment_owners.push(node_id);
         }
         records_inline_fragments
-    }
-
-    fn element_style(&self, element: ElementRenderContext<'_>, inherited: &CssStyle) -> CssStyle {
-        let mut style = CssStyle::from_element(element.tag, element.attributes, inherited);
-        style.resolve_min_content_width(element.children);
-        style.resolve_text_line_height(element.children);
-        style
     }
 
     fn finish_element_paint(
@@ -186,7 +212,7 @@ mod tests {
     use crate::renderer::backends::html_interactive::style::CssStyle;
     use crate::renderer::backends::html_interactive::types::{
         DetailsContext, ElementBox, ElementPositioningContext, ElementRenderContext, LayoutContext,
-        LayoutResult,
+        LayoutResult, UsedBorderBox,
     };
     use std::collections::HashMap;
 
@@ -259,6 +285,143 @@ mod tests {
         assert_eq!(renderer.hit_targets[index].node_id, 9);
         assert_eq!(renderer.hit_targets[index].y, 12.0);
         assert_eq!(renderer.hit_targets[index].height, 24.0);
+    }
+
+    #[test]
+    fn used_border_box_drives_paint_element_box_and_hit_target() {
+        let mut renderer = test_renderer();
+        let (used, bottom) = render_used_border_box(&mut renderer, "div");
+        let mut normal_renderer = test_renderer();
+        render_normal_child(&mut normal_renderer, "div");
+
+        assert_used_border_box_output(&renderer, used);
+        assert_eq!(
+            element_box_geometry(&renderer, 72),
+            element_box_geometry(&normal_renderer, 72)
+        );
+        assert_eq!(bottom, 160.0);
+    }
+
+    #[test]
+    fn used_border_box_preserves_inline_child_geometry() {
+        let mut used_renderer = test_renderer();
+        render_used_border_box(&mut used_renderer, "span");
+        let mut normal_renderer = test_renderer();
+        render_normal_child(&mut normal_renderer, "span");
+
+        assert_eq!(
+            element_box_geometry(&used_renderer, 72),
+            element_box_geometry(&normal_renderer, 72)
+        );
+    }
+
+    fn render_used_border_box(
+        renderer: &mut HtmlLayoutRenderer,
+        child_tag: &str,
+    ) -> (UsedBorderBox, f32) {
+        let attributes = vec![
+            ("id".to_string(), "used-box".to_string()),
+            ("onclick".to_string(), "activate()".to_string()),
+            (
+                "style".to_string(),
+                "width:12px;padding:10%;margin-bottom:10%;background:#1e293b".to_string(),
+            ),
+        ];
+        let children = [used_border_box_child(child_tag)];
+        let element = ElementRenderContext {
+            node_id: 71,
+            tag: "div",
+            attributes: &attributes,
+            children: &children,
+        };
+        let style = CssStyle::from_element("div", &attributes, &CssStyle::browser_default());
+        let used = used_border_box();
+        let bottom = renderer.render_styled_element(
+            element,
+            LayoutContext::new(0.0, 0.0, 12.0, &style, DetailsContext::NONE)
+                .with_used_border_box(&used),
+        );
+        (used, bottom)
+    }
+
+    fn render_normal_child(renderer: &mut HtmlLayoutRenderer, child_tag: &str) {
+        let attributes = vec![(
+            "style".to_string(),
+            "width:160px;height:60px;padding:20px".to_string(),
+        )];
+        let children = [used_border_box_child(child_tag)];
+        let element = ElementRenderContext {
+            node_id: 71,
+            tag: "div",
+            attributes: &attributes,
+            children: &children,
+        };
+        let style = CssStyle::from_element("div", &attributes, &CssStyle::browser_default());
+        renderer.render_styled_element(
+            element,
+            LayoutContext::new(100.0, 40.0, 200.0, &style, DetailsContext::NONE),
+        );
+    }
+
+    fn used_border_box() -> UsedBorderBox {
+        UsedBorderBox {
+            x: 100.0,
+            y: 40.0,
+            width: 200.0,
+            height: 100.0,
+            padding_x: 100.0,
+            padding_y: 40.0,
+            padding_width: 200.0,
+            padding_height: 100.0,
+            content_x: 120.0,
+            content_y: 60.0,
+            content_width: 160.0,
+            content_height: 60.0,
+            margin_bottom: 20.0,
+        }
+    }
+
+    fn used_border_box_child(tag: &str) -> HtmlDocumentNode {
+        HtmlDocumentNode::Element {
+            node_id: 72,
+            tag: tag.to_string(),
+            attributes: vec![("style".to_string(), "width:7px;height:5px".to_string())],
+            children: Vec::new(),
+        }
+    }
+
+    fn element_box_geometry(
+        renderer: &HtmlLayoutRenderer,
+        node_id: u64,
+    ) -> Option<(f32, f32, f32, f32)> {
+        renderer
+            .element_boxes
+            .iter()
+            .find(|box_| box_.node_id == node_id)
+            .map(|box_| (box_.x, box_.y, box_.width, box_.height))
+    }
+
+    fn assert_used_border_box_output(renderer: &HtmlLayoutRenderer, used: UsedBorderBox) {
+        assert_eq!(renderer.anchor_positions.get("used-box"), Some(&used.y));
+        assert!(renderer.element_boxes.iter().any(|box_| {
+            box_.node_id == 71
+                && (box_.x, box_.y, box_.width, box_.height)
+                    == (used.x, used.y, used.width, used.height)
+        }));
+        assert!(renderer.hit_targets.iter().any(|target| {
+            target.node_id == 71
+                && (target.x, target.y, target.width, target.height)
+                    == (used.x, used.y, used.width, used.height)
+        }));
+        assert_eq!(
+            element_box_geometry(renderer, 72),
+            Some((120.0, 60.0, 7.0, 5.0))
+        );
+        assert!(
+            renderer
+                .svg
+                .contains(r#"x="100" y="40" width="200" height="100""#)
+        );
     }
 
     fn record_interactive_metadata(renderer: &mut HtmlLayoutRenderer) -> usize {
@@ -411,6 +574,7 @@ mod tests {
             overflow_clip_axes: (false, false),
             padding_edge: test_box_padding_edge(),
             inline_fragments: Vec::new(),
+            static_flow_offset: (0.0, 0.0),
         }
     }
 

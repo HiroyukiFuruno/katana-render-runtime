@@ -1,9 +1,12 @@
 use super::constants::FONT_WEIGHT_NORMAL;
 use super::layout::HtmlLayoutRenderer;
-use super::style::{CssStyle, CssTextAlign, CssTextSpacingTrim};
+use super::style::{CssStyle, CssTextAlign};
 use super::svg::escape_xml;
 use super::text_metrics::text_width;
-use crate::markdown::svg_rasterize::{SvgRasterizeOps, TextSpacingTrim};
+use crate::markdown::svg_rasterize::SvgRasterizeOps;
+
+#[path = "layout_paint_vertical.rs"]
+mod vertical;
 
 impl HtmlLayoutRenderer {
     pub(super) fn paint_text_lines(
@@ -160,10 +163,7 @@ fn font_feature_dx(text: &str, style: &CssStyle) -> Option<String> {
         text,
         style.raster_font_style(),
         style.font_feature_settings.as_deref(),
-        match style.text_spacing_trim {
-            CssTextSpacingTrim::Normal => TextSpacingTrim::Normal,
-            CssTextSpacingTrim::SpaceAll => TextSpacingTrim::SpaceAll,
-        },
+        style.shaping_trim(true),
     )?;
     Some(format!(
         " dx=\"{}\"",

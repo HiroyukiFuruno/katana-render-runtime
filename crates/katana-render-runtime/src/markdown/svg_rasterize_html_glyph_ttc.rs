@@ -29,7 +29,7 @@ pub(super) fn create_physical_typeface(
         return Ok(None);
     }
     let repacked = repack_face(data.as_bytes(), index)?;
-    let repacked_data = Data::new_copy(&repacked);
+    let repacked_data = Data::new_with_owner(repacked);
     Ok(font_mgr.new_from_data(repacked_data, Some(0)))
 }
 

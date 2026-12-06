@@ -25,7 +25,7 @@ BASE = "b" * 40
 HEAD = "a" * 40
 HEAD_REF = "release/v0.4.22"
 RUN_ID = 123
-PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2"
+PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
 
 
 WORKFLOW_RUNS_PATH = (
@@ -173,13 +173,15 @@ def payloads() -> dict[str, object]:
 
 
 class HtmlPhaseArtifactTests(unittest.TestCase):
-    def test_accepts_current_generation_authorized_interim_phase(self) -> None:
+    def test_accepts_current_generation_authorized_release95_phase(self) -> None:
         responses = payloads()
-        ref = "release/v0.4.24"
+        ref = "release/html-fidelity-106"
         mapping_field(mapping_field(responses, "repos/owner/repository/pulls/90"), "head")["ref"] = ref
         with zipfile.ZipFile(io.BytesIO(fixture_download(responses, ARTIFACT_URL))) as bundle:
             evidence = json.loads(bundle.read(MODULE.IMMUTABLE_BASE_EVIDENCE_FILE))
-        evidence["html_fidelity"] = MODULE.HTML_POLICY.select_html_policy("0.4.24", ref)
+        evidence["html_fidelity"] = MODULE.HTML_POLICY.select_html_policy(
+            MODULE.HTML_POLICY.workspace_version(), ref,
+        )
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as bundle:
             bundle.writestr(MODULE.IMMUTABLE_BASE_EVIDENCE_FILE, json.dumps(evidence))
@@ -203,6 +205,10 @@ class HtmlPhaseArtifactTests(unittest.TestCase):
             with self.assertRaisesRegex(MODULE.EvidenceError, "immutable base evidence"):
                 MODULE.verify_quality_evidence(SequenceFetcher(responses), partial(fixture_download, responses), repository=REPOSITORY,
                     pull_request=90, base_sha=BASE, head_sha=HEAD, head_ref=HEAD_REF)
+
+    def test_only_the_explicit_release95_branch_bypasses_the_release_version_branch_shape(self) -> None:
+        with self.assertRaisesRegex(MODULE.EvidenceError, "stable release branch"):
+            MODULE._validate_inputs(REPOSITORY, 90, BASE, HEAD, "release/html-fidelity-other")
 
 
 class SequenceFetcher:
@@ -999,6 +1005,14 @@ class WorkflowAndJustfileContractTest(unittest.TestCase):
                 "tmp/html-fidelity/interim",
                 "tmp/html-fidelity/dynamic-interim",
                 "tmp/html-fidelity/input-state-interim",
+                "retention-days: 14",
+                "if-no-files-found: error",
+            ),
+            "Upload release95 HTML comparison evidence": (
+                "name: html-chrome-fidelity-release95",
+                "tmp/html-fidelity/release95",
+                "tmp/html-fidelity/dynamic-release95",
+                "tmp/html-fidelity/input-state-release95",
                 "retention-days: 14",
                 "if-no-files-found: error",
             ),

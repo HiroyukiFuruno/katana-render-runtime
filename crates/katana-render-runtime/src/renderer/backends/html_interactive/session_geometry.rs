@@ -231,6 +231,7 @@ mod overflow_clip_hit_tests {
             overflow_clip_axes: (true, true),
             padding_edge: OverflowClip::new(1, x, y, width, height, 0.0, 0.0),
             inline_fragments: Vec::new(),
+            static_flow_offset: (0.0, 0.0),
         }
     }
 

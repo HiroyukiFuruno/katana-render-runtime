@@ -249,7 +249,7 @@ class ComparisonAggregate(TypedDict):
     comparison: dict[str, dict[str, float]]
 
 VIEWPORTS = ((1280, 900), (960, 720), (620, 900))
-LOCK_SHA = "a1d6cadb6306bd4afe910abf149a82ac2e60dffc1cd6efdbd6c296daa9320b2e"
+LOCK_SHA = "bf58815ee752f891528e6f3145bace835381693de94d963f74a9b1315a0dc1fc"
 SOURCE_KEYS = ("inventoryDigest", "head", "index", "files", "trackedPaths", "untrackedPaths", "missingTrackedPaths")
 ENDPOINT_FLAGS = ("sourceBeforeEqualsEnd", "inputsBeforeEqualsEnd", "registryBeforeEqualsEnd", "cacheBeforeEqualsEnd", "cacheUnionBeforeEqualsEnd", "cacheUnionScopeRestored", "configBeforeEqualsEnd", "preferenceBeforeEqualsEnd", "toolContextBeforeEqualsEnd")
 HARNESS_ROOT = "scripts/html/performance-harness/"
@@ -3438,9 +3438,9 @@ def validate_attempt(bundle: Bundle, root: Path, attempt: JsonObject, *,
     manifest = bundle.json(attempt["pairManifest"])
     source_pair_contract = _object(expected["sourcePair"], "source pair")
     is_v3 = source_pair_contract.get("schema") == "krr-html-performance-source-epoch-v3"
-    require(result.get("measurementExecuted") is True
-            and (is_v3 or all(result.get(k) is True for k in ENDPOINT_FLAGS)),
-            "measurement/endpoint proof absent or false")
+    required_flags = ("measurementExecuted",) if is_v3 else ("measurementExecuted", *ENDPOINT_FLAGS)
+    false_flags = [name for name in required_flags if result.get(name) is not True]
+    require(not false_flags, f"measurement/endpoint proof absent or false: {', '.join(false_flags)}")
     require(not result.get("failure") and not result.get("endpointFailure"), "failed measurement attempt")
     expected_arms = _object(expected["arms"], "expected arms")
     provenance = _object(expected["provenance"], "expected provenance")

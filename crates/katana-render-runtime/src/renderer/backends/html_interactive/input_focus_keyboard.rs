@@ -64,8 +64,9 @@ impl HtmlInteractiveSession {
             None => false,
         };
         if !prevented {
-            let nodes = self.project_nodes()?;
-            (self.tab_order, self.pointer_focusable_nodes) = super::focus_candidates(&nodes);
+            let projection = self.project_nodes()?;
+            (self.tab_order, self.pointer_focusable_nodes) =
+                super::focus_candidates(&projection.nodes);
             self.advance_tab_focus()?;
         }
         self.render_frame()

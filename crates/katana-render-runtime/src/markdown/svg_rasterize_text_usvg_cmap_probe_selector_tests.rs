@@ -77,7 +77,7 @@ fn html_resolved_family_query_matches_chrome_normal_and_bold_weights() -> Result
         "Hiragino Sans",
         "日本",
     );
-    for (weight, expected_post_script_name) in [(400, "HiraginoSans-W3"), (700, "HiraginoSans-W6")]
+    for (weight, expected_post_script_name) in [(400, "HiraginoSans-W4"), (700, "HiraginoSans-W7")]
     {
         let selected = database
             .query(&resvg::usvg::fontdb::Query {

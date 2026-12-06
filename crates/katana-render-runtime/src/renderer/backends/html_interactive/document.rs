@@ -6,6 +6,7 @@ use super::constants::TEXT_CHARACTER_WIDTH_FACTOR;
 use super::style::{CssStyle, CssWhiteSpace};
 #[cfg(test)]
 use super::text_metrics::text_width;
+use crate::renderer::backends::html_css_cascade::is_css_color;
 #[cfg(test)]
 use unicode_linebreak::linebreaks;
 use unicode_width::UnicodeWidthStr;
@@ -26,9 +27,12 @@ pub(super) use text_wrap::{wrap_text_with_initial_width, wrap_text_with_style};
 mod nodes;
 
 #[cfg(test)]
+pub(super) use nodes::TableElementIds;
+#[cfg(test)]
 use nodes::is_input_tag;
 pub(super) use nodes::{
-    TableCell, attribute, input_initial_value, node_text, seed_input_values, table_rows,
+    TableCell, TableGrid, TablePlacement, attribute, input_initial_value, node_text,
+    seed_input_values, table_rows,
 };
 
 #[cfg(test)]
@@ -124,12 +128,17 @@ pub(super) fn border_color(value: &str) -> Option<String> {
     let parts = css_value_components(value);
     parts
         .iter()
-        .find(|part| part.starts_with('#') || part.starts_with("rgb"))
-        .or_else(|| parts.iter().find(|part| is_named_border_color(part)))
+        .find(|part| is_css_color(part))
         .map(|part| (*part).to_string())
 }
 
-fn css_value_components(value: &str) -> Vec<&str> {
+pub(super) fn single_border_color(value: &str) -> Option<String> {
+    let mut parts = css_value_components(value).into_iter();
+    let color = parts.next().filter(|part| is_css_color(part))?;
+    parts.next().is_none().then(|| color.to_string())
+}
+
+pub(super) fn css_value_components(value: &str) -> Vec<&str> {
     let mut components = Vec::new();
     let mut start = None;
     let mut depth = 0_usize;
@@ -151,14 +160,6 @@ fn css_value_components(value: &str) -> Vec<&str> {
         components.push(&value[component_start..]);
     }
     components
-}
-
-fn is_named_border_color(value: &&str) -> bool {
-    value.chars().all(char::is_alphabetic)
-        && !matches!(
-            value.to_ascii_lowercase().as_str(),
-            "solid" | "dashed" | "dotted" | "double" | "none"
-        )
 }
 
 #[cfg(test)]
@@ -191,6 +192,12 @@ mod tests {
             super::css_auto_linebreak_ends("日本"),
             ["日".len(), "日本".len()]
         );
+    }
+
+    #[test]
+    fn single_border_color_rejects_invalid_color_functions() {
+        assert_eq!(single_border_color("hwb(bogus)"), None);
+        assert_eq!(single_border_color("rgb(bogus)"), None);
     }
 
     #[test]

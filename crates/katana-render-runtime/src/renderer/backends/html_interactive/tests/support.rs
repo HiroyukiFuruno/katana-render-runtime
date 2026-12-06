@@ -4,18 +4,50 @@ use crate::renderer::backends::html_browser::{
     HtmlBrowserFrame, HtmlBrowserInput, HtmlBrowserSource, HtmlBrowserViewport,
 };
 use crate::renderer::backends::html_document::HtmlDocumentNode;
+use crate::renderer::backends::html_interactive::types::ElementBox;
 
 pub(super) type TestResult<T = ()> = Result<T, String>;
+
+pub(in super::super) fn current_element_box(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+) -> TestResult<ElementBox> {
+    let node_id = session.runtime.node_for_element_id(id).ok_or(id)?.0;
+    session
+        .element_boxes
+        .iter()
+        .find(|element| element.node_id == node_id)
+        .cloned()
+        .ok_or_else(|| format!("missing element box: {id}"))
+}
 
 pub(super) fn start(html: &str) -> TestResult<HtmlInteractiveSession> {
     start_with_viewport(html, 320, 240)
 }
 
-pub(super) fn start_with_viewport(
+pub(in super::super) fn element_box(
+    session: &mut HtmlInteractiveSession,
+    id: &str,
+) -> TestResult<ElementBox> {
+    let node_id = session
+        .runtime
+        .node_for_element_id(id)
+        .ok_or_else(|| format!("missing {id} node"))?
+        .0;
+    session
+        .layout()
+        .map_err(to_string)?
+        .element_boxes
+        .into_iter()
+        .find(|element| element.node_id == node_id)
+        .ok_or_else(|| format!("missing {id} box"))
+}
+
+pub(in super::super) fn start_with_viewport(
     html: &str,
     width: u32,
     height: u32,
-) -> TestResult<HtmlInteractiveSession> {
+) -> Result<HtmlInteractiveSession, String> {
     let source =
         HtmlBrowserSource::new(html, "https://example.test/docs/index.html").map_err(to_string)?;
     let viewport = HtmlBrowserViewport::new(width, height, 1.0).map_err(to_string)?;

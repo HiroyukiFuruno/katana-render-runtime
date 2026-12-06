@@ -8,11 +8,14 @@ mod hit;
 mod plane;
 #[path = "layout_scroll_extent_polygon.rs"]
 mod polygon;
+#[path = "layout_scroll_extent_static_flow.rs"]
+mod static_flow;
 
 use axis_aligned::{axis_aligned_extent, bounds, polygon_right_bottom, visible_right_bottom};
 pub(super) use hit::clip_contains_point;
 use polygon::clip_owner_polygon;
 pub(super) use polygon::clip_viewport_polygon;
+use static_flow::static_flow_boxes;
 
 use super::types::{ElementBox, ElementPositioningContext, OverflowClip};
 use std::collections::HashMap;
@@ -59,6 +62,8 @@ pub(super) fn scrollable_extent(
     viewport_height: f32,
     flow_height: f32,
 ) -> Result<(f32, f32), String> {
+    let static_boxes = static_flow_boxes(element_boxes);
+    let element_boxes = static_boxes.as_deref().unwrap_or(element_boxes);
     let mut extent = (viewport_width, viewport_height.max(flow_height));
     let mut scratch = PolygonScratch::default();
     for element in element_boxes {

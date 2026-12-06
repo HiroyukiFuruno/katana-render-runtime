@@ -17,6 +17,8 @@ pub(super) fn harfrust_features(settings: Option<&str>) -> Vec<harfrust::Feature
 pub(crate) enum TextSpacingTrim {
     #[default]
     Normal,
+    /// Normal spacing with the first character of the following inline run.
+    NormalWithFollowing(char),
     SpaceAll,
 }
 
@@ -40,6 +42,9 @@ pub(super) fn features_for_face(
     }
     let trim = match trim {
         TextSpacingTrim::Normal => HanKerningTrim::Normal,
+        TextSpacingTrim::NormalWithFollowing(character) => {
+            HanKerningTrim::NormalWithFollowing(character)
+        }
         TextSpacingTrim::SpaceAll => HanKerningTrim::SpaceAll,
     };
     database.with_face_data(face_id, |bytes, face_index| {

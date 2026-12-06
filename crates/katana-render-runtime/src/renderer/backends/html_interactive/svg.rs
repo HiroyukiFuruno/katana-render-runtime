@@ -42,6 +42,10 @@ pub(super) fn box_svg(
     svg
 }
 
+pub(super) fn background_is_paintable(background: &str) -> bool {
+    gradient::background_is_paintable(background)
+}
+
 /* WHY: Chrome は CSS box の両端を画素境界へ合わせて塗り、layout の小数座標は保持する。 */
 fn snapped_box_geometry(x: f32, y: f32, width: f32, height: f32) -> (f32, f32, f32, f32) {
     let left = snap_paint_coordinate(x);

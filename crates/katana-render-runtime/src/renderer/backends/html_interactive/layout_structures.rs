@@ -117,7 +117,7 @@ impl HtmlLayoutRenderer {
         style: &CssStyle,
         marker: Option<(bool, usize)>,
     ) -> f32 {
-        let marker_width = self.list_marker_width(marker, x, y, style);
+        let marker_width = self.list_marker_width(marker, x, y, style, children);
         let result = self.render_flow_children(
             children,
             LayoutContext::new(
@@ -138,12 +138,20 @@ impl HtmlLayoutRenderer {
         x: f32,
         y: f32,
         style: &CssStyle,
+        children: &[HtmlDocumentNode],
     ) -> f32 {
         if style.list_style_none {
             return 0.0;
         }
         if let Some((ordered, index)) = marker {
-            self.paint_list_marker(ordered, index, x, y, style);
+            let styled_marker = ordered.then(|| flow::list_marker_style(children, style));
+            self.paint_list_marker(
+                ordered,
+                index,
+                x,
+                y,
+                styled_marker.as_ref().unwrap_or(style),
+            );
         }
         LIST_MARKER_WIDTH
     }
@@ -247,7 +255,7 @@ mod tests {
         let mut renderer = HtmlLayoutRenderer::new(viewport(), 0.0, &HashMap::new(), None);
         let svg_length = renderer.svg.len();
 
-        assert_eq!(renderer.list_marker_width(None, 0.0, 0.0, &style), 0.0);
+        assert_eq!(renderer.list_marker_width(None, 0.0, 0.0, &style, &[]), 0.0);
         assert_eq!(renderer.svg.len(), svg_length);
     }
 
@@ -258,7 +266,7 @@ mod tests {
         let svg_length = renderer.svg.len();
 
         assert_eq!(
-            renderer.list_marker_width(None, 0.0, 0.0, &style),
+            renderer.list_marker_width(None, 0.0, 0.0, &style, &[]),
             super::LIST_MARKER_WIDTH
         );
         assert_eq!(renderer.svg.len(), svg_length);
@@ -274,6 +282,33 @@ mod tests {
         renderer.render_list(&nodes, 0.0, 0.0, 160.0, &style, false);
         assert!(renderer.svg.contains(">•<"));
         assert!(renderer.svg.contains(">item<"));
+    }
+
+    #[test]
+    fn decimal_marker_uses_the_same_baseline_as_cjk_item_text() -> Result<(), String> {
+        let style = CssStyle::browser_default();
+        let mut renderer = HtmlLayoutRenderer::new(viewport(), 0.0, &HashMap::new(), None);
+        let node = HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "li".to_string(),
+            attributes: Vec::new(),
+            children: vec![HtmlDocumentNode::Text("検索条件".to_string())],
+        };
+        renderer.render_list(&[node], 0.0, 0.0, 160.0, &style, true);
+        let svg = format!("{}</svg>", renderer.svg);
+        let document = crate::test_verdict::must(
+            resvg::usvg::roxmltree::Document::parse(&svg),
+            "rendered marker SVG parses",
+        );
+        let mut items = document
+            .descendants()
+            .filter(|node| node.has_tag_name("text"));
+        let marker = items.next().ok_or("missing decimal marker")?;
+        let text = items.next().ok_or("missing item text")?;
+        assert_eq!(marker.text(), Some("1."));
+        assert_eq!(text.text(), Some("検索条件"));
+        assert_eq!(marker.attribute("y"), text.attribute("y"));
+        Ok(())
     }
 
     #[test]
@@ -303,6 +338,12 @@ mod tests {
                 "{painted}"
             );
         }
+    }
+
+    #[test]
+    fn invalid_marker_coordinates_are_not_parsed() {
+        assert_eq!(painted_text_x("<text x=\"not-a-number\">"), None);
+        assert_eq!(painted_text_x("<text>"), None);
     }
 
     fn painted_text_x(svg: &str) -> Option<f32> {

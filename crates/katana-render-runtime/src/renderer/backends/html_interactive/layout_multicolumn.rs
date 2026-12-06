@@ -12,15 +12,13 @@ struct MulticolumnPaintContext<'a> {
     details: DetailsContext,
 }
 
-struct ColumnBreakContext<'a> {
+struct ColumnBreakContext {
     column: usize,
     count: usize,
     current_y: f32,
     origin_y: f32,
     item_height: f32,
     column_height: f32,
-    child: &'a HtmlDocumentNode,
-    style: &'a CssStyle,
 }
 
 impl HtmlLayoutRenderer {
@@ -72,7 +70,7 @@ impl HtmlLayoutRenderer {
         context: &MulticolumnPaintContext<'_>,
     ) -> (usize, f32) {
         let (column, mut current_y, x) =
-            positioned_multicolumn_item(child, measured_height, position, context);
+            positioned_multicolumn_item(measured_height, position, context);
         let (_, _, width, _) = context.geometry;
         current_y = self.render_flow_node(
             child,
@@ -84,7 +82,6 @@ impl HtmlLayoutRenderer {
 }
 
 fn positioned_multicolumn_item(
-    child: &HtmlDocumentNode,
     measured_height: f32,
     position: (usize, f32),
     context: &MulticolumnPaintContext<'_>,
@@ -99,8 +96,6 @@ fn positioned_multicolumn_item(
         origin_y,
         item_height: measured_height,
         column_height,
-        child,
-        style: context.style,
     };
     if should_break_column(&break_context) {
         column += 1;
@@ -136,23 +131,10 @@ fn balanced_column_height(total: f32, count: usize) -> f32 {
     (total / count as f32).ceil().max(MIN_COLUMN_WIDTH)
 }
 
-fn should_break_column(context: &ColumnBreakContext<'_>) -> bool {
+fn should_break_column(context: &ColumnBreakContext) -> bool {
     context.column + 1 < context.count
         && context.current_y > context.origin_y
         && context.current_y - context.origin_y + context.item_height > context.column_height
-        && child_break_inside_avoid(context.child, context.style)
-}
-
-fn child_break_inside_avoid(child: &HtmlDocumentNode, inherited: &CssStyle) -> bool {
-    match child {
-        HtmlDocumentNode::Element {
-            tag, attributes, ..
-        } => {
-            CssStyle::from_element(tag, attributes, inherited).break_inside_avoid
-                || tag.eq_ignore_ascii_case("p")
-        }
-        HtmlDocumentNode::Text(_) => false,
-    }
 }
 
 #[cfg(test)]
@@ -160,25 +142,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn break_inside_avoid_handles_text_paragraph_and_style() {
-        let style = CssStyle::default();
-        assert!(!child_break_inside_avoid(
-            &HtmlDocumentNode::Text("x".into()),
-            &style
-        ));
-        let paragraph = HtmlDocumentNode::Element {
-            node_id: 1,
-            tag: "p".into(),
-            attributes: Vec::new(),
-            children: Vec::new(),
-        };
-        assert!(child_break_inside_avoid(&paragraph, &style));
-        let avoid = HtmlDocumentNode::Element {
-            node_id: 2,
-            tag: "div".into(),
-            attributes: vec![("style".into(), "break-inside: avoid".into())],
-            children: Vec::new(),
-        };
-        assert!(child_break_inside_avoid(&avoid, &style));
+    fn oversized_first_item_stays_in_the_first_column() {
+        assert!(!should_break_column(&break_context(
+            0, 2, 0.0, 300.0, 200.0
+        )));
+    }
+
+    #[test]
+    fn final_column_does_not_create_an_extra_column() {
+        assert!(!should_break_column(&break_context(
+            1, 2, 100.0, 100.0, 150.0
+        )));
+    }
+
+    fn break_context(
+        column: usize,
+        count: usize,
+        current_y: f32,
+        item_height: f32,
+        column_height: f32,
+    ) -> ColumnBreakContext {
+        ColumnBreakContext {
+            column,
+            count,
+            current_y,
+            origin_y: 0.0,
+            item_height,
+            column_height,
+        }
     }
 }
