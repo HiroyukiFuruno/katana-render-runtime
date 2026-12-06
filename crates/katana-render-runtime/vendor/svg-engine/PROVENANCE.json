@@ -609,9 +609,9 @@
       "source": "crates/resvg/src/image.rs",
       "destination": "resvg/image.rs",
       "sourceSha256": "41b548fc8627822cda2357c653eb86092f91eabd45ff8ed5d3f9b16fee89734e",
-      "transplantedSha256": "81665b7b15aa31a496971cc22ffb77008fad3bf97baf9c77c14aa6acfec2d7c5",
+      "transplantedSha256": "f4f53865aeb09df336fd516d158944eaf1240943689583bf13cbec1ede719830",
       "sourceBytes": 6702,
-      "transplantedBytes": 5641,
+      "transplantedBytes": 5309,
       "adaptations": {
         "cratePaths": 2,
         "enabledFeaturePredicates": {
@@ -692,8 +692,8 @@
   "localFiles": [
     {
       "destination": "resvg/image_sampling.rs",
-      "sha256": "ef71a3969843f1c9925da2216d6c610d0cfc22707c791854bf14024d85bacc72",
-      "bytes": 9350
+      "sha256": "479a06a7595b87b576351d354df0af429d01eb8d5c0ee885f4e319f44849396b",
+      "bytes": 9896
     }
   ]
 }

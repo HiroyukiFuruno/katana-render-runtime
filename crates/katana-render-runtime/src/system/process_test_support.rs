@@ -12,10 +12,16 @@ impl ProcessService {
             return Ok(true);
         }
 
-        let output = Self::create_command(std::env::current_exe()?)
-            .args(child_args)
-            .env(environment_key, case_name)
-            .output()?;
+        let mut command = Self::create_command(std::env::current_exe()?);
+        command.args(child_args).env(environment_key, case_name);
+        Self::run_isolated_test_child(&mut command, case_name)
+    }
+
+    fn run_isolated_test_child(
+        command: &mut std::process::Command,
+        case_name: &str,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        let output = command.output()?;
         let stdout = std::str::from_utf8(&output.stdout)?;
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{case_name}: {stdout}\n{stderr}");
@@ -25,4 +31,16 @@ impl ProcessService {
         );
         Ok(false)
     }
+}
+
+#[test]
+fn isolated_test_launcher_propagates_a_missing_executable() -> Result<(), Box<dyn std::error::Error>>
+{
+    let directory = tempfile::tempdir()?;
+    let mut command = ProcessService::create_command(directory.path().join("missing-child"));
+    let result = ProcessService::run_isolated_test_child(&mut command, "missing_case");
+    assert!(
+        matches!(result, Err(error) if error.downcast_ref::<std::io::Error>().is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound))
+    );
+    Ok(())
 }

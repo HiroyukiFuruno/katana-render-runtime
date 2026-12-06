@@ -173,7 +173,20 @@ fn premultiplied_info(width: u32, height: u32) -> ImageInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{ImageRendering, cache_size, render_raster, render_with_skia_sampling};
+    use super::{
+        ImageRendering, cache_size, render_raster, render_with_skia_sampling, scaled_raster,
+    };
+
+    #[test]
+    fn anisotropic_shrink_keeps_original_when_other_axis_cannot_shrink() -> Result<(), String> {
+        let source = tiny_skia::Pixmap::new(100, 20).ok_or("source allocation failed")?;
+        let transform = tiny_skia::Transform::from_scale(0.1, 1.0);
+        let (image, scale_x, scale_y) =
+            scaled_raster(&source, transform).ok_or("scaling failed")?;
+        assert_eq!((image.width(), image.height()), (100, 20));
+        assert_eq!((scale_x, scale_y), (1.0, 1.0));
+        Ok(())
+    }
 
     #[test]
     fn bitmap_glyph_uses_bicubic_while_authored_image_uses_skia() -> Result<(), String> {

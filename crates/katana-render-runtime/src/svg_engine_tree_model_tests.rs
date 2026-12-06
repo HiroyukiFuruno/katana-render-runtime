@@ -276,6 +276,8 @@ fn text_node(id: &str, abs_transform: Transform) -> Result<Node, String> {
 mod filter_model_tests;
 #[path = "svg_engine_tree_image_model_tests.rs"]
 mod image_model_tests;
+#[path = "svg_engine_tree_nested_inventory_tests.rs"]
+mod nested_inventory_tests;
 
 #[test]
 fn f64_valid_length_requires_positive_finite_values() {

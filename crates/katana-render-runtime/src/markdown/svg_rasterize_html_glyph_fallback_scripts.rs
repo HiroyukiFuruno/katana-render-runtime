@@ -157,3 +157,14 @@ fn glyph_matches_prepared(
         && source.font_size() == glyph.font_size()
         && source.transform() == glyph.transform()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{FragmentsBuilder, resolved_layout_scripts};
+
+    #[test]
+    fn empty_layout_has_no_scripts_or_fragments() {
+        assert_eq!(resolved_layout_scripts(&[]), Some(Vec::new()));
+        assert!(FragmentsBuilder::new().finish(0).is_empty());
+    }
+}

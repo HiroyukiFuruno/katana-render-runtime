@@ -9,6 +9,17 @@ const SFNT_SHA: &str = "f0b8414e5c903579bfd9dbca230a49f9063d92c6d622c6700f121a50
 const CSS_ALIAS: &str = "Recursive Variable";
 
 #[test]
+fn bundled_recursive_probe_records_a_real_ascii_run() -> ProbeResult<()> {
+    let bytes =
+        include_bytes!("../../assets/test-fixtures/font-probes/recursive-latin-crsv-normal.ttf");
+    assert_eq!(super::sha256(bytes), SFNT_SHA);
+    let record = observe("Animal", 700, bytes)?;
+    assert_eq!(record["text"], "Animal");
+    assert_eq!(record["missing_glyph_id_zero_count"], 0);
+    Ok(())
+}
+
+#[test]
 #[ignore = "diagnostic only; verified public SFNT and fresh absolute TMP JSON required"]
 fn records_public_recursive_in_isolated_font_options() -> ProbeResult<()> {
     let input = required_path("KRR_RECURSIVE_PROBE_SFNT_PATH")?;

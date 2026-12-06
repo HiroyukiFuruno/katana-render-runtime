@@ -20,13 +20,18 @@ fn manifest_rejects_missing_duplicate_and_modified_cases() -> Result<(), String>
 }
 
 #[test]
-fn metric_uses_premultiplied_channels_and_one_step_tolerance() -> Result<(), String> {
+fn transparent_and_semitransparent_channels_are_premultiplied() -> Result<(), String> {
     let mut pixel = [255, 100, 200, 0];
     premultiply_pixel(&mut pixel)?;
     assert_eq!(pixel, [0, 0, 0, 0]);
     let mut pixel = [255, 100, 200, 128];
     premultiply_pixel(&mut pixel)?;
     assert_eq!(pixel, [128, 50, 100, 128]);
+    Ok(())
+}
+
+#[test]
+fn metric_uses_one_step_tolerance_and_rejects_regressions() -> Result<(), String> {
     assert_eq!(error_sum(&[0, 2, 255, 4], &[0, 1, 253, 4], 0)?, 3);
     assert_eq!(error_sum(&[0, 2, 255, 4], &[0, 1, 253, 4], 1)?, 1);
     assert!(error_sum(&[0], &[0, 1], 0).is_err());

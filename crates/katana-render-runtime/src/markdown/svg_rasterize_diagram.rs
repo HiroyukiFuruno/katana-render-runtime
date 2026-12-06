@@ -124,6 +124,40 @@ mod tests {
     }
 
     #[test]
+    fn embedded_text_detection_checks_document_and_image_types() {
+        let nested = STANDARD.encode("<svg><text>hello</text></svg>");
+        let image = format!(r#"<image xlink:href="data:image/svg+xml;base64,{nested}"/>"#);
+        let wrap = |role: &str, image: &str| {
+            format!(
+                r#"<svg xmlns:xlink="http://www.w3.org/1999/xlink" aria-roledescription="{role}">{image}</svg>"#
+            )
+        };
+        assert!(embedded_drawio_text_markup(&wrap("drawio", &image)).is_some());
+        let nested_role = format!(r#"<g aria-roledescription="drawio">{image}</g>"#);
+        assert!(embedded_drawio_text_markup(&wrap("other", &nested_role)).is_none());
+        let raster = r#"<image href="data:image/png;base64,YQ==" data-hint="data:image/svg+xml"/>"#;
+        assert!(embedded_drawio_text_markup(&wrap("drawio", raster)).is_none());
+        assert!(
+            embedded_drawio_text_markup(
+                "<svg aria-roledescription=\"drawio\"><image href=\"data:image/svg+xml"
+            )
+            .is_none()
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn portable_names_reject_unknown_internal_aliases() {
+        let normal = r#"<svg><text font-family="sans-serif">x</text></svg>"#;
+        assert_eq!(
+            super::portable_font_names(normal.to_owned()).as_deref(),
+            Ok(normal)
+        );
+        let missing = r#"<svg><text font-family="__krr_native_html_face_missing">x</text></svg>"#;
+        assert!(super::portable_font_names(missing.to_owned()).is_err());
+    }
+
+    #[test]
     fn embedded_drawio_text_preserves_bold_font() -> Result<(), Box<dyn std::error::Error>> {
         let bold = embedded_text_document("bold");
         let regular = embedded_text_document("normal");

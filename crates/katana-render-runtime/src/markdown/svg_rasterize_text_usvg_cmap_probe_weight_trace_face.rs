@@ -56,3 +56,15 @@ fn axes(face: &rustybuzz::ttf_parser::Face<'_>) -> Vec<Value> {
         })
         .collect()
 }
+
+#[test]
+fn face_trace_rejects_invalid_font_bytes() -> Result<(), String> {
+    let mut valid = fontdb::Database::new();
+    valid.load_font_data(crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec());
+    let mut face = valid.faces().next().ok_or("font face missing")?.clone();
+    face.source = fontdb::Source::Binary(std::sync::Arc::new(b"invalid font".to_vec()));
+    let mut invalid = fontdb::Database::new();
+    let id = invalid.push_face_info(face);
+    assert!(data(&invalid, id).is_err());
+    Ok(())
+}

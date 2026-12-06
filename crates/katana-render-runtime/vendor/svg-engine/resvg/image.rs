@@ -19,15 +19,6 @@ pub fn render(
     );
 }
 
-pub fn render_inner(
-    image_kind: &crate::svg_engine::usvg::ImageKind,
-    transform: tiny_skia::Transform,
-    #[allow(unused_variables)] rendering_mode: crate::svg_engine::usvg::ImageRendering,
-    pixmap: &mut tiny_skia::PixmapMut,
-) {
-    raster_images::render_image(image_kind, transform, rendering_mode, false, pixmap);
-}
-
 fn render_vector(
     tree: &crate::svg_engine::usvg::Tree,
     transform: tiny_skia::Transform,

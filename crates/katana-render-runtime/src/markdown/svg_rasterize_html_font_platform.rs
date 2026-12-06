@@ -150,6 +150,16 @@ mod tests {
     }
 
     #[test]
+    fn default_platform_keeps_web_font_ascent() {
+        const ASCENT: f32 = 8.0;
+        const SIZE: f32 = 12.0;
+        assert_eq!(
+            DefaultPlatform.web_font_ascent("Example", ASCENT, SIZE),
+            ASCENT
+        );
+    }
+
+    #[test]
     fn default_paint_family_uses_first_family_and_rejects_empty() -> Result<(), &'static str> {
         let mut database = Database::new();
         database

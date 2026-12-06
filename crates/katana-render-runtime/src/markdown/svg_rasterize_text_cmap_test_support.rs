@@ -8,6 +8,16 @@ const SFNT_TABLE_LENGTH_OFFSET: usize = 12;
 const HEAD_CHECKSUM_ADJUSTMENT_OFFSET: usize = 8;
 const SFNT_CHECKSUM_MAGIC: u32 = 0xB1B0_AFBA;
 
+#[test]
+fn cmap_rewrite_rejects_an_invalid_sfnt_signature() {
+    let mut font = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec();
+    font[..4].copy_from_slice(b"bad!");
+    assert_eq!(
+        font_with_only_b_cmap(&font).err().as_deref(),
+        Some("font invalid")
+    );
+}
+
 pub(super) fn font_with_only_b_cmap(font: &[u8]) -> Result<Vec<u8>, String> {
     let (record, offset, head) = cmap_directory(font)?;
     let glyph = rustybuzz::ttf_parser::Face::parse(font, 0)

@@ -2,7 +2,10 @@ use super::super::super::font::font_source_generation;
 use super::super::fallback_generation::{
     FileGenerationDependencies, HtmlFallbackSelection, MAX_FILE_DEPENDENCIES,
 };
-use super::{HTML_FALLBACK_CACHE, HtmlFallbackKey, insert_cached, insert_html_face, lookup_cached};
+use super::{
+    HTML_FALLBACK_CACHE, HtmlFallbackKey, insert_cached, insert_html_face, lookup_cached,
+    lookup_html_face, remove_html_face,
+};
 use resvg::usvg;
 use std::sync::Arc;
 
@@ -102,4 +105,27 @@ fn seed_then_reject_lookup(
         insert_html_face(&mut cache.borrow_mut(), database, key, selection);
     });
     assert!(lookup_cached(database, key).is_none());
+}
+
+#[test]
+fn removing_a_cached_face_does_not_remove_another_database() -> Result<(), String> {
+    let (database, face_id, generation) = unavailable_file_generation()?;
+    let other = Arc::new((*database).clone());
+    let key = HtmlFallbackKey {
+        base_face_id: face_id,
+        character: 'A',
+        requested_weight: 400,
+        requested_italic: false,
+    };
+    let selection = HtmlFallbackSelection {
+        face_id,
+        dependencies: Arc::from([(face_id, generation)]),
+    };
+    let mut entries = Vec::new();
+    insert_html_face(&mut entries, &database, key, selection.clone());
+    insert_html_face(&mut entries, &other, key, selection);
+    remove_html_face(&mut entries, &database, key);
+    assert!(lookup_html_face(&mut entries, &database, key).is_none());
+    assert!(lookup_html_face(&mut entries, &other, key).is_some());
+    Ok(())
 }

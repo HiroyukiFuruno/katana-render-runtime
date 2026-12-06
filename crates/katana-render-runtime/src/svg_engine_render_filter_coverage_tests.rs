@@ -31,6 +31,21 @@ fn cropped_filter_region_offsets_only_pixels_inside_the_region() -> Result<(), S
 }
 
 #[test]
+fn offset_uses_the_named_primitive_subregion() -> Result<(), String> {
+    const SOURCE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8">
+      <defs><filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="16" height="8">
+        <feFlood x="2" y="2" width="4" height="4" flood-color="red" result="flood"/>
+        <feOffset in="flood" dx="4" dy="0"/>
+      </filter></defs><rect width="16" height="8" filter="url(#f)"/>
+    </svg>"##;
+    let image = render_svg(SOURCE)?;
+    assert_eq!(rgba(&image, 3, 3)?[3], 0);
+    assert_eq!(rgba(&image, 7, 3)?, [255, 0, 0, 255]);
+    assert_eq!(rgba(&image, 12, 3)?[3], 0);
+    Ok(())
+}
+
+#[test]
 fn singular_filtered_group_does_not_hide_visible_sibling() -> Result<(), String> {
     const FILTERED: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">
           <defs><filter id="blur"><feGaussianBlur stdDeviation="1"/></filter></defs>

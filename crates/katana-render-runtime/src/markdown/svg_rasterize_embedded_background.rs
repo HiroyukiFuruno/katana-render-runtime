@@ -87,7 +87,7 @@ fn background_rect(root: roxmltree::Node<'_, '_>, color: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::embedded_background;
+    use super::{embedded_background, solid_background};
     use crate::markdown::svg_rasterize::SvgRasterizeOps;
     use base64::{Engine, engine::general_purpose::STANDARD};
 
@@ -118,6 +118,51 @@ mod tests {
             let source = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" style="{style}"/>"#);
             assert!(embedded_background(source.as_bytes()).is_none());
         }
+    }
+
+    #[test]
+    fn background_cascade_preserves_important_and_ignores_invalid_color() {
+        assert_eq!(
+            solid_background("background:red !important;background-color:blue"),
+            Some("red".to_owned())
+        );
+        assert_eq!(
+            solid_background("background:red;background-color:not-a-color"),
+            Some("red".to_owned())
+        );
+        assert_eq!(solid_background("background:red;background:url(x)"), None);
+    }
+
+    #[test]
+    fn rejects_invalid_markup_and_non_svg_roots() {
+        for input in [
+            b"\xff".as_slice(),
+            b"<svg",
+            b"<html style='background:red'/>",
+        ] {
+            assert!(embedded_background(input).is_none());
+        }
+    }
+
+    #[test]
+    fn nonempty_and_empty_svg_receive_background_first() -> Result<(), String> {
+        for source in [
+            "<svg style='background:red'>\n<circle r='1'/></svg>",
+            "<svg style='background:red'></svg>",
+            "<svg style='background:red'/>",
+        ] {
+            let output = embedded_background(source.as_bytes()).ok_or("background missing")?;
+            let xml = std::str::from_utf8(&output).map_err(|error| error.to_string())?;
+            let document = roxmltree::Document::parse(xml).map_err(|error| error.to_string())?;
+            let rect = document
+                .root_element()
+                .first_element_child()
+                .ok_or("rect missing")?;
+            assert_eq!(rect.tag_name().name(), "rect");
+            assert_eq!(rect.attribute("width"), Some("100%"));
+            assert_eq!(rect.attribute("fill"), Some("red"));
+        }
+        Ok(())
     }
 
     #[test]

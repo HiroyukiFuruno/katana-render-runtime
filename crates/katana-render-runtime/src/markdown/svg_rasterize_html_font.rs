@@ -187,11 +187,27 @@ fn parse_process_rss(output: std::io::Result<std::process::Output>) -> Option<us
 
 #[cfg(test)]
 mod tests {
-    use super::{HtmlFontDatabaseCache, get_or_load_from_lock, parse_process_rss};
+    use super::{
+        HtmlFontDatabaseCache, get_or_load_from_lock, html_font_memory_snapshot, parse_process_rss,
+    };
     use crate::markdown::svg_rasterize::font::html::request::HtmlFontRequest;
     use std::collections::VecDeque;
     use std::process::Command;
     use std::sync::Mutex;
+
+    #[test]
+    fn font_memory_snapshot_counts_shared_binary_source_once() -> Result<(), String> {
+        let bytes = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES;
+        let mut database = resvg::usvg::fontdb::Database::new();
+        database.load_font_data(bytes.to_vec());
+        let duplicate = database.faces().next().ok_or("font face missing")?.clone();
+        database.push_face_info(duplicate);
+        let snapshot = html_font_memory_snapshot(&database);
+        assert_eq!(snapshot.total_faces, database.len());
+        assert_eq!(snapshot.owned_font_bytes, bytes.len());
+        assert_eq!(snapshot.system_font_file_faces, 0);
+        Ok(())
+    }
 
     #[test]
     fn process_rss_parser_rejects_command_failures_and_invalid_output()

@@ -72,7 +72,14 @@ mod tests {
 
     #[test]
     fn canvas_color_validation_rejects_non_colors_without_rewriting_them() {
-        for value in ["7px", "panelcolor", "light-dark(red, blue)", "inherit"] {
+        for value in [
+            "",
+            " \t",
+            "7px",
+            "panelcolor",
+            "light-dark(red, blue)",
+            "inherit",
+        ] {
             assert!(!is_valid_canvas_color(value), "{value}");
         }
         for value in [
