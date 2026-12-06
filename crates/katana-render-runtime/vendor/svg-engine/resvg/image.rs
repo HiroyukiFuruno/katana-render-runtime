@@ -10,7 +10,13 @@ pub fn render(
         return;
     }
 
-    render_inner(image.kind(), transform, image.rendering_mode(), pixmap);
+    raster_images::render_image(
+        image.kind(),
+        transform,
+        image.rendering_mode(),
+        image.is_bitmap_glyph,
+        pixmap,
+    );
 }
 
 pub fn render_inner(
@@ -19,7 +25,7 @@ pub fn render_inner(
     #[allow(unused_variables)] rendering_mode: crate::svg_engine::usvg::ImageRendering,
     pixmap: &mut tiny_skia::PixmapMut,
 ) {
-    raster_images::render_image(image_kind, transform, rendering_mode, pixmap);
+    raster_images::render_image(image_kind, transform, rendering_mode, false, pixmap);
 }
 
 fn render_vector(
@@ -53,6 +59,7 @@ mod raster_images {
         image: &crate::svg_engine::usvg::ImageKind,
         transform: tiny_skia::Transform,
         rendering_mode: ImageRendering,
+        is_bitmap_glyph: bool,
         pixmap: &mut tiny_skia::PixmapMut,
     ) -> Option<()> {
         let raster = match image {
@@ -72,7 +79,13 @@ mod raster_images {
                 decode_webp(data).log_none(|| log::warn!("Failed to decode a WebP image."))
             }
         }?;
-        super::image_sampling::render_raster(&raster, transform, rendering_mode, pixmap)
+        super::image_sampling::render_raster(
+            &raster,
+            transform,
+            rendering_mode,
+            is_bitmap_glyph,
+            pixmap,
+        )
     }
 
     fn decode_png(data: &[u8]) -> Option<tiny_skia::Pixmap> {

@@ -52,6 +52,7 @@ fn assert_png_glyph_zero_dimensions_rejected(bytes: &[u8], character: char) -> R
 
 fn assert_png_glyph_bounds(bitmap: &BitmapGlyph<'_>, data: &[u8]) -> Result<(), String> {
     let image = png_glyph_image(bitmap, data).ok_or("valid bitmap image missing")?;
+    assert!(image.is_bitmap_glyph);
     let bounds = image.abs_bounding_box;
     assert_eq!((bounds.x(), bounds.y()), (0.0, 0.0));
     assert_eq!(bounds.width(), bitmap.width as f32);

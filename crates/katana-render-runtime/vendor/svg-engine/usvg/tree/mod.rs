@@ -1538,6 +1538,7 @@ pub struct Image {
     pub(crate) visible: bool,
     pub(crate) size: Size,
     pub(crate) rendering_mode: ImageRendering,
+    pub(crate) is_bitmap_glyph: bool,
     pub(crate) kind: ImageKind,
     pub(crate) abs_transform: Transform,
     pub(crate) abs_bounding_box: NonZeroRect,

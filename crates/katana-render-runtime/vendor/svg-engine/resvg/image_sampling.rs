@@ -7,9 +7,10 @@ pub(super) fn render_raster(
     raster: &tiny_skia::Pixmap,
     transform: tiny_skia::Transform,
     rendering_mode: ImageRendering,
+    is_bitmap_glyph: bool,
     pixmap: &mut tiny_skia::PixmapMut,
 ) -> Option<()> {
-    if render_with_skia_sampling(raster, transform, rendering_mode, pixmap) {
+    if !is_bitmap_glyph && render_with_skia_sampling(raster, transform, rendering_mode, pixmap) {
         return Some(());
     }
     let rect = tiny_skia::Size::from_wh(raster.width() as f32, raster.height() as f32)?
@@ -172,7 +173,58 @@ fn premultiplied_info(width: u32, height: u32) -> ImageInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{ImageRendering, cache_size, render_with_skia_sampling};
+    use super::{ImageRendering, cache_size, render_raster, render_with_skia_sampling};
+
+    #[test]
+    fn bitmap_glyph_uses_bicubic_while_authored_image_uses_skia() -> Result<(), String> {
+        let source = sampling_test_source()?;
+        let glyph = sampling_test_render(&source, true)?;
+        let image = sampling_test_render(&source, false)?;
+        let mut skia = tiny_skia::Pixmap::new(4, 4).ok_or("skia allocation failed")?;
+        assert!(render_with_skia_sampling(
+            &source,
+            tiny_skia::Transform::from_scale(0.25, 0.25),
+            ImageRendering::OptimizeQuality,
+            &mut skia.as_mut()
+        ));
+        assert_eq!(image.data(), skia.data());
+        assert_ne!(glyph.data(), skia.data());
+        Ok(())
+    }
+
+    fn sampling_test_source() -> Result<tiny_skia::Pixmap, String> {
+        let mut source = tiny_skia::Pixmap::new(16, 16).ok_or("source allocation failed")?;
+        for (index, pixel) in source
+            .data_mut()
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            *pixel = if index % 3 == 0 {
+                [255; 4]
+            } else {
+                [0, 0, 0, 255]
+            };
+        }
+        Ok(source)
+    }
+
+    fn sampling_test_render(
+        source: &tiny_skia::Pixmap,
+        glyph: bool,
+    ) -> Result<tiny_skia::Pixmap, String> {
+        let mut image = tiny_skia::Pixmap::new(4, 4).ok_or("image allocation failed")?;
+        render_raster(
+            source,
+            tiny_skia::Transform::from_scale(0.25, 0.25),
+            ImageRendering::OptimizeQuality,
+            glyph,
+            &mut image.as_mut(),
+        )
+        .ok_or("image render failed")?;
+        Ok(image)
+    }
 
     #[test]
     fn cache_level_remains_at_least_as_large_as_both_target_axes() {

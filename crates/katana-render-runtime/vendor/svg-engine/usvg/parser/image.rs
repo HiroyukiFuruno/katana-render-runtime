@@ -234,6 +234,7 @@ pub(crate) fn convert_inner(
         visible,
         size: actual_size,
         rendering_mode,
+        is_bitmap_glyph: false,
         kind,
         abs_transform,
         abs_bounding_box,

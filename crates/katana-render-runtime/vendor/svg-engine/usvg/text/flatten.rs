@@ -435,6 +435,7 @@ fn png_glyph_image(image: &BitmapGlyph<'_>, data: &[u8]) -> Option<Image> {
         visible: true,
         size,
         rendering_mode: ImageRendering::OptimizeQuality,
+        is_bitmap_glyph: true,
         kind: ImageKind::PNG(Arc::new(data.to_vec())),
         abs_transform: Transform::default(),
         abs_bounding_box: size.to_non_zero_rect(0.0, 0.0),

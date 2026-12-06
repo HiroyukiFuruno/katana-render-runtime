@@ -64,6 +64,7 @@ fn image_node(id: &str, kind: ImageKind) -> Result<Node, String> {
         visible: true,
         size,
         rendering_mode: ImageRendering::OptimizeQuality,
+        is_bitmap_glyph: false,
         kind,
         abs_transform: Transform::default(),
         abs_bounding_box: bounds,

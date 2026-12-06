@@ -88,9 +88,9 @@
       "source": "crates/usvg/src/parser/image.rs",
       "destination": "usvg/parser/image.rs",
       "sourceSha256": "8b25d3be7b87818db7bd28745f9d816a72a60463f08f00530fbf7cad12979be1",
-      "transplantedSha256": "4ad87f434b5e2b667a656568145d8db989b3fb71047388c77912eb7c941de9ee",
+      "transplantedSha256": "9093136457d3f89ccbe7f7f221a4bc908d50b041bd583e0cb102ce1d78ae9543",
       "sourceBytes": 12821,
-      "transplantedBytes": 15241,
+      "transplantedBytes": 15273,
       "adaptations": {
         "cratePaths": 4,
         "enabledFeaturePredicates": {},
@@ -319,9 +319,9 @@
       "source": "crates/usvg/src/text/flatten.rs",
       "destination": "usvg/text/flatten.rs",
       "sourceSha256": "b27b10e17bcf35fbbae67198451cbc40406276ed916e2e66d45a561a253f7c3b",
-      "transplantedSha256": "900c96304ba2cc6a7a1a95a21932aabafe813252b6867be7f646e521dff92e61",
+      "transplantedSha256": "c10b9dbb07afe3c8264880fd19aef6d77ab2c1dabb6bb1e9b6a4a1cfd799dbee",
       "sourceBytes": 16066,
-      "transplantedBytes": 17558,
+      "transplantedBytes": 17589,
       "adaptations": {
         "cratePaths": 9,
         "enabledFeaturePredicates": {},
@@ -397,9 +397,9 @@
       "source": "crates/usvg/src/tree/mod.rs",
       "destination": "usvg/tree/mod.rs",
       "sourceSha256": "b1754318ff918ecc347657bedcc9414e60a8864334b430ee9bd4a6ab566760e7",
-      "transplantedSha256": "3d161f56e77d0811250324e2fdd8acc78d7a9b3194d8babb18a05f0dad7d73ac",
+      "transplantedSha256": "7e13307ca04f95f3750c706591819f1f5bc38b6c09316d8d0c2ff4cbb997394e",
       "sourceBytes": 53256,
-      "transplantedBytes": 53792,
+      "transplantedBytes": 53830,
       "adaptations": {
         "cratePaths": 1,
         "enabledFeaturePredicates": {
@@ -609,9 +609,9 @@
       "source": "crates/resvg/src/image.rs",
       "destination": "resvg/image.rs",
       "sourceSha256": "41b548fc8627822cda2357c653eb86092f91eabd45ff8ed5d3f9b16fee89734e",
-      "transplantedSha256": "cef18f3bb4dec5c6acfb7f088d5f5afa515152afbd409fb4c5bcd3c0d8b34e09",
+      "transplantedSha256": "81665b7b15aa31a496971cc22ffb77008fad3bf97baf9c77c14aa6acfec2d7c5",
       "sourceBytes": 6702,
-      "transplantedBytes": 5430,
+      "transplantedBytes": 5641,
       "adaptations": {
         "cratePaths": 2,
         "enabledFeaturePredicates": {
@@ -692,8 +692,8 @@
   "localFiles": [
     {
       "destination": "resvg/image_sampling.rs",
-      "sha256": "8765d2fe2bf66aab17b3132f5078a30af0b6712fa40fb63b7c9ba2975f74ab10",
-      "bytes": 7620
+      "sha256": "ef71a3969843f1c9925da2216d6c610d0cfc22707c791854bf14024d85bacc72",
+      "bytes": 9350
     }
   ]
 }
