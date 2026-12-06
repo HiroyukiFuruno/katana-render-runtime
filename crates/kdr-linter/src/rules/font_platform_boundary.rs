@@ -109,4 +109,13 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn platform_condition_scanner_ignores_non_identifier_tokens() -> syn::Result<()> {
+        let tokens = "1 + 2"
+            .parse::<proc_macro2::TokenStream>()
+            .map_err(|error| syn::Error::new(proc_macro2::Span::call_site(), error))?;
+        assert!(!super::has_platform_condition(tokens));
+        Ok(())
+    }
 }

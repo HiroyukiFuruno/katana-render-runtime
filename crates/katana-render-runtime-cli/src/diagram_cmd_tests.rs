@@ -126,7 +126,7 @@ fn render_rejects_theme_options_for_non_plantuml_after_reading_input()
         output: None,
         runtime: Some("runtime.js".into()),
         theme: Some("not-supported".to_string()),
-        theme_from: None,
+        theme_from: Some("/themes".into()),
         theme_mode: None,
         cache_dir: None,
     });

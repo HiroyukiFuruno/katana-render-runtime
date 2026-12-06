@@ -139,6 +139,10 @@ mod tests {
         assert!(embedded_drawio_text_markup(&wrap("drawio", raster)).is_none());
         let missing_href = r#"<image data-hint="data:image/svg+xml"/>"#;
         assert!(embedded_drawio_text_markup(&wrap("drawio", missing_href)).is_none());
+        for payload in ["%%%", "/w==", "PG5vdC14bWw+", "PHN2Zz48cmVjdC8+PC9zdmc+"] {
+            let invalid = format!(r#"<image href="data:image/svg+xml;base64,{payload}"/>"#);
+            assert!(embedded_drawio_text_markup(&wrap("drawio", &invalid)).is_none());
+        }
         assert!(
             embedded_drawio_text_markup(
                 "<svg aria-roledescription=\"drawio\"><image href=\"data:image/svg+xml"

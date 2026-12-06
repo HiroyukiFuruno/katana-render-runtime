@@ -101,3 +101,33 @@ fn inner_border_radii(
         .resolved_inner_border_radii(width, height)
         .map(|(rx, ry)| (rx.min(inner_width / 2.0), ry.min(inner_height / 2.0)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, append_rounded_border_edges, rounded_edge_colors_present};
+
+    #[test]
+    fn rounded_edges_emit_one_path_per_colored_border_side() {
+        let mut style = CssStyle::browser_default();
+        style.apply("border", "2px solid red");
+        style.apply("border-radius", "4px");
+        let mut svg = String::new();
+
+        assert!(rounded_edge_colors_present(&style));
+        append_rounded_border_edges(&mut svg, 0.0, 0.0, 40.0, 20.0, &style);
+
+        assert_eq!(svg.matches("<path ").count(), 4);
+        assert!(svg.contains("fill=\"red\""));
+    }
+
+    #[test]
+    fn zero_width_borders_do_not_emit_rounded_edge_paths() {
+        let style = CssStyle::browser_default();
+        let mut svg = String::new();
+
+        assert!(!rounded_edge_colors_present(&style));
+        append_rounded_border_edges(&mut svg, 0.0, 0.0, 40.0, 20.0, &style);
+
+        assert!(svg.is_empty());
+    }
+}
