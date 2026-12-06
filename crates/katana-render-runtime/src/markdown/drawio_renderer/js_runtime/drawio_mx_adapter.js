@@ -102,7 +102,10 @@ function katanaResolveDrawioHtmlImages(svg, context) {
   for (const image of Array.from(svg.querySelectorAll("img"))) {
     const src = image.getAttribute("src");
     if (!src) continue;
-    image.setAttribute("src", katanaDrawioResolvedImageSrc(context.resources, context.externalResources, src));
+    image.setAttribute(
+      "src",
+      katanaDrawioResolvedImageSrc(context.resources, context.externalResources, src),
+    );
   }
 }
 

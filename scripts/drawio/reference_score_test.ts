@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DrawioReferenceScores } from "./reference-score";
 import { MagickOps } from "../mermaid/reference_image_ops";
+import { DrawioReferenceScores } from "./reference-score";
 
 const identical = {
   canvasRmseScore: 100,
