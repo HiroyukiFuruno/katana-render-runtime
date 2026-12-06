@@ -181,7 +181,12 @@ mod coverage_tests {
             &[("style".into(), "writing-mode:vertical-rl".into())],
             &CssStyle::browser_default(),
         );
-        let nodes = [HtmlDocumentNode::Text("A  ".into())];
+        let nodes = [HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "span".into(),
+            attributes: Vec::new(),
+            children: vec![HtmlDocumentNode::Text("A  ".into())],
+        }];
         let plan = VerticalInlinePlan::new(&nodes, &style, 200.0);
 
         let text: String = plan
@@ -206,10 +211,15 @@ mod coverage_tests {
             )],
             &CssStyle::browser_default(),
         );
-        let nodes = [
-            HtmlDocumentNode::Text("A ".into()),
-            HtmlDocumentNode::Text("B".into()),
-        ];
+        let nodes = [HtmlDocumentNode::Element {
+            node_id: 2,
+            tag: "span".into(),
+            attributes: Vec::new(),
+            children: vec![
+                HtmlDocumentNode::Text("A ".into()),
+                HtmlDocumentNode::Text("B".into()),
+            ],
+        }];
         let plan = VerticalInlinePlan::new(&nodes, &style, 1.0);
 
         let columns: Vec<_> = plan

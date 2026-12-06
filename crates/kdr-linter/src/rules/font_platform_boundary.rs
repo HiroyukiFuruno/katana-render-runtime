@@ -111,11 +111,10 @@ mod tests {
     }
 
     #[test]
-    fn platform_condition_scanner_ignores_non_identifier_tokens() -> syn::Result<()> {
-        let tokens = "1 + 2"
-            .parse::<proc_macro2::TokenStream>()
-            .map_err(|error| syn::Error::new(proc_macro2::Span::call_site(), error))?;
+    fn platform_condition_scanner_ignores_non_identifier_tokens() {
+        let tokens = proc_macro2::TokenStream::from_iter([proc_macro2::TokenTree::Punct(
+            proc_macro2::Punct::new('+', proc_macro2::Spacing::Alone),
+        )]);
         assert!(!super::has_platform_condition(tokens));
-        Ok(())
     }
 }

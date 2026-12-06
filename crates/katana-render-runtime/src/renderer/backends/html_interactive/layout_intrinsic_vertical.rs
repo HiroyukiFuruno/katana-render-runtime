@@ -142,10 +142,18 @@ mod tests {
         let nodes = [HtmlDocumentNode::Element {
             node_id: 1,
             tag: "span".into(),
-            attributes: vec![("style".into(), "opacity:0.5".into())],
+            attributes: vec![("style".into(), "display:block;opacity:0.5".into())],
             children: vec![HtmlDocumentNode::Text("content".into())],
         }];
 
         assert_eq!(vertical_plan_width(&nodes, &style), None);
+
+        let plain_nodes = [HtmlDocumentNode::Element {
+            node_id: 2,
+            tag: "span".into(),
+            attributes: vec![("style".into(), "display:block".into())],
+            children: vec![HtmlDocumentNode::Text("content".into())],
+        }];
+        assert!(vertical_plan_width(&plain_nodes, &style).is_some());
     }
 }
