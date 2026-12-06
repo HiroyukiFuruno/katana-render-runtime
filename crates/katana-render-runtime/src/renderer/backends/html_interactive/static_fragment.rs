@@ -41,6 +41,7 @@ impl StaticHtmlFragmentRenderer {
 mod tests {
     type RowBounds = Vec<(f32, f32, f32)>;
     type TextExtents = Vec<(f32, f32)>;
+    type ExactTextExtents<const N: usize> = [(f32, f32); N];
 
     use super::StaticHtmlFragmentRenderer;
     use crate::markdown::svg_rasterize::SvgRasterizeOps;
@@ -107,12 +108,11 @@ mod tests {
             .descendants()
             .find(|n| n.has_tag_name("clipPath"))
             .ok_or("clip missing")?;
-        let width = clip
+        let rect = clip
             .children()
             .find(|n| n.has_tag_name("rect"))
-            .and_then(|n| n.attribute("width"))
-            .ok_or("width missing")?
-            .parse::<f32>()?;
+            .ok_or("width missing")?;
+        let width = required_f32(rect, "width", "width missing")?;
         assert!((160.0..220.0).contains(&width), "width={width}");
         Ok(())
     }
@@ -158,12 +158,9 @@ mod tests {
         let document = roxmltree::Document::parse(svg)?;
         let mut rows: Vec<(f32, f32, f32)> = Vec::new();
         for node in document.descendants().filter(|n| n.has_tag_name("text")) {
-            let x = node.attribute("x").ok_or("missing x")?.parse::<f32>()?;
-            let y = node.attribute("y").ok_or("missing y")?.parse::<f32>()?;
-            let w = node
-                .attribute("textLength")
-                .ok_or("missing width")?
-                .parse::<f32>()?;
+            let x = required_f32(node, "x", "missing x")?;
+            let y = required_f32(node, "y", "missing y")?;
+            let w = required_f32(node, "textLength", "missing width")?;
             if let Some(row) = rows.iter_mut().find(|row| (row.0 - y).abs() < 0.01) {
                 row.1 = row.1.min(x);
                 row.2 = row.2.max(x + w);
@@ -181,15 +178,7 @@ mod tests {
             r#"<!doctype html><body style="margin:0;background:transparent"><div style="font-size:12px;line-height:1.2"><p style="margin:0">first</p><hr size="1"><p style="margin:0">second</p></div></body>"#,
         )?;
         let doc = roxmltree::Document::parse(&svg)?;
-        let baseline = |text| {
-            doc.descendants()
-                .find(|n| n.has_tag_name("text") && n.text() == Some(text))
-                .and_then(|n| n.attribute("y"))
-                .and_then(|y| y.parse::<f32>().ok())
-        };
-        let (Some(first), Some(second)) = (baseline("first"), baseline("second")) else {
-            return Err("missing text baselines".into());
-        };
+        let [first, second] = baseline_pair(&doc)?;
         assert!((second - first - 27.390625).abs() < 0.01);
         Ok(())
     }
@@ -201,16 +190,7 @@ mod tests {
             r#"<!doctype html><body style="margin:0;background:transparent"><div style="font-size:12px;line-height:1.2"><p style="margin:0">first</p><hr><p style="margin:0">second</p></div></body>"#,
         )?;
         let document = roxmltree::Document::parse(&svg)?;
-        let text_baselines = ["first", "second"].map(|text| {
-            document
-                .descendants()
-                .find(|node| node.has_tag_name("text") && node.text() == Some(text))
-                .and_then(|node| node.attribute("y"))
-                .and_then(|y| y.parse::<f32>().ok())
-        });
-        let [Some(first), Some(second)] = text_baselines else {
-            return Err("missing text baselines".into());
-        };
+        let [first, second] = baseline_pair(&document)?;
         assert!((second - first - 28.390625).abs() < 0.01);
         let rule = document
             .descendants()
@@ -245,9 +225,8 @@ mod tests {
         )?;
         let document = roxmltree::Document::parse(&svg)?;
         let lines = text_extents(&document)?;
-        let [(first, width), (second, next_width)] = lines.as_slice() else {
-            return Err("expected two inline runs".into());
-        };
+        let [(first, width), (second, next_width)] =
+            exact_runs::<2>(&lines, "expected two inline runs")?;
         assert!((first + width - second).abs() < 0.1, "{lines:?}");
         assert!(
             (first + (width + next_width) / 2.0 - 100.0).abs() < 0.1,
@@ -263,9 +242,8 @@ mod tests {
         )?;
         let document = roxmltree::Document::parse(&svg)?;
         let lines = text_extents(&document)?;
-        let [(first, first_width), (second, second_width), _] = lines.as_slice() else {
-            return Err("expected three nested inline text runs".into());
-        };
+        let [(first, first_width), (second, second_width), _] =
+            exact_runs::<3>(&lines, "expected three nested inline text runs")?;
         assert!((first + first_width - second).abs() < 0.1, "{lines:?}");
         assert!(
             (second + second_width - lines[2].0).abs() < 0.1,
@@ -282,9 +260,8 @@ mod tests {
         )?;
         let document = roxmltree::Document::parse(&svg)?;
         let extents = text_extents(&document)?;
-        let [(x, width), _] = extents.as_slice() else {
-            return Err("expected two independently aligned lines".into());
-        };
+        let [(x, width), _] =
+            exact_runs::<2>(&extents, "expected two independently aligned lines")?;
         assert!((x + width - 249.0).abs() < 0.5, "{extents:?}");
         Ok(())
     }
@@ -297,10 +274,8 @@ mod tests {
         )?;
         let document = roxmltree::Document::parse(&svg)?;
         let extents = text_extents(&document)?;
-        let [(x, width)] = extents.as_slice() else {
-            return Err("expected one unwrapped text run".into());
-        };
-        assert!(*x < 89.0, "{extents:?}");
+        let [(x, width)] = exact_runs::<1>(&extents, "expected one unwrapped text run")?;
+        assert!(x < 89.0, "{extents:?}");
         assert!((x + width - 90.0).abs() < 1.0, "{extents:?}");
         Ok(())
     }
@@ -313,12 +288,115 @@ mod tests {
             .filter(|node| node.has_tag_name("text"))
             .map(|node| {
                 Ok((
-                    node.attribute("x").ok_or("missing x")?.parse()?,
-                    node.attribute("textLength")
-                        .ok_or("missing textLength")?
-                        .parse()?,
+                    required_f32(node, "x", "missing x")?,
+                    required_f32(node, "textLength", "missing textLength")?,
                 ))
             })
             .collect()
+    }
+
+    fn required_f32(
+        node: roxmltree::Node<'_, '_>,
+        attribute: &str,
+        missing: &'static str,
+    ) -> Result<f32, Box<dyn std::error::Error>> {
+        Ok(node.attribute(attribute).ok_or(missing)?.parse()?)
+    }
+
+    fn exact_runs<const N: usize>(
+        runs: &[(f32, f32)],
+        error: &'static str,
+    ) -> Result<ExactTextExtents<N>, Box<dyn std::error::Error>> {
+        runs.try_into().map_err(|_| error.into())
+    }
+
+    fn baseline_pair(document: &roxmltree::Document<'_>) -> Result<[f32; 2], String> {
+        let values = ["first", "second"].map(|text| {
+            document
+                .descendants()
+                .find(|node| node.has_tag_name("text") && node.text() == Some(text))
+                .and_then(|node| node.attribute("y"))
+                .and_then(|value| value.parse::<f32>().ok())
+        });
+        match values {
+            [Some(first), Some(second)] => Ok([first, second]),
+            _ => Err("missing text baselines".to_string()),
+        }
+    }
+
+    #[test]
+    fn numeric_attributes_preserve_missing_and_invalid_errors()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let document = roxmltree::Document::parse(r#"<svg><text x="12" y="bad"/></svg>"#)?;
+        let node = document
+            .descendants()
+            .find(|node| node.has_tag_name("text"))
+            .ok_or("missing text")?;
+        assert_eq!(required_f32(node, "x", "missing x")?, 12.0);
+        assert_eq!(
+            required_f32(node, "width", "width missing")
+                .err()
+                .ok_or("accepted missing width")?
+                .to_string(),
+            "width missing"
+        );
+        let error = required_f32(node, "y", "missing y")
+            .err()
+            .ok_or("accepted invalid y")?;
+        assert!(error.downcast_ref::<std::num::ParseFloatError>().is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn exact_runs_reject_missing_and_extra_extents() -> Result<(), Box<dyn std::error::Error>> {
+        let runs = [(1.0, 2.0), (3.0, 4.0)];
+        assert_eq!(exact_runs::<2>(&runs, "expected two")?, runs);
+        for invalid in [&runs[..1], &[(1.0, 2.0), (3.0, 4.0), (5.0, 6.0)][..]] {
+            assert_eq!(
+                exact_runs::<2>(invalid, "expected two")
+                    .err()
+                    .ok_or("accepted wrong count")?
+                    .to_string(),
+                "expected two"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exact_run_errors_preserve_each_requested_count() {
+        let runs = [(1.0, 2.0), (3.0, 4.0)];
+        assert_eq!(
+            exact_runs::<1>(&runs, "expected one")
+                .err()
+                .map(|error| error.to_string()),
+            Some("expected one".to_string())
+        );
+        assert_eq!(
+            exact_runs::<3>(&runs, "expected three")
+                .err()
+                .map(|error| error.to_string()),
+            Some("expected three".to_string())
+        );
+    }
+
+    #[test]
+    fn baseline_pair_rejects_missing_or_invalid_positions() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let valid = roxmltree::Document::parse(
+            r#"<svg><text y="2">first</text><text y="5">second</text></svg>"#,
+        )?;
+        assert_eq!(baseline_pair(&valid)?, [2.0, 5.0]);
+        for markup in [
+            r#"<svg><text y="2">first</text></svg>"#,
+            r#"<svg><text y="bad">first</text><text y="5">second</text></svg>"#,
+        ] {
+            let invalid = roxmltree::Document::parse(markup)?;
+            assert_eq!(
+                baseline_pair(&invalid),
+                Err("missing text baselines".to_string())
+            );
+        }
+        Ok(())
     }
 }
