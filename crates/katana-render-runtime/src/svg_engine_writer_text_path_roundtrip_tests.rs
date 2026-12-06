@@ -49,6 +49,45 @@ fn mask_text_path_definition_survives_writer_roundtrip() -> Result<(), String> {
     assert_text_path_roundtrip(input, "mask text path", true)
 }
 
+#[test]
+fn plain_text_sibling_does_not_create_a_text_path_definition() -> Result<(), String> {
+    let input = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60">
+      <defs><path id="curve" d="M5 35 H110"/></defs>
+      <text font-family="Noto Sans" font-size="12" x="5" y="15">Plain</text>
+      <text font-family="Noto Sans" font-size="12"><textPath href="#curve">On path</textPath></text>
+    </svg>"##;
+    let tree = parse_writer_svg(input, "plain text beside path")?;
+    let serialized = tree.to_string(&usvg::WriteOptions {
+        preserve_text: true,
+        ..Default::default()
+    });
+    assert_single_text_path_definition(&serialized)?;
+    assert_text_path_roundtrip(input, "plain text beside path", true)
+}
+
+fn assert_single_text_path_definition(serialized: &str) -> Result<(), String> {
+    let document =
+        usvg::roxmltree::Document::parse(serialized).map_err(|error| error.to_string())?;
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.has_tag_name("textPath"))
+            .count(),
+        1
+    );
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.has_tag_name("path")
+                && node
+                    .parent_element()
+                    .is_some_and(|parent| parent.has_tag_name("defs")))
+            .count(),
+        1
+    );
+    Ok(())
+}
+
 fn assert_text_path_roundtrip(input: &str, case: &str, preserve_text: bool) -> Result<(), String> {
     let original = parse_writer_svg(input, case)?;
     let options = usvg::WriteOptions {

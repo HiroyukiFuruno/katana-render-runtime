@@ -54,12 +54,15 @@ pub(crate) fn convert(
                 return Ok(Vec::new());
             }
         };
-        if let svgtypes::FilterValue::Url(url) = func {
-            if !append_filter_url(node, state, object_bbox, cache, &mut filters, url) {
-                has_invalid_urls = true;
+        match convert_filter_function(node, state, func) {
+            FilterOperation::Url(url) => {
+                if !append_filter_url(node, state, object_bbox, cache, &mut filters, url) {
+                    has_invalid_urls = true;
+                }
             }
-        } else if let Some(kind) = convert_filter_function(node, state, func) {
-            append_base_filter(node, object_bbox, kind, &mut filters, cache);
+            FilterOperation::Primitive(kind) => {
+                append_base_filter(node, object_bbox, kind, &mut filters, cache);
+            }
         }
     }
     finish_filter_list(filters, has_invalid_urls)
@@ -127,12 +130,17 @@ fn filter_function_region(
             Some(rect)
 }
 
-fn convert_filter_function(
+enum FilterOperation<'a> {
+    Url(&'a str),
+    Primitive(Kind),
+}
+
+fn convert_filter_function<'a>(
     node: SvgNode,
     state: &converter::State,
-    func: svgtypes::FilterValue<'_>,
-) -> Option<Kind> {
-    Some(match func {
+    func: svgtypes::FilterValue<'a>,
+) -> FilterOperation<'a> {
+    let kind = match func {
             svgtypes::FilterValue::Blur(std_dev) => convert_blur_function(node, std_dev, state),
             svgtypes::FilterValue::DropShadow {
                 color,
@@ -148,8 +156,9 @@ fn convert_filter_function(
             svgtypes::FilterValue::Opacity(amount) => convert_opacity_function(amount),
             svgtypes::FilterValue::Sepia(amount) => convert_sepia_function(amount),
             svgtypes::FilterValue::Saturate(amount) => convert_saturate_function(amount),
-            svgtypes::FilterValue::Url(_) => return None,
-    })
+            svgtypes::FilterValue::Url(url) => return FilterOperation::Url(url),
+    };
+    FilterOperation::Primitive(kind)
 }
 
 fn append_filter_url(

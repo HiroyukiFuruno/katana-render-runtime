@@ -75,9 +75,9 @@
       "source": "crates/usvg/src/parser/filter.rs",
       "destination": "usvg/parser/filter.rs",
       "sourceSha256": "b3c9485b5abf41ce9d7a7a711cff27a307260b4496bc0518ef43d37f9d73a74b",
-      "transplantedSha256": "af5eff35fb277c5aa8ca16b00c04fbbeee981c59a2dfcec0335f18d7cb44d63f",
+      "transplantedSha256": "ab656a0850bd9caf7893eab1a5c4a4f7bd5aafb397cb17b3a29f3c54a40dd39a",
       "sourceBytes": 42587,
-      "transplantedBytes": 44301,
+      "transplantedBytes": 44507,
       "adaptations": {
         "cratePaths": 3,
         "enabledFeaturePredicates": {},

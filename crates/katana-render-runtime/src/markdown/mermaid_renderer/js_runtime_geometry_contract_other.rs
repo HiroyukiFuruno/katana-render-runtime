@@ -3,7 +3,11 @@ use super::*;
 #[path = "js_runtime_geometry_contract_other_treemap.rs"]
 mod treemap;
 
-fn commit<'a>(root: Node<'a, 'a>, viewport: Bounds, name: &str) -> Result<Point, String> {
+fn commit<'a>(
+    root: Node<'a, 'a>,
+    viewport: Bounds,
+    name: &str,
+) -> Result<(Point, Vec<Point>), String> {
     let node = unique(root.descendants().filter(|item| {
         item.has_tag_name("circle")
             && class(*item, "commit")
@@ -15,6 +19,12 @@ fn commit<'a>(root: Node<'a, 'a>, viewport: Bounds, name: &str) -> Result<Point,
         "commit bullet must have area",
     )?;
     let point = global(node, [number(node, "cx", None)?, number(node, "cy", None)?])?;
+    let bounds = commit_label_bounds(root, viewport, name)?;
+    let bullets = nearest_commit(root, bounds, point)?;
+    Ok((point, bullets))
+}
+
+fn commit_label_bounds(root: Node<'_, '_>, viewport: Bounds, name: &str) -> Result<Bounds, String> {
     let label = unique(
         root.descendants()
             .filter(|item| class(*item, "commit-label") && text(*item) == name),
@@ -29,16 +39,20 @@ fn commit<'a>(root: Node<'a, 'a>, viewport: Bounds, name: &str) -> Result<Point,
         "commit label detached from own background",
     )?;
     view_contains(viewport, bounds)?;
-    nearest_commit(root, bounds, point)?;
-    Ok(point)
+    Ok(bounds)
 }
 
-fn nearest_commit(root: Node<'_, '_>, bounds: Bounds, expected: Point) -> Result<(), String> {
+fn nearest_commit(
+    root: Node<'_, '_>,
+    bounds: Bounds,
+    expected: Point,
+) -> Result<Vec<Point>, String> {
     let center = [
         (bounds[0] + bounds[RIGHT_BOUND_INDEX]) / 2.0,
         (bounds[1] + bounds[BOTTOM_BOUND_INDEX]) / 2.0,
     ];
     let distance = |point: Point| (point[0] - center[0]).powi(2) + (point[1] - center[1]).powi(2);
+    let mut bullets = Vec::new();
     for node in root
         .descendants()
         .filter(|node| node.has_tag_name("circle") && class(*node, "commit"))
@@ -48,8 +62,11 @@ fn nearest_commit(root: Node<'_, '_>, bounds: Bounds, expected: Point) -> Result
             distance(expected) <= distance(point) + SERIALIZED_TOLERANCE,
             "commit label nearer a different source commit",
         )?;
+        if !class(node, "commit-merge") {
+            bullets.push(point);
+        }
     }
-    Ok(())
+    Ok(bullets)
 }
 
 fn git_source_relations(
@@ -86,18 +103,9 @@ impl GeometryContract {
     pub(crate) fn git_graph(svg: &str) -> Result<(), String> {
         let (doc, viewport) = document(svg)?;
         let root = doc.root_element();
-        let base = commit(root, viewport, "base")?;
-        let feature = commit(root, viewport, "rust-js")?;
+        let (base, bullets) = commit(root, viewport, "base")?;
+        let (feature, _) = commit(root, viewport, "rust-js")?;
         require(!near(base, feature), "commit bullets collapsed")?;
-        let bullets = root
-            .descendants()
-            .filter(|item| {
-                item.has_tag_name("circle")
-                    && class(*item, "commit")
-                    && !class(*item, "commit-merge")
-            })
-            .map(|item| global(item, [number(item, "cx", None)?, number(item, "cy", None)?]))
-            .collect::<Result<Vec<_>, _>>()?;
         require(
             bullets.len() == EXPECTED_GIT_COMMIT_COUNT,
             "git commit inventory changed",
