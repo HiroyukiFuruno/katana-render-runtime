@@ -2457,7 +2457,7 @@ function playwrightMacosWorkflowRegistered(context: ContractContext): boolean {
         "      - name: Install JavaScript dependencies\n        if: matrix.os != 'windows-latest'",
       ) &&
       workflow.includes(
-        "      - name: Install just\n        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
+        "      - name: Install just\n        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
       ) &&
       workflow.includes(
         "      - name: Install Chrome for the macOS official producer browser test\n        if: matrix.platform == 'mac-arm64'\n        run: bunx playwright install chrome chromium",
