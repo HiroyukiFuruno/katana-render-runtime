@@ -200,6 +200,35 @@ mod tests {
     }
 
     #[test]
+    fn extracts_icons_from_html_src_attribute_encodings() -> Result<(), String> {
+        let source = concat!(
+            r#"<img src="https://icons.diagrams.net/iconfinder/data/icons/a/double.png">"#,
+            r#"<img src='https://icons.diagrams.net/iconfinder/data/icons/a/single.png'>"#,
+            r#"<img src=&quot;https://icons.diagrams.net/iconfinder/data/icons/a/quoted.png&quot;>"#,
+            r#"<img src=&apos;https://icons.diagrams.net/iconfinder/data/icons/a/apostrophe.png&apos;>"#,
+        );
+        let urls = icon_urls(source)?;
+        assert_eq!(urls.len(), 4);
+        assert!(urls.iter().any(|url| url.path().ends_with("/double.png")));
+        assert!(urls.iter().any(|url| url.path().ends_with("/single.png")));
+        assert!(urls.iter().any(|url| url.path().ends_with("/quoted.png")));
+        assert!(
+            urls.iter()
+                .any(|url| url.path().ends_with("/apostrophe.png"))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_unparseable_external_icon_and_redirect_urls() {
+        assert_eq!(
+            canonical_icon_url("not a URL").err().as_deref(),
+            Some("Draw.io external icon URL is invalid")
+        );
+        assert!(icon_redirect("not a URL").is_err());
+    }
+
+    #[test]
     fn rejects_unapproved_iconfinder_hosts() {
         assert!(canonical_icon_url("https://cdn5.iconfinder.com/data/icons/a/b.png").is_err());
         assert!(canonical_icon_url("https://example.com/data/icons/a/b.png").is_err());
