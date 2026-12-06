@@ -35,17 +35,13 @@ pub(in crate::markdown::svg_rasterize) fn source_open(
     path: &std::path::Path,
     stamp: &crate::markdown::svg_rasterize::text_shaping::FileStamp,
 ) {
-    if !enabled() {
-        return;
-    }
-    count(Metric::SourceFirstOpenAttempt);
-    let mut hash = Sha256::new();
-    hash.update(path.as_os_str().as_encoded_bytes());
-    hash.update(format!("{stamp:?}").as_bytes());
-    let key = hash.finalize().into();
     ACTIVE.with(|active| {
         if let Some(snapshot) = active.borrow_mut().as_mut() {
-            snapshot.work.source_open(key);
+            snapshot.counters.bump(Metric::SourceFirstOpenAttempt);
+            let mut hash = Sha256::new();
+            hash.update(path.as_os_str().as_encoded_bytes());
+            hash.update(format!("{stamp:?}").as_bytes());
+            snapshot.work.source_open(hash.finalize().into());
         }
     });
 }

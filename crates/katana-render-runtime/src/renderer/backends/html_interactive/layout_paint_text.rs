@@ -70,15 +70,20 @@ impl FontMarkupCache {
         if bytes > MAX_CACHED_FONT_MARKUP_BYTES {
             return;
         }
-        while let Some(evicted_key) = self.entries.keys().next().cloned() {
+        while let Some((evicted_key, evicted_bytes)) = self
+            .entries
+            .iter()
+            .next()
+            .map(|(key, value)| (key.clone(), retained_markup_bytes(key, value)))
+        {
             if self.entries.len() < MAX_CACHED_FONT_MARKUPS
                 && self.retained_bytes + bytes <= MAX_CACHED_FONT_MARKUP_BYTES
             {
                 break;
             }
-            if let Some((evicted_key, evicted)) = self.entries.remove_entry(&evicted_key) {
-                self.retained_bytes -= retained_markup_bytes(&evicted_key, &evicted);
-            }
+            /* WHY: keyは同じmapの直前のentryから取得し、容量はclone前の実体で測る。 */
+            let _ = self.entries.remove(&evicted_key);
+            self.retained_bytes -= evicted_bytes;
         }
         self.retained_bytes += bytes;
         self.entries.insert(key, markup);

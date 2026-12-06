@@ -34,12 +34,10 @@ fn reused_alias_id(
     face: &resvg::usvg::fontdb::FaceInfo,
     database: &Arc<Database>,
 ) -> Option<ID> {
-    let matched = alias.matches(face, database);
+    let id = alias.matches(face, database).then_some(alias.face.id);
     #[cfg(test)]
-    if matched {
-        record_alias("reused", alias.origin, alias.face.id);
-    }
-    matched.then_some(alias.face.id)
+    let id = id.inspect(|id| record_alias("reused", alias.origin, *id));
+    id
 }
 
 pub(super) struct Attempt<'a> {

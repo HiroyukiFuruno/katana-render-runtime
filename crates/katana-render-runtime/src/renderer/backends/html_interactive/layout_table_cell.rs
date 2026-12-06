@@ -27,17 +27,11 @@ pub(super) fn table_cell_height(
 }
 
 fn measured_cell_text(cell: &TableCell) -> String {
-    if !cell
-        .children
-        .iter()
-        .all(|node| matches!(node, HtmlDocumentNode::Text(_)))
-    {
-        return node_text(&cell.children);
-    }
     let mut raw = String::new();
     for child in &cell.children {
-        if let HtmlDocumentNode::Text(value) = child {
-            raw.push_str(value);
+        match child {
+            HtmlDocumentNode::Text(value) => raw.push_str(value),
+            HtmlDocumentNode::Element { .. } => return node_text(&cell.children),
         }
     }
     collapsed_anonymous_text(&raw)

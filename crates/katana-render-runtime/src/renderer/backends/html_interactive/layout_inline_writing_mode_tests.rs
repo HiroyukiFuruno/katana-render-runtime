@@ -18,7 +18,11 @@ fn character_positions(mode: &str) -> Result<Vec<Position>, String> {
     let html = format!(
         "<style>html,body{{margin:0}}</style><div style='writing-mode:{mode};text-orientation:upright;width:160px;height:40px;font-size:20px;line-height:20px'><span id=a>日</span><span id=b>本</span><span id=c>語</span><span id=d>文</span></div>"
     );
-    let mut document = HtmlDocument::parse(&html);
+    positions_for_source(&html)
+}
+
+fn positions_for_source(html: &str) -> Result<Vec<Position>, String> {
+    let mut document = HtmlDocument::parse(html);
     let ids = character_ids(&mut document)?;
     let nodes = document.interactive_nodes_with_styles(&HashMap::new());
     let layout = HtmlLayoutRenderer::render(&nodes, viewport(), 0.0, &HashMap::new(), None)?;
@@ -35,6 +39,17 @@ fn character_positions(mode: &str) -> Result<Vec<Position>, String> {
             })
         })
         .collect()
+}
+
+#[test]
+fn stretched_flex_child_uses_its_used_height_for_vertical_wrapping() -> Result<(), String> {
+    let html = "<style>html,body{margin:0}</style><div style='display:flex;height:40px;align-items:stretch'><div style='writing-mode:vertical-rl;text-orientation:upright;font-size:20px;line-height:20px'><span id=a>日</span><span id=b>本</span><span id=c>語</span><span id=d>文</span></div></div>";
+    let positions = positions_for_source(html)?;
+    const TOLERANCE: f32 = 1.0;
+    assert!((positions[0].x - positions[1].x).abs() < TOLERANCE);
+    assert!(positions[2].x < positions[0].x);
+    assert!((positions[2].y - positions[0].y).abs() < TOLERANCE);
+    Ok(())
 }
 
 fn viewport() -> HtmlBrowserViewport {
