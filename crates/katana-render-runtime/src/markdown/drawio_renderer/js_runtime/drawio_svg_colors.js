@@ -15,14 +15,18 @@ function katanaNormalizeDrawioElementColors(element) {
 }
 
 function katanaDrawioAdaptiveForegroundFallback(value) {
-  return String(value ?? "").match(/^var\(\s*--ge-adaptive-fg\s*,\s*(#[\da-f]{6})\s*\)$/i)?.[1] ?? "";
+  return (
+    String(value ?? "").match(/^var\(\s*--ge-adaptive-fg\s*,\s*(#[\da-f]{6})\s*\)$/i)?.[1] ?? ""
+  );
 }
 
 function katanaNormalizeDrawioAdaptiveForegroundPaint(element, name) {
   const style = katanaDrawioElementStyleText(element);
   const attribute = element.getAttribute(name) ?? "";
   if (!style.includes("--ge-adaptive-fg") && !attribute.includes("--ge-adaptive-fg")) return;
-  const styleFallback = katanaDrawioAdaptiveForegroundFallback(katanaDrawioStylePropertyValue(style, name));
+  const styleFallback = katanaDrawioAdaptiveForegroundFallback(
+    katanaDrawioStylePropertyValue(style, name),
+  );
   const fallback = styleFallback || katanaDrawioAdaptiveForegroundFallback(attribute);
   if (!fallback) return;
 
@@ -30,7 +34,8 @@ function katanaNormalizeDrawioAdaptiveForegroundPaint(element, name) {
   const adaptive = katanaDrawioIsDarkMode() ? Editor.lightColor : fallback;
   const paint = katanaDrawioParsedColor(attribute) ? attribute : adaptive;
   element.setAttribute(name, paint);
-  if (styleFallback) element.setAttribute("style", katanaDrawioStyleWithProperty(style, name, paint));
+  if (styleFallback)
+    element.setAttribute("style", katanaDrawioStyleWithProperty(style, name, paint));
 }
 
 function katanaRestoreDrawioHtmlTextSourceColors(svg) {
