@@ -2,37 +2,6 @@ use super::super::html_document::HtmlDocumentNode;
 use super::layout::HtmlLayoutRenderer;
 use super::types::{ElementRenderContext, LayoutContext};
 
-#[cfg(test)]
-mod tests {
-    use super::{ElementRenderContext, HtmlLayoutRenderer, LayoutContext};
-    use crate::renderer::backends::html_browser::HtmlBrowserViewport;
-    use crate::renderer::backends::html_interactive::style::CssStyle;
-    use crate::renderer::backends::html_interactive::types::DetailsContext;
-    use std::collections::HashMap;
-
-    #[test]
-    fn structural_line_break_advances_by_line_height() {
-        let viewport = HtmlBrowserViewport {
-            width: 320,
-            height: 240,
-            device_scale_factor: 1.0,
-        };
-        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
-        let style = CssStyle::browser_default();
-        let element = ElementRenderContext {
-            node_id: 1,
-            tag: "br",
-            attributes: &[],
-            children: &[],
-        };
-        let layout = LayoutContext::new(0.0, 10.0, 100.0, &style, DetailsContext::NONE);
-        assert_eq!(
-            renderer.render_tag(element, layout),
-            10.0 + style.line_height
-        );
-    }
-}
-
 impl HtmlLayoutRenderer {
     pub(super) fn render_tag(
         &mut self,
@@ -214,5 +183,36 @@ impl HtmlLayoutRenderer {
         layout: LayoutContext<'_>,
     ) -> f32 {
         self.render_list_item(children, layout.x, layout.y, layout.width, layout.style)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ElementRenderContext, HtmlLayoutRenderer, LayoutContext};
+    use crate::renderer::backends::html_browser::HtmlBrowserViewport;
+    use crate::renderer::backends::html_interactive::style::CssStyle;
+    use crate::renderer::backends::html_interactive::types::DetailsContext;
+    use std::collections::HashMap;
+
+    #[test]
+    fn structural_line_break_advances_by_line_height() {
+        let viewport = HtmlBrowserViewport {
+            width: 320,
+            height: 240,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        let style = CssStyle::browser_default();
+        let element = ElementRenderContext {
+            node_id: 1,
+            tag: "br",
+            attributes: &[],
+            children: &[],
+        };
+        let layout = LayoutContext::new(0.0, 10.0, 100.0, &style, DetailsContext::NONE);
+        assert_eq!(
+            renderer.render_tag(element, layout),
+            10.0 + style.line_height
+        );
     }
 }
