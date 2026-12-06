@@ -3,9 +3,15 @@ use super::super::GeometryContract;
 use resvg::usvg::roxmltree::Document;
 
 #[test]
-fn git_graph_rejects_invalid_third_commit_coordinate() {
-    let svg = r#"<svg viewBox="0 0 150 100"><circle class="commit base" cx="20" cy="20" r="10"/><circle class="commit rust-js" cx="60" cy="60" r="10"/><circle class="commit merged" cx="bad" cy="20" r="10"/></svg>"#;
-    assert!(GeometryContract::git_graph(svg).is_err());
+fn git_graph_rejects_invalid_third_commit_coordinate() -> Result<(), String> {
+    GeometryContract::git_graph(super::super::tests::GIT)?;
+    let svg = super::super::tests::GIT.replace(
+        r#"class="commit merged" cx="100" cy="20""#,
+        r#"class="commit merged" cx="100" cy="invalid""#,
+    );
+    assert_ne!(svg, super::super::tests::GIT);
+    assert!(GeometryContract::git_graph(&svg).is_err());
+    Ok(())
 }
 
 #[test]

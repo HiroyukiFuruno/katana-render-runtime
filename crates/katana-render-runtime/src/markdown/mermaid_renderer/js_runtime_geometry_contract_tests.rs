@@ -182,7 +182,7 @@ fn geometry_contract_rejects_treemap_wrong_values_detached_labels_and_collapsed_
     Ok(())
 }
 
-const GIT: &str = r#"<svg viewBox="0 0 150 100"><circle class="commit base" cx="20" cy="20" r="10"/><circle class="commit rust-js" cx="60" cy="60" r="10"/><circle class="commit merged" cx="100" cy="20" r="10"/><g><rect class="commit-label-bkg" x="10" y="25" width="30" height="20"/><text class="commit-label" x="12" y="30">base</text></g><g><rect class="commit-label-bkg" x="45" y="65" width="30" height="20"/><text class="commit-label" x="47" y="70">rust-js</text></g><g class="branchLabel"><text>main</text></g><g class="branchLabel"><text>feature</text></g><path class="arrow" d="M20 20L60 60"/><path class="arrow" d="M20 20L100 20"/><path class="arrow" d="M60 60L100 20"/></svg>"#;
+pub(super) const GIT: &str = r#"<svg viewBox="0 0 150 100"><circle class="commit base" cx="20" cy="20" r="10"/><circle class="commit rust-js" cx="60" cy="60" r="10"/><circle class="commit merged" cx="100" cy="20" r="10"/><g><rect class="commit-label-bkg" x="10" y="25" width="30" height="20"/><text class="commit-label" x="12" y="30">base</text></g><g><rect class="commit-label-bkg" x="45" y="65" width="30" height="20"/><text class="commit-label" x="47" y="70">rust-js</text></g><g class="branchLabel"><text>main</text></g><g class="branchLabel"><text>feature</text></g><path class="arrow" d="M20 20L60 60"/><path class="arrow" d="M20 20L100 20"/><path class="arrow" d="M60 60L100 20"/></svg>"#;
 
 #[test]
 fn geometry_contract_rejects_git_missing_relationships_and_misassociated_commit_labels()

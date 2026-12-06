@@ -169,11 +169,10 @@ fn validate_png(bytes: &[u8]) -> Result<(), String> {
     if bytes.len() > MAX_ICON_BYTES || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err("Draw.io external icon is not a PNG".to_string());
     }
-    let dimensions = image::ImageReader::new(std::io::Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|error| format!("Draw.io external icon format failed: {error}"))?
-        .into_dimensions()
-        .map_err(|error| format!("Draw.io external icon dimensions failed: {error}"))?;
+    let dimensions =
+        image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png)
+            .into_dimensions()
+            .map_err(|error| format!("Draw.io external icon dimensions failed: {error}"))?;
     if dimensions.0 == 0 || dimensions.1 == 0 || dimensions.0 > 4096 || dimensions.1 > 4096 {
         return Err("Draw.io external icon dimensions are invalid".to_string());
     }

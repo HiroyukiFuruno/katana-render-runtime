@@ -78,4 +78,13 @@ mod tests {
         }
         Ok(())
     }
+
+    #[test]
+    fn foreign_object_accepts_bundled_metadata_and_ignores_non_elements() -> Result<(), String> {
+        let xml = r#"<foreignObject>\n<!-- note --><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Architects+Daughter"/><div>Label</div><style>@import url('https://fonts.googleapis.com/css?family=Architects+Daughter');</style></foreignObject>"#;
+        let document = roxmltree::Document::parse(xml).map_err(|error| error.to_string())?;
+        let wrapper = foreign_object_div(document.root_element()).ok_or("wrapper missing")?;
+        assert_eq!(wrapper.text(), Some("Label"));
+        Ok(())
+    }
 }

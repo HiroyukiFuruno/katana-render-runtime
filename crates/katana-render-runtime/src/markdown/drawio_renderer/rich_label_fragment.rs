@@ -54,3 +54,19 @@ fn placement_attributes(node: Node<'_, '_>, geometry: LabelGeometry) -> String {
     }
     attrs
 }
+
+#[cfg(test)]
+mod tests {
+    use super::uniquely_scoped_fragment;
+
+    #[test]
+    fn fragment_scopes_local_ids_and_rejects_invalid_xml() -> Result<(), String> {
+        let svg = r##"<svg><defs><clipPath id="clip"/></defs><g clip-path="url(#clip)"><use href="#clip"/></g></svg>"##;
+        let fragment = uniquely_scoped_fragment(svg, 2)?;
+        assert!(fragment.contains(r#"id="krr-drawio-label-2-clip""#));
+        assert!(fragment.contains("url(#krr-drawio-label-2-clip)"));
+        assert!(fragment.contains(r##"href="#krr-drawio-label-2-clip""##));
+        assert!(uniquely_scoped_fragment("<svg>", 2).is_err());
+        Ok(())
+    }
+}
