@@ -6512,6 +6512,16 @@ describe("finite standard gate process and scratch import bindings", () => {
       "!unresolved-executable",
     );
   });
+  test.each(["resource-common.ts", "resource-image-validation.ts"])(
+    "rejects duplication CLI fixture without Draw.io dependency %s",
+    (dependency) => {
+      const testPath = "scripts/quality/duplication-check_test.ts";
+      const missing = `scripts/drawio/${dependency}`;
+      expect(
+        references(testPath, read(testPath), (name) => (name === missing ? undefined : read(name))),
+      ).toContain("!unresolved-executable");
+    },
+  );
   test.each([
     ["additional caller invocation", "", "\nrunDuplicationCli('/untrusted', ['--help']);\n"],
     ["global runtime alias", "", "\nconst childRuntime = Bun;\n"],

@@ -52,6 +52,14 @@ function withDuplicationCliFixture(
       sha256(readFileSync(path.join(import.meta.dir, source))),
     );
   }
+  const drawio = path.join(fixture, "scripts/drawio");
+  mkdirSync(drawio, { recursive: true });
+  for (const source of ["resource-common.ts", "resource-image-validation.ts"]) {
+    const original = path.join(import.meta.dir, "../drawio", source);
+    const copied = path.join(drawio, source);
+    copyFileSync(original, copied);
+    expect(sha256(readFileSync(copied))).toBe(sha256(readFileSync(original)));
+  }
   symlinkSync(nodeModules, path.join(fixture, "node_modules"), "dir");
   const policy = path.join(quality, "duplication-policy.json");
   const manifest = path.join(resources, "drawio-resource-manifest.json");

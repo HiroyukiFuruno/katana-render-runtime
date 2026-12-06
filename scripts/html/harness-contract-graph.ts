@@ -1657,8 +1657,10 @@ const DUPLICATION_CLI_FIXTURE = {
     "scripts/quality/duplication-check.ts",
     "scripts/quality/duplication-schema.ts",
     "scripts/quality/owned-source-inventory.ts",
+    "scripts/drawio/resource-common.ts",
+    "scripts/drawio/resource-image-validation.ts",
   ],
-  moduleAstSha256: "b21eab6dc31bce3f04e90b9dd56b9d1ca556e9988a045381e585c2eb9a7dbb32",
+  moduleAstSha256: "197b0836c5dd319b448c01c05b64dabc8474dd97c197f5716f8ef8705692e853",
 };
 
 // 一時repoで現sourceをhash照合してからCLIを起動するtest fixtureだけを実sourceへ結ぶ。
