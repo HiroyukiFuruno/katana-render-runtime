@@ -1552,7 +1552,10 @@ test("generated Rust outputs are separately fingerprinted without claiming byte 
   const before = inspectOwnedValidationContract(root);
   expect(before.issues).toEqual([]);
   expect(before.verifiedAssets).toBe(2);
-  expect(before.generatedRustAssets.paths).toHaveLength(3);
+  expect(before.generatedRustAssets.paths).toHaveLength(4);
+  expect(before.generatedRustAssets.paths).toContain(
+    "crates/katana-render-runtime-assets/src/drawio_arista_resources_index.rs",
+  );
   expect(before.generatedRustAssets.inputCount).toBe(3);
   expect(before.generatedRustAssets.inputDigest).toMatch(/^[a-f0-9]{64}$/);
   expect(before.generatedRustAssets.byteVerification).toBe("not-executed");
