@@ -1410,7 +1410,7 @@ def main(argv: list[str] | None = None) -> int:
         if not _is_verified_frozen_rust_resolution(args.root):
             freshness_packages.extend(rust_manifest)
         if _is_verified_frozen_runtime_assets(args.root):
-            print("Verified runtime asset inputs retained for the frozen v0.4.24 candidate.")
+            print("Verified runtime asset inputs retained for the frozen release candidate.")
         else:
             freshness_packages.extend(packages)
         with ThreadPoolExecutor(max_workers=8) as executor:
