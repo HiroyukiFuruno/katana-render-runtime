@@ -5621,7 +5621,7 @@ test.each([
   else if (kind === "changed runtime version")
     snapshot.externalToolResolver = (request) => {
       const binding = observedUnitTool(request);
-      Reflect.set(binding.runtime, "version", "1.4.5");
+      Reflect.set(binding.runtime, "version", "1.4.4");
       return binding;
     };
   else if (kind === "changed caller") {
@@ -5638,7 +5638,7 @@ test("keeps an unverified TypeScript executable external while rejecting the fai
   const snapshot = typeScriptGraphFixture();
   snapshot.externalToolResolver = (request) => {
     const binding = observedUnitTool(request);
-    Reflect.set(binding.runtime, "version", "1.4.5");
+    Reflect.set(binding.runtime, "version", "1.4.4");
     return binding;
   };
   expect(snapshot.graph.local.has("node_modules/typescript/bin/tsc")).toBe(false);
