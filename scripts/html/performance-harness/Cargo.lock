@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "katana-render-runtime"
-version = "0.4.25"
+version = "0.4.26"
 dependencies = [
  "anyhow",
  "base64",
@@ -1164,7 +1164,7 @@ dependencies = [
  "imagesize",
  "include_dir",
  "jni",
- "katana-render-runtime-assets 0.4.25",
+ "katana-render-runtime-assets 0.4.26",
  "kurbo",
  "log",
  "markup5ever",
@@ -1223,7 +1223,7 @@ checksum = "729af5d660bb6f439ced0a7c56d86ad1cd15b6f1092becc70afd97d41c5a6073"
 
 [[package]]
 name = "katana-render-runtime-assets"
-version = "0.4.25"
+version = "0.4.26"
 
 [[package]]
 name = "krr-html-performance-harness"
@@ -1231,7 +1231,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "katana-render-runtime 0.4.23",
- "katana-render-runtime 0.4.25",
+ "katana-render-runtime 0.4.26",
  "nix 0.31.3",
  "serde",
  "serde_json",
