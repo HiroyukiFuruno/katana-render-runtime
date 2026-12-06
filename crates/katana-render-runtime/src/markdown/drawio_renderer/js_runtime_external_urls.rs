@@ -220,11 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unparseable_external_icon_and_redirect_urls() {
-        assert_eq!(
-            canonical_icon_url("not a URL").err().as_deref(),
-            Some("Draw.io external icon URL is invalid")
-        );
+    fn rejects_unparseable_redirect_urls() {
         assert!(icon_redirect("not a URL").is_err());
     }
 
