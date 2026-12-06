@@ -89,7 +89,7 @@ unicode-script = "0.5"
 unicode-vo = "0.1"
 xmlwriter = "0.1"
 zune-jpeg = "0.5.15"
-skrifa = "^0.49"
+skrifa = "^0.50"
 log = "0.4"
 rustybuzz = { workspace = true }
 harfrust = { workspace = true }
@@ -136,7 +136,7 @@ objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFString", "CFURL"] }
 objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGPath"] }
 objc2-core-text = { version = "=0.3.2", default-features = false, features = ["CTFont", "CTFontDescriptor", "CTFontManager", "CTFontTraits", "objc2-core-graphics"] }
-reflink-copy = "=0.1.33"
+reflink-copy = "=0.1.34"
 tempfile = { workspace = true }
 write-fonts = { version = "0.56", default-features = false, features = ["read"] }
 
@@ -146,7 +146,7 @@ gzip-header = "1.1.0"
 home = "0"
 miniz_oxide = "0.9.1"
 sha2 = { workspace = true }
-which = "8.0.6"
+which = "8.0.7"
 brotli-decompressor = { workspace = true }
 
 [dev-dependencies]

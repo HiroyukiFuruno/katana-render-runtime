@@ -25,7 +25,7 @@ BASE = "b" * 40
 HEAD = "a" * 40
 HEAD_REF = "release/v0.4.22"
 RUN_ID = 123
-PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
+PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 
 
 WORKFLOW_RUNS_PATH = (

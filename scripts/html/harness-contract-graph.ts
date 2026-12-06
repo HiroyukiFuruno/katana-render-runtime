@@ -83,7 +83,7 @@ export interface ExternalToolBinding extends ExternalToolRequest {
   verification: "observed-local-pins";
   artifactVerified: false;
   inputPins: Array<{ name: string; physicalPath: string; sha256: string }>;
-  runtime: { kind: "bun"; version: "1.4.4"; path: string; sha256: string };
+  runtime: { kind: "bun"; version: "1.4.5"; path: string; sha256: string };
   lockIdentities: Array<{
     name: string;
     version: string;
@@ -1248,7 +1248,7 @@ function observerRouteVerified(
     : undefined;
 }
 
-export const REVIEWED_SWC_VERSION = "1.16.22";
+export const REVIEWED_SWC_VERSION = "1.16.30";
 
 // レビュー済みunit全体だけを識別し、test名や動的binaryそのものを許可条件にしない。
 const NATIVE_UNIT_PROGRAM = {
@@ -1315,7 +1315,7 @@ function canonicalNativeUnitAstDigest(
 
 // 実queryとsafeFileのレビュー済みASTに限定する。変更時は同じ境界の再レビューが必要。
 const TYPESCRIPT_QUERY_AST_SHA256 =
-  "5e2913016a164b4824c127629e34b0a32d73a38a4ab4285cfb7a5ca8628558be";
+  "0fb2f339aa00f0fae799338ee89cc04427059174fddc4fd57cbae2017199cbdb";
 
 function typeScriptQueryCall(
   module: Record<string, unknown>,
@@ -1709,7 +1709,7 @@ export function externalToolBindingMatches(
       (pin) => pin.physicalPath.length > 0 && /^[a-f0-9]{64}$/.test(pin.sha256),
     ) &&
     binding.runtime.kind === "bun" &&
-    binding.runtime.version === "1.4.4" &&
+    binding.runtime.version === "1.4.5" &&
     binding.runtime.path.length > 0 &&
     /^[a-f0-9]{64}$/.test(binding.runtime.sha256) &&
     binding.lockIdentities.length > 0 &&
@@ -4944,7 +4944,7 @@ function moonBootstrapLeaves(
   return [];
 }
 
-export const REVIEWED_MOON_VERSION = "2.6.5";
+export const REVIEWED_MOON_VERSION = "2.6.8";
 
 function moonRoots(
   policy: ContractPolicy,

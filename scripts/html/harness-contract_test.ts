@@ -309,7 +309,7 @@ function moonFixture(): HarnessSnapshot {
   snapshot.policy.codeRoots.push("crates/");
   replaceSources(snapshot, {
     ".moon/workspace.yml":
-      "projects:\n  krr: '.'\nversionConstraint: '=2.6.5'\ncache:\n  cas:\n    verifyIntegrity: true\nexperiments:\n  casOutputsCache: true\n",
+      "projects:\n  krr: '.'\nversionConstraint: '=2.6.8'\ncache:\n  cas:\n    verifyIntegrity: true\nexperiments:\n  casOutputsCache: true\n",
     "moon.yml": JSON.stringify({
       taskOptions: { cache: false, runInCI: "always", shell: false },
       tasks,
@@ -5041,12 +5041,12 @@ test("Moon cache manifest binds the observed string version", () => {
     platform: "darwin",
     arch: "arm64",
     tools: {
-      bun: { version: "1.4.4", executableSha256: "1".repeat(64) },
+      bun: { version: "1.4.5", executableSha256: "1".repeat(64) },
       just: { version: "1.46.0", executableSha256: "2".repeat(64) },
       node: { version: "v24.0.0", executableSha256: "3".repeat(64) },
       bash: { version: "5.2", executableSha256: "4".repeat(64) },
       moon: {
-        version: "2.6.5",
+        version: "2.6.8",
         executableSha256: "5".repeat(64),
         wrapperSha256: "6".repeat(64),
         utilsSha256: "7".repeat(64),
@@ -5167,14 +5167,14 @@ test("runtime bundle cache leaf is authorized in the coverage closure but synthe
 });
 
 test.each([
-  ["workspace version", ".moon/workspace.yml", "=2.6.5", "=2.6.4"],
-  ["manifest version", "package.json", '"@moonrepo/cli": "2.6.5"', '"@moonrepo/cli": "2.6.4"'],
-  ["lock workspace version", "bun.lock", '"@moonrepo/cli": "2.6.5"', '"@moonrepo/cli": "2.6.4"'],
-  ["lock executable version", "bun.lock", "@moonrepo/cli@2.6.5", "@moonrepo/cli@2.6.4"],
+  ["workspace version", ".moon/workspace.yml", "=2.6.8", "=2.6.4"],
+  ["manifest version", "package.json", '"@moonrepo/cli": "2.6.8"', '"@moonrepo/cli": "2.6.4"'],
+  ["lock workspace version", "bun.lock", '"@moonrepo/cli": "2.6.8"', '"@moonrepo/cli": "2.6.4"'],
+  ["lock executable version", "bun.lock", "@moonrepo/cli@2.6.8", "@moonrepo/cli@2.6.4"],
   [
     "lock platform version",
     "bun.lock",
-    "@moonrepo/core-macos-arm64@2.6.5",
+    "@moonrepo/core-macos-arm64@2.6.8",
     "@moonrepo/core-macos-arm64@2.6.4",
   ],
 ] as const)("Moon run contract rejects mismatched %s", (_label, name, original, replacement) => {
@@ -5434,7 +5434,7 @@ function observedUnitTool(request: ExternalToolRequest): ExternalToolBinding {
     verification: "observed-local-pins",
     artifactVerified: false,
     inputPins: [{ name: "unit-observation", physicalPath: "/unit/tool", sha256: "0".repeat(64) }],
-    runtime: { kind: "bun", version: "1.4.4", path: "/unit/bun", sha256: "1".repeat(64) },
+    runtime: { kind: "bun", version: "1.4.5", path: "/unit/bun", sha256: "1".repeat(64) },
     lockIdentities: [
       { name: "typescript", version: "7.0.2", defaultRegistry: true, integrity: "sha512-unit" },
     ],
@@ -5588,8 +5588,8 @@ test.each([
   ],
   [
     "compiler runtime pin drift",
-    'process.versions.bun !== "1.4.4"',
     'process.versions.bun !== "1.4.5"',
+    'process.versions.bun !== "1.4.6"',
   ],
 ])("external tool rejects changed actual route %s", (_name, before, after) => {
   const actual = fs.readFileSync(
@@ -5616,7 +5616,7 @@ test.each([
   else if (kind === "changed pins")
     snapshot.externalToolResolver = (request) => ({
       ...observedUnitTool(request),
-      runtime: { kind: "bun", version: "1.4.4", path: "/different/bun", sha256: "2".repeat(64) },
+      runtime: { kind: "bun", version: "1.4.5", path: "/different/bun", sha256: "2".repeat(64) },
     });
   else if (kind === "changed runtime version")
     snapshot.externalToolResolver = (request) => {

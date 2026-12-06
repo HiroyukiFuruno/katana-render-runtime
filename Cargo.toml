@@ -54,14 +54,14 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
 toml = "1.2"
 base64 = "0.23"
-brotli-decompressor = "6.4.1"
+brotli-decompressor = "6.4.2"
 include_dir = "0.7.4"
 jni = { version = "0.22.4", features = ["invocation"] }
 rustybuzz = "0.20.1"
 harfrust = "0.16.0"
 sha2 = "0.11"
 tiny-skia = "0.12"
-ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 html5ever = "0.40"
 markup5ever = "0.40"
 tendril = "0.5"

@@ -127,7 +127,7 @@ function compilerRuntime(): ExternalToolBinding["runtime"] {
     physical !== process.execPath ||
     !fs.lstatSync(physical).isFile() ||
     fs.lstatSync(process.execPath).isSymbolicLink() ||
-    process.versions.bun !== "1.4.4" ||
+    process.versions.bun !== "1.4.5" ||
     version !== process.versions.bun
   )
     throw new Error("unverified TypeScript Bun runtime");
