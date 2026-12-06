@@ -8,7 +8,30 @@ function katanaNormalizeDrawioElementColors(element) {
   ["fill", "stroke", "stop-color"].forEach((name) => {
     katanaNormalizeDrawioColorAttribute(element, name);
   });
+  ["fill", "stroke"].forEach((name) => {
+    katanaNormalizeDrawioAdaptiveForegroundPaint(element, name);
+  });
   katanaNormalizeDrawioStyleTextColor(element);
+}
+
+function katanaDrawioAdaptiveForegroundFallback(value) {
+  return String(value ?? "").match(/^var\(\s*--ge-adaptive-fg\s*,\s*(#[\da-f]{6})\s*\)$/i)?.[1] ?? "";
+}
+
+function katanaNormalizeDrawioAdaptiveForegroundPaint(element, name) {
+  const style = katanaDrawioElementStyleText(element);
+  const attribute = element.getAttribute(name) ?? "";
+  if (!style.includes("--ge-adaptive-fg") && !attribute.includes("--ge-adaptive-fg")) return;
+  const styleFallback = katanaDrawioAdaptiveForegroundFallback(katanaDrawioStylePropertyValue(style, name));
+  const fallback = styleFallback || katanaDrawioAdaptiveForegroundFallback(attribute);
+  if (!fallback) return;
+
+  // WHY: style のCSS変数が、既にテーマ解決済みのSVG属性を上書きしないようにする。
+  const paint = katanaDrawioParsedColor(attribute)
+    ? attribute
+    : katanaDrawioResolvedAttributeColor(element, name, fallback);
+  element.setAttribute(name, paint);
+  if (styleFallback) element.setAttribute("style", katanaDrawioStyleWithProperty(style, name, paint));
 }
 
 function katanaRestoreDrawioHtmlTextSourceColors(svg) {
