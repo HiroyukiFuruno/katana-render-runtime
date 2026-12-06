@@ -26,10 +26,9 @@ function katanaNormalizeDrawioAdaptiveForegroundPaint(element, name) {
   const fallback = styleFallback || katanaDrawioAdaptiveForegroundFallback(attribute);
   if (!fallback) return;
 
-  // WHY: style のCSS変数が、既にテーマ解決済みのSVG属性を上書きしないようにする。
-  const paint = katanaDrawioParsedColor(attribute)
-    ? attribute
-    : katanaDrawioResolvedAttributeColor(element, name, fallback);
+  // WHY: Draw.ioのlight-dark()と同じ色を使い、既に解決済みの属性も保持する。
+  const adaptive = katanaDrawioIsDarkMode() ? Editor.lightColor : fallback;
+  const paint = katanaDrawioParsedColor(attribute) ? attribute : adaptive;
   element.setAttribute(name, paint);
   if (styleFallback) element.setAttribute("style", katanaDrawioStyleWithProperty(style, name, paint));
 }

@@ -143,21 +143,48 @@ fn packaged_drawio_connector_paints_shaft_and_right_arrow(
         "edgeStyle=orthogonalEdgeStyle;",
         &format!("edgeStyle=orthogonalEdgeStyle;{stroke_style}"),
     );
+    let svg = render_packaged_drawio(&source, preset)?;
+    let image = SvgRasterizeOps::rasterize_svg(&svg, 2.0)?;
+    assert_eq!((image.width, image.height), (642, 122));
+    assert_connector_pixels(&image, expected_rgb);
+    assert_concrete_svg_paint(&svg)
+}
+
+#[rstest::rstest]
+#[case::light(DiagramColorPreset::light(), "#000000")]
+#[case::dark(DiagramColorPreset::dark(), "#ffffff")]
+fn packaged_drawio_stencil_uses_exact_adaptive_stroke(
+    #[case] preset: &DiagramColorPreset,
+    #[case] expected_stroke: &str,
+) -> TestResult<()> {
+    let _guard = env_guard()?;
+    let source = r##"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+      <mxCell id="2" style="shape=mxgraph.floorplan.wall;fillColor=#000000;strokeWidth=1;"
+        vertex="1" parent="1"><mxGeometry x="10" y="10" width="100" height="10" as="geometry"/>
+      </mxCell></root></mxGraphModel>"##;
+    let svg = render_packaged_drawio(source, preset)?;
+    assert_concrete_svg_paint(&svg)?;
+    let document = roxmltree::Document::parse(&svg)?;
+    assert!(document.descendants().any(|element| {
+        element.has_attribute("data-katana-light-dark-stroke")
+            && element.attribute("stroke") == Some(expected_stroke)
+    }));
+    Ok(())
+}
+
+fn render_packaged_drawio(source: &str, preset: &DiagramColorPreset) -> TestResult<String> {
     let drawio_js = DrawioRendererOps::find_drawio_js()
         .map_err(std::io::Error::other)?
         .ok_or_else(|| test_error("Packaged Draw.io runtime is unavailable"))?;
     let result = DrawioRendererOps::render_drawio_with_runtime_path(
-        &drawio_block(&source),
+        &drawio_block(source),
         &drawio_js,
         preset,
     );
     let DiagramResult::Ok(svg) = result else {
         return Err(test_error(format!("Expected Draw.io SVG, got {result:?}")));
     };
-    let image = SvgRasterizeOps::rasterize_svg(&svg, 2.0)?;
-    assert_eq!((image.width, image.height), (642, 122));
-    assert_connector_pixels(&image, expected_rgb);
-    assert_concrete_svg_paint(&svg)
+    Ok(svg)
 }
 
 fn assert_connector_pixels(image: &RasterizedSvg, expected_rgb: [u8; 3]) {
