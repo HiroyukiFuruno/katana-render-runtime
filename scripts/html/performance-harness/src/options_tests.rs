@@ -126,6 +126,28 @@ fn parse_options_accepts_catalog_plan_with_matching_viewport(
 }
 
 #[test]
+fn parse_options_accepts_legacy_plan_without_catalog_viewport(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let plan = json!({
+        "fixture_sha256": "legacy",
+        "operation": "click",
+        "x": 1.0,
+        "y": 2.0,
+        "expected_dom_state_path": "state.json",
+        "expected_dom_state_sha256": "state"
+    });
+    let parsed = parse_catalog_plan(plan, false)?;
+    let OperationPlan::Legacy(plan) = parsed.operation_plan else {
+        return Err("legacy operation was decoded as catalog".into());
+    };
+    assert_eq!(plan.operation, "click");
+    assert_eq!(plan.expected_dom_state_path, PathBuf::from("state.json"));
+    assert_eq!(plan.expected_dom_state_sha256, "state");
+    assert_eq!((plan.x, plan.y), (1.0, 2.0));
+    Ok(())
+}
+
+#[test]
 fn parse_options_rejects_missing_required_paths() -> Result<(), Box<dyn std::error::Error>> {
     for (arguments, expected) in [
         (vec![], "input HTML is required"),
