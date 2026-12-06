@@ -111,4 +111,16 @@ mod tests {
         distribute_explicit_table_height(&mut heights, &style, false);
         assert_eq!(heights, [22.0, 32.0, 42.0]);
     }
+
+    #[test]
+    fn explicit_height_does_not_shrink_content_or_create_rows() {
+        let mut style = CssStyle::browser_default();
+        style.apply("height", "10px");
+        let mut heights = [20.0, 30.0];
+        distribute_explicit_table_height(&mut heights, &style, true);
+        assert_eq!(heights, [20.0, 30.0]);
+        let mut empty = [];
+        distribute_explicit_table_height(&mut empty, &style, true);
+        assert!(empty.is_empty());
+    }
 }

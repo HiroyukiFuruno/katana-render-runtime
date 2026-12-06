@@ -35,6 +35,8 @@ mod html_runtime_ready_state_tests;
 mod html_runtime_svg_lifecycle_tests;
 #[cfg(test)]
 mod html_runtime_tests;
+#[cfg(test)]
+mod html_runtime_warning_tests;
 mod html_snapshot;
 mod html_subresources;
 mod html_table;

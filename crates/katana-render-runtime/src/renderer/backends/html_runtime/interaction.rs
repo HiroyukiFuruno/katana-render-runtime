@@ -8,14 +8,13 @@ pub(super) fn event<'scope>(
     event_type: &str,
     event_key: Option<&str>,
 ) -> Result<v8::Local<'scope, v8::Object>, HtmlRuntimeError> {
-    let key = event_key
-        .map(|key| serde_json::to_string(key).map_err(event_serialization_error))
-        .transpose()?
-        .unwrap_or_else(|| "null".to_string());
+    let key = event_key.map_or(serde_json::Value::Null, |key| {
+        serde_json::Value::String(key.to_owned())
+    });
     let (bubbles, cancelable) = event_flags(event_type);
     let source = format!(
         "__krrDispatchHostEvent('{node_id}', {}, {key}, {bubbles}, {cancelable})",
-        serde_json::to_string(event_type).map_err(event_serialization_error)?
+        serde_json::Value::String(event_type.to_owned())
     );
     let value = evaluate_value(scope, "krr-html-dom-event", &source)?;
     let event = v8::Local::<v8::Object>::try_from(value).map_err(event_error)?;
@@ -26,7 +25,7 @@ pub(super) fn dispatch_window_event(
     scope: &mut HtmlTryCatchScope<'_, '_, '_, '_>,
     event_type: &str,
 ) -> Result<(), HtmlRuntimeError> {
-    let event_type = serde_json::to_string(event_type).map_err(event_serialization_error)?;
+    let event_type = serde_json::Value::String(event_type.to_owned());
     let source = format!(
         "window.dispatchEvent(new Event({event_type}, {{ bubbles: false, cancelable: false }}))"
     );
@@ -41,10 +40,6 @@ fn event_flags(event_type: &str) -> (bool, bool) {
         "click" | "keydown" | "keyup" => (true, true),
         _ => (true, false),
     }
-}
-
-fn event_serialization_error(error: serde_json::Error) -> HtmlRuntimeError {
-    HtmlRuntimeError::DomBridge(format!("HTML event serialization failed: {error}"))
 }
 
 pub(super) fn event_default_prevented(
@@ -91,19 +86,17 @@ mod tests {
     }
 
     #[test]
-    fn interaction_serialization_error_preserves_contract_message() {
-        let error = event_serialization_error(serde_json::Error::io(std::io::Error::other(
-            "serialization failed",
-        )));
-        assert!(matches!(
-            error,
-            HtmlRuntimeError::DomBridge(message) if message == "HTML event serialization failed: serialization failed"
-        ));
-    }
-
-    #[test]
     fn event_flags_follow_browser_bubbling_and_cancelability() {
         assert_eq!(event_flags("focus"), (false, false));
+        for event in [
+            "blur",
+            "toggle",
+            "load",
+            "DOMContentLoaded",
+            "readystatechange",
+        ] {
+            assert_eq!(event_flags(event), (false, false));
+        }
         assert_eq!(event_flags("click"), (true, true));
         assert_eq!(event_flags("input"), (true, false));
     }

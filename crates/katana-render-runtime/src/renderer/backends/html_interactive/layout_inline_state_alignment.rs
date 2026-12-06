@@ -3,10 +3,11 @@ use super::InlineFlowState;
 impl InlineFlowState {
     pub(in super::super) fn mixed_line_offset(&self, index: usize) -> f32 {
         use super::super::super::style::CssTextAlign;
-        if !self.supports_run_alignment() {
-            return 0.0;
-        }
-        let Some(plan) = self.line_plan.as_ref() else {
+        let Some(plan) = self
+            .line_plan
+            .as_ref()
+            .filter(|plan| plan.supports_run_alignment())
+        else {
             return 0.0;
         };
         let remaining = self

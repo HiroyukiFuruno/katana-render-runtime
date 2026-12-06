@@ -44,6 +44,15 @@ mod tests {
     }
 
     #[test]
+    fn normal_font_shorthand_keeps_nonitalic_style() {
+        let mut style = CssStyle::browser_default();
+        style.apply_typography_property("font", "normal 14px Arial");
+        assert_eq!(style.font_size, BASE_FONT_SIZE);
+        assert_eq!(style.font_family, "Arial");
+        assert!(!style.italic);
+    }
+
+    #[test]
     fn invalid_font_shorthand_preserves_the_current_font() {
         let mut style = CssStyle::browser_default();
         let original = (
@@ -222,5 +231,7 @@ mod tests {
         assert_eq!(style.transformed_text("KRR"), "krr");
         style.apply_typography_property("text-transform", "unsupported");
         assert_eq!(style.transformed_text("KRR"), "krr");
+        style.apply_typography_property("text-transform", "none");
+        assert_eq!(style.transformed_text("KRR"), "KRR");
     }
 }

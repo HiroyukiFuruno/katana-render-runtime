@@ -21,11 +21,13 @@ impl StaticHtmlRuntimeSession {
         &mut self,
         node_id: Option<u64>,
     ) -> Result<(), HtmlRuntimeError> {
-        if self.scriptless_document.is_some() {
+        if let Some(state) = &mut self.scriptless {
             #[cfg(test)]
-            if let Some(observer) = &mut self.scriptless_observer {
-                observer.focused_node = node_id;
+            {
+                state.observer.focused_node = node_id;
             }
+            #[cfg(not(test))]
+            let _ = state;
             return Ok(());
         }
         let result = self.run_active_element_update(node_id);
@@ -78,7 +80,7 @@ impl StaticHtmlRuntimeSession {
     pub(crate) fn dispatch_window_scroll(
         &mut self,
     ) -> Result<HtmlRuntimeDispatch, HtmlRuntimeError> {
-        if self.scriptless_document.is_some() {
+        if self.scriptless.is_some() {
             return self.current_dispatch(None);
         }
         let result = self.run_window_event(HtmlRuntimeEventKind::Scroll);
@@ -102,8 +104,8 @@ impl StaticHtmlRuntimeSession {
     ) -> Result<(HtmlRuntimeDispatch, bool), HtmlRuntimeError> {
         let kind = event.kind();
         let target = event.target();
-        if let Some(document) = &self.scriptless_document {
-            let navigation = scriptless_event_navigation(&document.borrow(), target, kind)?;
+        if let Some(state) = &self.scriptless {
+            let navigation = scriptless_event_navigation(&state.document.borrow(), target, kind)?;
             return Ok((self.current_dispatch(navigation)?, false));
         }
         let key = event.key();

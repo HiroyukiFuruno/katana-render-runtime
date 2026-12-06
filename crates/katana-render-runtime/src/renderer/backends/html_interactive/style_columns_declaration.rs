@@ -93,4 +93,18 @@ mod tests {
             assert_eq!(style.column_width, Some(120.0));
         }
     }
+
+    #[test]
+    fn shorthand_and_gap_preserve_valid_dimensions_across_invalid_updates() {
+        let mut style = CssStyle::browser_default();
+        assert!(style.apply_multicolumn_property("columns", "3 120px"));
+        assert_eq!(style.column_count, Some(3));
+        assert_eq!(style.column_width, Some(120.0));
+        assert!(style.apply_multicolumn_property("column-gap", "12px"));
+        assert_eq!(style.flow_column_gap, Some(12.0));
+        assert!(style.apply_multicolumn_property("column-gap", "-2px"));
+        assert_eq!(style.flow_column_gap, Some(12.0));
+        assert!(style.apply_multicolumn_property("column-gap", "normal"));
+        assert_eq!(style.flow_column_gap, Some(0.0));
+    }
 }

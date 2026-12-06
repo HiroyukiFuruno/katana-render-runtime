@@ -36,11 +36,13 @@ impl StaticHtmlRuntimeSession {
         scroll_offset: (f32, f32),
         boxes: impl IntoIterator<Item = LayoutMetricWithIntersection>,
     ) -> Result<bool, HtmlRuntimeError> {
-        if self.scriptless_document.is_some() {
+        if let Some(state) = &mut self.scriptless {
             #[cfg(test)]
-            if let Some(observer) = &mut self.scriptless_observer {
-                observer.record_geometry(viewport_width, viewport_height, scroll_offset, boxes);
-            }
+            state
+                .observer
+                .record_geometry(viewport_width, viewport_height, scroll_offset, boxes);
+            #[cfg(not(test))]
+            let _ = state;
             return Ok(false);
         }
         self.update_layout_metrics_from_boxes(

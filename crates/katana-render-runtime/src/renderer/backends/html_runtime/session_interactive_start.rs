@@ -9,7 +9,7 @@ use crate::renderer::backends::html_runtime::types::HtmlRuntimeError;
 use crate::renderer::backends::html_subresources::{HtmlDocumentResources, HtmlSubresourceLoader};
 
 use super::session_javascript_requirement::requires_javascript;
-use super::{ScriptlessDocument, StaticHtmlRuntime, StaticHtmlRuntimeSession};
+use super::{ScriptlessDocument, ScriptlessState, StaticHtmlRuntime, StaticHtmlRuntimeSession};
 
 impl StaticHtmlRuntime {
     pub(in crate::renderer::backends) fn start_interactive_traced(
@@ -22,13 +22,10 @@ impl StaticHtmlRuntime {
             return Ok(StaticHtmlRuntimeSession {
                 context: None,
                 isolate: None,
-                scriptless_document: Some(ScriptlessDocument::from(RefCell::new(document))),
-                #[cfg(test)]
-                scriptless_observer: Some(Box::new(
-                    super::session_scriptless_observer::ScriptlessObserver::new(
-                        source.origin.as_str(),
-                        resource_loader,
-                    ),
+                scriptless: Some(scriptless_state(
+                    document,
+                    source.origin.as_str(),
+                    resource_loader,
                 )),
                 external_stylesheets: resources.stylesheets,
             });
@@ -69,6 +66,23 @@ impl StaticHtmlRuntime {
             isolate,
             resources.stylesheets,
         ))
+    }
+}
+
+fn scriptless_state(
+    document: HtmlDocument,
+    origin: &str,
+    resource_loader: HtmlSubresourceLoader,
+) -> ScriptlessState {
+    #[cfg(not(test))]
+    let _ = (origin, resource_loader);
+    ScriptlessState {
+        document: ScriptlessDocument::from(RefCell::new(document)),
+        #[cfg(test)]
+        observer: Box::new(super::session_scriptless_observer::ScriptlessObserver::new(
+            origin,
+            resource_loader,
+        )),
     }
 }
 

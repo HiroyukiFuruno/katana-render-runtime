@@ -148,6 +148,33 @@ mod tests {
     }
 
     #[test]
+    fn justify_starts_at_origin_and_hidden_nodes_do_not_affect_centering() {
+        const WIDTH: f32 = 200.0;
+        const ORIGIN: f32 = 10.0;
+        let visible = HtmlDocumentNode::Text("visible".to_string());
+        let nodes = [
+            HtmlDocumentNode::Element {
+                node_id: 1,
+                tag: "span".to_string(),
+                attributes: vec![("style".to_string(), "display:none".to_string())],
+                children: vec![HtmlDocumentNode::Text("long hidden content".to_string())],
+            },
+            visible.clone(),
+        ];
+        let mut style = CssStyle::browser_default();
+        style.text_align = CssTextAlign::Justify;
+        assert_eq!(
+            InlineMeasurement::run_start_x(&nodes, ORIGIN, WIDTH, &style, &HashSet::new()),
+            ORIGIN
+        );
+        style.text_align = CssTextAlign::Center;
+        assert_eq!(
+            InlineMeasurement::run_start_x(&nodes, ORIGIN, WIDTH, &style, &HashSet::new()),
+            InlineMeasurement::run_start_x(&[visible], ORIGIN, WIDTH, &style, &HashSet::new())
+        );
+    }
+
+    #[test]
     fn start_aligned_inline_run_skips_width_and_style_measurements() {
         let nodes = [
             HtmlDocumentNode::Text("short".to_string()),

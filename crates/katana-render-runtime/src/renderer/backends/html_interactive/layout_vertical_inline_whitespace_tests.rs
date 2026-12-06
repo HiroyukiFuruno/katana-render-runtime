@@ -1,6 +1,9 @@
 use super::super::super::html_browser::HtmlBrowserViewport;
 use super::super::super::html_document::HtmlDocument;
+use super::super::super::html_document::HtmlDocumentNode;
 use super::super::layout::HtmlLayoutRenderer;
+use super::super::style::CssStyle;
+use super::{InlineEvent, VerticalInlinePlan};
 use std::collections::HashMap;
 
 const VIEWPORT_SIZE: u32 = 240;
@@ -35,6 +38,17 @@ fn collapsed_space_survives_inline_boundaries() -> Result<(), String> {
 }
 
 #[test]
+fn hidden_descendant_does_not_change_vertical_inline_placement() -> Result<(), String> {
+    let adjacent = positions("<span id=a>日</span><span id=b>本</span>", "")?;
+    let hidden = positions(
+        "<span id=a>日</span><span style='display:none'>hidden</span><span id=b>本</span>",
+        "",
+    )?;
+    assert_eq!(hidden, adjacent);
+    Ok(())
+}
+
+#[test]
 fn explicit_break_survives_nowrap_and_discards_pending_space() -> Result<(), String> {
     let p = positions(
         "<span id=a>日 </span><br><span id=b>本</span>",
@@ -46,6 +60,15 @@ fn explicit_break_survives_nowrap_and_discards_pending_space() -> Result<(), Str
 }
 
 #[test]
+fn vertical_text_wraps_before_a_word_that_exceeds_the_inline_limit() -> Result<(), String> {
+    const POSITION_TOLERANCE: f32 = 1.0;
+    let p = positions("<span id=a>日 </span><span id=b>本</span>", "height:30px")?;
+    assert!(p[1].0 < p[0].0, "{p:?}");
+    assert!((p[1].1 - p[0].1).abs() < POSITION_TOLERANCE, "{p:?}");
+    Ok(())
+}
+
+#[test]
 fn sideways_word_spacing_uses_the_font_advance() -> Result<(), String> {
     let style = "text-orientation:sideways";
     let adjacent = positions("<span id=a>AB</span><span id=b>C</span>", style)?;
@@ -53,4 +76,33 @@ fn sideways_word_spacing_uses_the_font_advance() -> Result<(), String> {
     assert_eq!(spaced[0].0, spaced[1].0, "{spaced:?}");
     assert!(spaced[1].1 - spaced[0].1 > adjacent[1].1 - adjacent[0].1);
     Ok(())
+}
+
+#[test]
+fn vertical_inline_plan_omits_hidden_descendants() {
+    let nodes = [
+        HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "span".to_string(),
+            attributes: vec![("style".to_string(), "display:none".to_string())],
+            children: vec![HtmlDocumentNode::Text("hidden".to_string())],
+        },
+        HtmlDocumentNode::Text("visible".to_string()),
+    ];
+    let plan = VerticalInlinePlan::new(&nodes, &CssStyle::browser_default(), 200.0);
+    let text: String = plan
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            InlineEvent::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(text, "visible");
+    assert!(
+        !plan
+            .events
+            .iter()
+            .any(|event| matches!(event, InlineEvent::Enter(1)))
+    );
 }

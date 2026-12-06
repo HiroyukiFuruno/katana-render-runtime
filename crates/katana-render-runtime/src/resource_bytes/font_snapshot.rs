@@ -77,11 +77,15 @@ impl ResourceBytes {
             _ => FontData::Owned(Self::read_snapshot(file, identity)?),
         };
         let snapshot = Arc::new(FontSnapshot { data });
-        if snapshot.identity().modified.is_some() {
-            cache.insert(path.to_path_buf(), Arc::clone(&snapshot));
-            cache.run_pending_tasks();
-        }
+        publish_font_snapshot(cache, path, &snapshot);
         Ok(snapshot)
+    }
+}
+
+fn publish_font_snapshot(cache: &FontCache, path: &Path, snapshot: &Arc<FontSnapshot>) {
+    if snapshot.identity().modified.is_some() {
+        cache.insert(path.to_path_buf(), Arc::clone(snapshot));
+        cache.run_pending_tasks();
     }
 }
 
@@ -99,4 +103,27 @@ fn font_cache() -> FontCache {
                 .unwrap_or(u32::MAX)
         })
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn font_snapshot_without_reliable_modification_time_is_not_cached() -> std::io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("font.bin");
+        let bytes = b"font snapshot bytes".to_vec();
+        std::fs::write(&path, &bytes)?;
+        let mut identity = Identity::from_file(&File::open(&path)?)?;
+        identity.modified = None;
+        let font = Arc::new(FontSnapshot {
+            data: FontData::Mapped(identity, Arc::new(bytes.clone())),
+        });
+        let cache = font_cache();
+        publish_font_snapshot(&cache, &path, &font);
+        assert!(cache.get(&path).is_none());
+        assert_eq!(font.as_ref().as_ref(), bytes);
+        Ok(())
+    }
 }

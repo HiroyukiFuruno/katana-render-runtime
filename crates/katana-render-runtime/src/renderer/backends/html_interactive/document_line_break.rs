@@ -83,7 +83,7 @@ fn is_conditional_japanese_starter(character: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::css_auto_linebreak_ends;
+    use super::{css_auto_linebreak_ends, css_break_opportunities};
 
     #[test]
     fn thai_dictionary_finds_breaks_inside_space_separated_phrases() {
@@ -93,5 +93,14 @@ mod tests {
         assert!(ends.contains(&prefix.len()));
         assert!(ends.len() > text.split_whitespace().count());
         assert!(ends.iter().all(|&end| text.is_char_boundary(end)));
+    }
+
+    #[test]
+    fn numeric_hyphen_inserts_a_single_sorted_break() {
+        let text = "12-34";
+        let expected = vec![3, text.len()];
+        assert_eq!(css_break_opportunities(text, vec![text.len()]), expected);
+        assert_eq!(css_break_opportunities(text, expected.clone()), expected);
+        assert_eq!(css_break_opportunities("a-b", vec![3]), vec![3]);
     }
 }

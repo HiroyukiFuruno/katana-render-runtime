@@ -156,6 +156,9 @@ impl InlineFlowState {
 #[cfg(test)]
 mod tests {
     use super::{CssClear, CssFloat, InlineFlowState};
+    use crate::renderer::backends::html_document::HtmlDocumentNode;
+    use crate::renderer::backends::html_interactive::style::CssStyle;
+    use std::collections::HashSet;
 
     #[test]
     fn clearance_tracks_left_and_right_floats_independently() {
@@ -167,5 +170,17 @@ mod tests {
         assert_eq!(state.clearance_y(CssClear::Left), Some(30.0));
         assert_eq!(state.clearance_y(CssClear::Right), Some(50.0));
         assert_eq!(state.clearance_y(CssClear::Both), Some(50.0));
+    }
+
+    #[test]
+    fn nested_line_metrics_initialize_an_absent_plan() {
+        const WIDTH: f32 = 100.0;
+        let style = CssStyle::browser_default();
+        let nodes = [HtmlDocumentNode::Text("inline text".to_string())];
+        let mut state = InlineFlowState::new(0.0, 0.0, WIDTH);
+        state.resolve_nested_line_metrics(&nodes, &style, &HashSet::new());
+        assert_eq!(state.root_line_height(), Some(style.line_height));
+        assert_eq!(state.line_index, 0);
+        assert!(state.text_line_style(0, &style).line_height > 0.0);
     }
 }

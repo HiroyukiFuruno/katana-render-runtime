@@ -43,7 +43,8 @@ impl<'a> ScriptCollector<'a> {
         for node in source_order {
             if is_tag(node, "script") {
                 self.collect_script(node, false);
-            } else if is_html_tag(node, "iframe") {
+            } else {
+                /* WHY: source_order は Script と HTML Iframe の項目だけで構成される。 */
                 self.collect_iframe(node);
             }
             self.source_order_index += 1;
@@ -120,6 +121,15 @@ mod tests {
         scripts.iter().map(HtmlDocumentScript::source).collect()
     }
 
+    #[test]
+    fn inline_iframe_ignores_non_script_data_and_preserves_executable_script_order() {
+        let (scripts, _) = inline_frame_scripts(
+            r#"<iframe id=frame data-krr-local-frame></iframe>"#,
+            r#"<script type="application/json">{"value":1}</script><script>first()</script><script>second()</script>"#,
+        );
+        assert_eq!(script_sources(&scripts), ["first()", "second()"]);
+    }
+
     fn must_result<T, E>(result: Result<T, E>) -> T {
         assert!(result.is_ok());
         let mut values = result.into_iter().collect::<Vec<_>>();
@@ -143,13 +153,13 @@ mod tests {
         );
         let frame = must_result(document.node(frame));
         let mut child = HtmlDocument::parse(child_html);
-        let child_script = must_result(
+        let child_root = must_result(
             child
-                .get_element_by_id("child")
-                .ok_or("child script must exist"),
+                .query_selector("html")
+                .ok_or("child document must have an html root"),
         );
-        let child_script = must_result(child.node(child_script));
-        frame.children.borrow_mut().push(child_script);
+        let child_root = must_result(child.node(child_root));
+        frame.children.borrow_mut().push(child_root);
 
         load_scripts(&loader, &document)
     }
