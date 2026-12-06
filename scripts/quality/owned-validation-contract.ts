@@ -34,6 +34,7 @@ import {
   generatedRuntimeRustAssetPaths,
 } from "../runtime-assets/runtime-package-asset-compressor";
 import { verifySvgEngineProvenance } from "../runtime-assets/svg-engine-provenance";
+import { LOCAL_FILES as SVG_ENGINE_LOCAL_FILES } from "../runtime-assets/svg-engine-provenance-schema";
 import { NATIVE_WIDTH_CONSUMER_PINS } from "../runtime-bundles/native-width-consumer-contract";
 import { OFFICIAL_BROWSER_CONSUMER_PINS } from "../runtime-bundles/official-browser-consumer-contract";
 import {
@@ -4336,12 +4337,13 @@ function removeReviewedDrawioTestCommands(lines: string[]): string[] | undefined
   const anchor =
     "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference_score_test.ts ./scripts/drawio/official-runtime-determinism_test.ts ./scripts/drawio/official-source-fonts_test.ts";
   const commands = [
+    "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/official-renderer_source_test.ts ./scripts/drawio/official-resource-resolver_test.ts ./scripts/drawio/resource_image_validation_test.ts",
     "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/svg_capture_test.ts ./scripts/drawio/full_compare_inventory_test.ts",
     "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/svg_capture_browser_test.ts",
     "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference-pairs_test.ts",
   ];
   const matches = lines.flatMap((line, index) =>
-    /\.\/scripts\/drawio\/(?:svg_capture(?:_browser)?|full_compare_inventory|reference-pairs)_test\.ts/.test(
+    /\.\/scripts\/drawio\/(?:official-renderer_source|official-resource-resolver|resource_image_validation|svg_capture(?:_browser)?|full_compare_inventory|reference-pairs)_test\.ts/.test(
       line,
     )
       ? [index]
@@ -4970,6 +4972,9 @@ function maintainedSources(
       return false;
     }
     if (generated.has(file)) return false;
+    if (SVG_ENGINE_LOCAL_FILES.some((path) => name === `${SVG_ENGINE_VENDOR_ROOT}/${path}`)) {
+      return true;
+    }
     // WHY: KRRに一時同梱したrusty_v8のRustファイルはKRRと一緒にコンパイルする。
     if (name.startsWith(PRIVATE_V8_VENDOR_ROOT) && name.endsWith(".rs")) return true;
     if (
@@ -4998,7 +5003,14 @@ function verifiedSvgEngineSources(context: ContractContext, all: string[]): Map<
       add(context, "svg-engine-provenance-source-unregistered", SVG_ENGINE_VENDOR_ROOT);
       return new Map();
     }
-    return new Map(absolute.map((file) => [file, "svg-engine-provenance"]));
+    const local = new Set(
+      SVG_ENGINE_LOCAL_FILES.map((file) =>
+        path.resolve(context.root, SVG_ENGINE_VENDOR_ROOT, file),
+      ),
+    );
+    return new Map(
+      absolute.filter((file) => !local.has(file)).map((file) => [file, "svg-engine-provenance"]),
+    );
   } catch (error) {
     add(
       context,

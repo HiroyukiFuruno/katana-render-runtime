@@ -106,6 +106,57 @@ export class MagickOps {
     return new ImageMetricResult(result, metric).normalizedError();
   }
 
+  compareDrawioRawImages(
+    official: string,
+    candidate: string,
+    workDir: string,
+    slug: string,
+  ): {
+    canvasRmseScore: number;
+    canvasMaeScore: number;
+    contentRmseScore: number;
+    contentMaeScore: number;
+    dimensionScore: number;
+  } {
+    const officialSize = this.imageSize(official);
+    const candidateSize = this.imageSize(candidate);
+    const width = Math.max(officialSize.width, candidateSize.width);
+    const height = Math.max(officialSize.height, candidateSize.height);
+    const officialPadded = path.join(workDir, `${slug}-official-raw-padded.png`);
+    const candidatePadded = path.join(workDir, `${slug}-candidate-raw-padded.png`);
+    this.padRawImage(official, width, height, officialPadded);
+    this.padRawImage(candidate, width, height, candidatePadded);
+    const canvasRmseScore = this.scoreMetric("RMSE", officialPadded, candidatePadded);
+    const canvasMaeScore = this.scoreMetric("MAE", officialPadded, candidatePadded);
+    const dimensionScore = officialSize.similarityTo(candidateSize) * 100;
+    const bounds = [
+      this.foregroundBoundsForDrawio(officialPadded),
+      this.foregroundBoundsForDrawio(candidatePadded),
+    ];
+    const foreground = bounds.filter((bound) => bound.width > 0 && bound.height > 0);
+    if (foreground.length === 0) {
+      return {
+        canvasRmseScore,
+        canvasMaeScore,
+        contentRmseScore: 100,
+        contentMaeScore: 100,
+        dimensionScore,
+      };
+    }
+    const roi = unionBounds(foreground, new ImageSize(width, height));
+    const officialCrop = path.join(workDir, `${slug}-official-raw-content.png`);
+    const candidateCrop = path.join(workDir, `${slug}-candidate-raw-content.png`);
+    this.cropAt(officialPadded, roi, officialCrop);
+    this.cropAt(candidatePadded, roi, candidateCrop);
+    return {
+      canvasRmseScore,
+      canvasMaeScore,
+      contentRmseScore: this.scoreMetric("RMSE", officialCrop, candidateCrop),
+      contentMaeScore: this.scoreMetric("MAE", officialCrop, candidateCrop),
+      dimensionScore,
+    };
+  }
+
   imageSize(input: string): ImageSize {
     const result = execFileSync("magick", ["identify", "-format", "%w %h", input], {
       encoding: "utf8",
@@ -232,6 +283,19 @@ export class MagickOps {
     this.magick([input, "-fuzz", "4%", "-trim", "+repage", ...this.canvasArgs(), output]);
   }
 
+  private padRawImage(input: string, width: number, height: number, output: string) {
+    this.magick([
+      input,
+      "-background",
+      this.theme.canvasBackground,
+      "-gravity",
+      "northwest",
+      "-extent",
+      `${width}x${height}`,
+      output,
+    ]);
+  }
+
   private scoreMetric(metric: string, left: string, right: string): number {
     return Math.max(0, 100 * (1 - this.compareNormalizedError(metric, left, right)));
   }
@@ -267,6 +331,21 @@ export class MagickOps {
       [input, "-fuzz", "0%", "-trim", "-format", "%wx%h%X%Y", "info:"],
       { encoding: "utf8" },
     );
+    return parseTrimGeometry(geometry);
+  }
+
+  private foregroundBoundsForDrawio(input: string): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } {
+    const geometry = execFileSync(
+      "magick",
+      [input, "-fuzz", "0%", "-trim", "-format", "%wx%h%X%Y", "info:"],
+      { encoding: "utf8" },
+    ).trim();
+    if (/^1x1-1-1$/.test(geometry)) return { x: 0, y: 0, width: 0, height: 0 };
     return parseTrimGeometry(geometry);
   }
 

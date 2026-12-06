@@ -1269,11 +1269,11 @@ const NATIVE_BATCH_UNIT_CALLER = {
 
 const RUNTIME_ASSET_COMPRESSOR_UNIT_PROGRAM = {
   caller: "scripts/runtime-assets/runtime-package-asset-compressor_test.ts",
-  callerSourceSha256: "a7de4db5fa763f390a4703939488ce97adcd469002671c3bdecd0525006ae06c",
-  callerAstSha256: "8906c58cb34e9e6eceb7f85ed6f048f6935c9bd871617c1418f236c0dc4555ca",
+  callerSourceSha256: "375c606972ae3a9d171bc12a85126ff141d7166c82961a89d9183f9699b963c8",
+  callerAstSha256: "cfb2244d45095e84c5652d7ac598d45b5b71196f5171b9663c9442348d59cf89",
   wrapper: "scripts/runtime-assets/runtime-package-asset-compressor.ts",
-  wrapperSourceSha256: "1eae43d7e77deaf44bda83585159c5ccde6dcd24d0d524d395d031c081621f48",
-  wrapperAstSha256: "b3b54b4f989cc4afa735785789688131dcc9f04916a2dbd24755e6208d211f85",
+  wrapperSourceSha256: "5f66e8d22affb5eb8f6a774c0997cdb73eb5098b446f3221f1d41580c9304763",
+  wrapperAstSha256: "facb42c2ca1db74898ccd2a494b427c4ba499316f745ab6f835635d51235744f",
   swcVersion: REVIEWED_SWC_VERSION,
 };
 
@@ -1658,7 +1658,7 @@ const DUPLICATION_CLI_FIXTURE = {
     "scripts/quality/duplication-schema.ts",
     "scripts/quality/owned-source-inventory.ts",
   ],
-  moduleAstSha256: "584f3961cc5acd276cdc32836fe13ecfec918d3f19f71341a1d1da76cef71211",
+  moduleAstSha256: "b21eab6dc31bce3f04e90b9dd56b9d1ca556e9988a045381e585c2eb9a7dbb32",
 };
 
 // 一時repoで現sourceをhash照合してからCLIを起動するtest fixtureだけを実sourceへ結ぶ。
@@ -1692,6 +1692,41 @@ function duplicationFixtureExecutions(
     calls: result,
     errors: result.size === 1 ? [] : ["!unresolved-executable"],
   };
+}
+
+// このCLIは指定binaryをdrawio rasterizeに限って起動する。未検証binaryの実行証明ではない。
+function drawioCandidateExecutions(
+  module: Record<string, unknown>,
+  source: string,
+  context: SourceCodeContext | undefined,
+  processes: Map<string, ProcessBinding>,
+): Map<Record<string, unknown>, string[]> {
+  const result = new Map<Record<string, unknown>, string[]>();
+  if (
+    context?.name !== "scripts/drawio/candidate-svg-rasterize.ts" ||
+    sourceDigest(source) !== "1f5656e1851acaeb54e000943ea2895e5f70873362aa3cedb782f49f07ee86f3"
+  )
+    return result;
+  const entrypoint = "crates/katana-render-runtime-cli/src/main.rs";
+  const producer = "crates/katana-render-runtime-cli/src/diagram_cmd.rs";
+  const entrypointSource = context.read(entrypoint);
+  const producerSource = context.read(producer);
+  if (
+    entrypointSource === undefined ||
+    producerSource === undefined ||
+    sourceDigest(entrypointSource) !==
+      "2912ee3ce781f3f562d10c3a8988741b0d10c57fa259aee8bb7eae3e9e0c5a17" ||
+    sourceDigest(producerSource) !==
+      "2c1c8b9f2111c14c40defe5f8f85ef49108ede3a41ee300317ffea21f2ac3885"
+  )
+    return result;
+  const calls = astNodes(module).filter((node) => {
+    if (node.type !== "CallExpression") return false;
+    const process = processMethod(object(node.callee), processes);
+    return process?.api === "node" && process.method === "spawnSync";
+  });
+  if (calls.length === 1 && calls[0]) result.set(calls[0], [entrypoint]);
+  return result;
 }
 
 export function externalToolBindingMatches(
@@ -3832,6 +3867,7 @@ function sourceCodeFromModule(
   const fixtureImports = new Map([
     ...semanticFixtureImports(moduleRecord, context),
     ...duplicationExecutions.calls,
+    ...drawioCandidateExecutions(moduleRecord, source, context, processes),
   ]);
   const ownedRtkProxyDryRunCalls = astNodes(moduleRecord).filter((node) =>
     ownedRtkProxyDryRunCallVerified(node, context, processes, moduleRecord),

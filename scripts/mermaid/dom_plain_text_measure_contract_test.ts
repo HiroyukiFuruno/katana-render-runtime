@@ -404,6 +404,35 @@ test("native SVG advance follows existing Mermaid type and excludes Drawio and Z
   expect(nativeRuntimeGate("flowchart LR\n a-->b", true)).toBeFalse();
 });
 
+test("Drawio plain HTML label measurement preserves direct div rows", () => {
+  const context = createContext({
+    __katanaDrawioRequest: {},
+    label: {
+      localName: "div",
+      _textContent: "External",
+      children: [
+        {
+          localName: "div",
+          _textContent: "",
+          children: [{ localName: "#text", _textContent: "Users", children: [] }],
+        },
+        { localName: "br", _textContent: "", children: [] },
+        { localName: "#text", _textContent: "Access", children: [] },
+      ],
+    },
+  });
+  runInContext(
+    readFileSync(new URL("dom_drawio_label_measure.js", RUNTIME_DIRECTORY), "utf8"),
+    context,
+  );
+  expect(runInContext("katanaDrawioLabelLines(label)", context)).toEqual([
+    "External",
+    "Users",
+    "",
+    "Access",
+  ]);
+});
+
 const MIXED_C4_RUN_SCRIPT = `(() => {
   const ns = "http://www.w3.org/2000/svg";
   const group = document.createElementNS(ns, "g");

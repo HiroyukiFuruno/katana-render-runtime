@@ -6427,6 +6427,28 @@ describe("finite standard gate process and scratch import bindings", () => {
     source = read(name),
     changedRead: (name: string) => string | undefined = read,
   ) => sourceCode(source, { name, read: changedRead });
+  test("binds the reviewed drawio candidate rasterizer to its CLI producers", () => {
+    const name = "scripts/drawio/candidate-svg-rasterize.ts";
+    const source = read(name);
+    const actual = references(name, source);
+    expect(actual).toContain("crates/katana-render-runtime-cli/src/main.rs");
+    expect(actual).not.toContain("!unresolved-executable");
+    const changed = source.replace('"drawio", "rasterize"', '"drawio", "render"');
+    expect(changed).not.toBe(source);
+    expect(references(name, changed)).toContain("!unresolved-executable");
+    expect(
+      references(name, source, (name) =>
+        name.endsWith("diagram_cmd.rs") ? undefined : read(name),
+      ),
+    ).toContain("!unresolved-executable");
+    expect(
+      references(name, source, (name) =>
+        name === "crates/katana-render-runtime-cli/src/main.rs"
+          ? read(name).replace("mod diagram_cmd;", "")
+          : read(name),
+      ),
+    ).toContain("!unresolved-executable");
+  });
   test("recognizes the current native source inventory calls and stays fail-closed for dynamic argv", () => {
     const name = "scripts/mermaid/native-build-receipt.ts";
     const source = read(name);

@@ -925,6 +925,35 @@ describe("Draw.io asset ownership boundary", () => {
     });
   });
 
+  test("accepts the upstream images resource namespace without excluding owned JavaScript", () => {
+    withManifestFixture(({ repo, asset, helper, manifest }) => {
+      const original = JSON.parse(readFileSync(manifest, "utf8")) as {
+        resources: Array<{
+          logicalPath: string;
+          sourceKind: string;
+          byteSize: number;
+          sha256: string;
+        }>;
+      };
+      original.resources.push({
+        logicalPath: "images/logo.png",
+        sourceKind: "drawio-webapp",
+        byteSize: 1,
+        sha256: sha256("x"),
+      });
+      writeFileSync(manifest, JSON.stringify(original));
+      const excluded = verifiedThirdPartyJavascript(
+        repo,
+        [asset, helper],
+        manifestRelativePath,
+        resourcesRoot,
+        ["drawio-shapes", "drawio-webapp"],
+      );
+      expect(excluded.has(asset)).toBe(true);
+      expect(excluded.has(helper)).toBe(false);
+    });
+  });
+
   test("excludes only hash-pinned third-party JavaScript and keeps owned helpers", () => {
     withManifestFixture(({ repo, asset, helper }) => {
       const excluded = verifiedThirdPartyJavascript(

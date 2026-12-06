@@ -349,6 +349,7 @@ runtime-asset-script-other-run:
     bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-rust-facts-host_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-freshness_test.ts ./scripts/runtime-bundles/runtime-mathjax-audit-evidence_test.ts
     python3 scripts/quality/moon_cache_contract_test.py --moon bun run moon
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference_score_test.ts ./scripts/drawio/official-runtime-determinism_test.ts ./scripts/drawio/official-source-fonts_test.ts
+    bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/official-renderer_source_test.ts ./scripts/drawio/official-resource-resolver_test.ts ./scripts/drawio/resource_image_validation_test.ts
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/svg_capture_test.ts ./scripts/drawio/full_compare_inventory_test.ts
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/svg_capture_browser_test.ts
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference-pairs_test.ts
@@ -1048,7 +1049,7 @@ drawio-render fixtures output='tmp/krr-drawio-rendered':
 drawio-render-prebuilt fixtures output='tmp/krr-drawio-rendered':
     @rm -rf "{{output}}"
     @mkdir -p "{{output}}"
-    @for file in "{{fixtures}}"/*.drawio; do \
+    @set -e; for file in "{{fixtures}}"/*.drawio; do \
       slug=$(basename "$file" .drawio); \
       "{{KRR_BIN}}" drawio render --input "$file" --output "{{output}}/$slug.svg"; \
     done
@@ -1099,25 +1100,19 @@ drawio-reference-all:
 # Compare fresh official Draw.io capture with krr rendering through ImageMagick score
 drawio-compare fixtures min_score='99' output='tmp/krr-drawio' baseline='':
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
-    just drawio-render "{{fixtures}}" "{{output}}/rendered"
-    just drawio-reference-output "{{fixtures}}" "{{output}}/official"
-    bun run scripts/drawio/candidate-svg-rasterize.ts --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-browser"
-    @if [ -n "{{baseline}}" ]; then \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
-    else \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
-    fi
+    just krr-build
+    just drawio-compare-prebuilt "{{fixtures}}" "{{min_score}}" "{{output}}" "{{baseline}}"
 
 # Compare a Draw.io domain with fresh official references using the prebuilt krr binary
 drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline='':
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
     just drawio-render-prebuilt "{{fixtures}}" "{{output}}/rendered"
     just drawio-reference-output "{{fixtures}}" "{{output}}/official"
-    bun run scripts/drawio/candidate-svg-rasterize.ts --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-browser"
+    bun run scripts/drawio/candidate-svg-rasterize.ts --binary "{{KRR_BIN}}" --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-native"
     @if [ -n "{{baseline}}" ]; then \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
+      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
     else \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
+      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
     fi
 
 # Compare representative Draw.io patterns for CI/CD

@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { MagickOps, NormalizedPair } from "../mermaid/reference_image_ops";
 
 export interface DrawioReferenceScoreRow {
@@ -27,6 +28,11 @@ interface DrawioReferenceScoreThreshold {
 export const DrawioReferenceScores = {
   minimum(scores: DrawioReferenceScoreRow[]): number {
     return Math.min(...scores.map((it) => it.score));
+  },
+
+  visualRecognition(metrics: DrawioReferenceMetrics): number {
+    // PHASH does not detect some paint inversions; it is diagnostic only.
+    return Math.min(metrics.canvasMaeScore, metrics.contentMaeScore, metrics.rawDimensionScore);
   },
 };
 
@@ -81,7 +87,7 @@ export class DrawioReferenceScorer {
 
   private scorePair(normalized: NormalizedPair): DrawioReferenceScoreRow {
     const metrics = this.metricScores(normalized);
-    const score = this.visualRecognitionScore(metrics);
+    const score = DrawioReferenceScores.visualRecognition(metrics);
     const threshold = this.policy.thresholdFor(normalized.pair.slug);
     return {
       slug: normalized.pair.slug,
@@ -99,58 +105,28 @@ export class DrawioReferenceScorer {
   }
 
   private metricScores(normalized: NormalizedPair): DrawioReferenceMetrics {
+    const raw = this.magick.compareDrawioRawImages(
+      normalized.pair.officialPath,
+      normalized.pair.katanaPath,
+      path.dirname(normalized.officialCanvasPath),
+      normalized.pair.slug,
+    );
     return {
-      canvasRmseScore: this.scoreMetric(
-        "RMSE",
-        normalized.officialCanvasPath,
-        normalized.katanaCanvasPath,
-      ),
-      canvasMaeScore: this.scoreMetric(
-        "MAE",
-        normalized.officialCanvasPath,
-        normalized.katanaCanvasPath,
-      ),
-      contentRmseScore: this.scoreMetric(
-        "RMSE",
-        normalized.officialContentPath,
-        normalized.katanaContentPath,
-      ),
-      contentMaeScore: this.scoreMetric(
-        "MAE",
-        normalized.officialContentPath,
-        normalized.katanaContentPath,
-      ),
+      canvasRmseScore: raw.canvasRmseScore,
+      canvasMaeScore: raw.canvasMaeScore,
+      contentRmseScore: raw.contentRmseScore,
+      contentMaeScore: raw.contentMaeScore,
       contentPhashScore: this.scoreMetric(
         "PHASH",
         normalized.officialContentPath,
         normalized.katanaContentPath,
       ),
-      rawDimensionScore: this.rawDimensionScore(normalized),
+      rawDimensionScore: raw.dimensionScore,
     };
-  }
-
-  private visualRecognitionScore(metrics: DrawioReferenceMetrics): number {
-    return Math.min(
-      Math.max(metrics.contentMaeScore, metrics.contentPhashScore),
-      this.severeCropScore(metrics),
-    );
   }
 
   private scoreMetric(metric: string, left: string, right: string): number {
     return Math.max(0, 100 * (1 - this.magick.compareNormalizedError(metric, left, right)));
-  }
-
-  private rawDimensionScore(normalized: NormalizedPair): number {
-    return (
-      100 *
-      this.magick
-        .imageSize(normalized.pair.officialPath)
-        .coverageBy(this.magick.imageSize(normalized.pair.katanaPath))
-    );
-  }
-
-  private severeCropScore(metrics: DrawioReferenceMetrics): number {
-    return metrics.rawDimensionScore < 50 ? metrics.rawDimensionScore : 100;
   }
 }
 

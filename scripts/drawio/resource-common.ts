@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { assertDrawioImageFormat } from "./resource-image-validation";
 
 export interface DrawioResourceManifest {
   readonly version: number;
@@ -26,6 +27,7 @@ const RESOURCE_MANIFEST_FILE = "drawio-resource-manifest.json";
 const SOURCE_KIND_BY_SEGMENT = new Map([
   ["assets", "drawio-webapp"],
   ["img", "drawio-webapp"],
+  ["images", "drawio-webapp"],
   ["shapes", "drawio-shapes"],
   ["stencils", "drawio-stencils"],
 ]);
@@ -77,6 +79,7 @@ export class DrawioResourceInventory {
   private entry(filePath: string): DrawioManifestEntry {
     const content = fs.readFileSync(filePath);
     const logicalPath = DrawioResourcePaths.logical(this.resourcesDir, filePath);
+    assertDrawioImageFormat(logicalPath, content);
     return {
       logicalPath,
       sourceKind: DrawioSourceKind.fromLogicalPath(logicalPath),

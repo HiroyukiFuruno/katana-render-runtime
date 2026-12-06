@@ -1,17 +1,14 @@
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { PlaywrightLoader } from "../mermaid/official-renderer";
-import type { BrowserHandle } from "../mermaid/official-renderer-types";
-import { prepareDrawioSource } from "./official-renderer";
-import { installDrawioDeterminism } from "./official-runtime-determinism";
 import {
   assertFreshDrawioOutput,
   assertMatchingDrawioSlugs,
-  captureDrawioSvg,
-  drawioCaptureHtml,
+  DRAWIO_COMPARISON_FRAME,
 } from "./svg-capture";
 
 interface Options {
+  binary: string;
   fixtures: string;
   candidateSvg: string;
   official: string;
@@ -30,6 +27,7 @@ const Options = {
 
   parse(argv: string[]): Options {
     return {
+      binary: Options.read(argv, "--binary"),
       fixtures: Options.read(argv, "--fixtures"),
       candidateSvg: Options.read(argv, "--candidate-svg"),
       official: Options.read(argv, "--official"),
@@ -41,7 +39,7 @@ const Options = {
 class CandidateSvgRasterizer {
   constructor(private readonly options: Options) {}
 
-  async run(browser: BrowserHandle) {
+  run() {
     const fixtureSlugs = this.slugs(this.options.fixtures, ".drawio");
     const officialSvgSlugs = this.slugs(this.options.official, ".svg");
     const officialPngSlugs = this.slugs(this.options.official, ".png");
@@ -52,26 +50,35 @@ class CandidateSvgRasterizer {
       officialPngSlugs,
     );
     assertFreshDrawioOutput(this.options.output);
-    fs.mkdirSync(this.options.output, { recursive: true });
+    fs.mkdirSync(this.options.output);
+    const rawOutput = path.join(this.options.output, ".native-raw");
     for (const slug of fixtureSlugs) {
-      const page = await browser.newPage({
-        viewport: { width: 1520, height: 845 },
-        deviceScaleFactor: 1,
-      });
-      try {
-        await page.setContent(drawioCaptureHtml(), { waitUntil: "load" });
-        await page.evaluate(installDrawioDeterminism);
-        await captureDrawioSvg(page, {
-          slug,
-          svg: fs.readFileSync(path.join(this.options.candidateSvg, `${slug}.svg`)),
-          sourceFonts: prepareDrawioSource(
-            fs.readFileSync(path.join(this.options.fixtures, `${slug}.drawio`), "utf8"),
-          ),
-          outputDir: this.options.output,
-        });
-      } finally {
-        await page.close();
-      }
+      const input = path.join(this.options.candidateSvg, `${slug}.svg`);
+      // Keep the candidate SVG byte-for-byte intact; only the PNG is produced by KRR.
+      fs.copyFileSync(
+        input,
+        path.join(this.options.output, `${slug}.svg`),
+        fs.constants.COPYFILE_EXCL,
+      );
+    }
+    const result = spawnSync(
+      this.options.binary,
+      ["drawio", "rasterize", "--input", this.options.output, "--output", rawOutput],
+      { stdio: "inherit" },
+    );
+    if (result.error !== undefined) {
+      throw new Error(`Failed to execute KRR Draw.io rasterizer: ${result.error.message}`);
+    }
+    if (result.status !== 0) {
+      throw new Error(`KRR Draw.io rasterizer failed (exit ${result.status})`);
+    }
+    this.assertExactSlugs(fixtureSlugs, this.slugs(rawOutput, ".png"), "native PNG");
+    for (const slug of fixtureSlugs) {
+      const rawPng = path.join(rawOutput, `${slug}.png`);
+      const output = path.join(this.options.output, `${slug}.png`);
+      // Official Draw.io capture has a constant 12px dark frame. Add only that
+      // frame for scoring; the unmodified KRR PNG remains in .native-raw.
+      frameNativePng(rawPng, output);
     }
     assertMatchingDrawioSlugs(
       fixtureSlugs,
@@ -83,14 +90,42 @@ class CandidateSvgRasterizer {
 
   private slugs(directory: string, extension: string): string[] {
     return fs
-      .readdirSync(directory)
-      .filter((name) => name.endsWith(extension))
-      .map((name) => name.slice(0, -extension.length))
+      .readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
+      .map((entry) => entry.name.slice(0, -extension.length))
       .sort();
+  }
+
+  private assertExactSlugs(expected: string[], actual: string[], role: string): void {
+    if (JSON.stringify(expected) !== JSON.stringify(actual)) {
+      throw new Error(`${role} inventory does not match Draw.io fixtures`);
+    }
   }
 }
 
-async function main() {
+export function frameNativePng(rawPng: string, output: string): void {
+  const { padding, background } = DRAWIO_COMPARISON_FRAME;
+  execFileSync(
+    "magick",
+    [
+      rawPng,
+      "-background",
+      background,
+      "-alpha",
+      "remove",
+      "-alpha",
+      "off",
+      "-bordercolor",
+      background,
+      "-border",
+      `${padding}x${padding}`,
+      output,
+    ],
+    { stdio: "inherit" },
+  );
+}
+
+function main() {
   const argv = process.argv.slice(2);
   const assertOutputIndex = argv.indexOf("--assert-output");
   if (assertOutputIndex >= 0) {
@@ -106,14 +141,7 @@ async function main() {
     assertFreshDrawioOutput(path.resolve(output));
     return;
   }
-  const options = Options.parse(argv);
-  const { chromium } = await new PlaywrightLoader().load();
-  const browser = await chromium.launch({ headless: true });
-  try {
-    await new CandidateSvgRasterizer(options).run(browser);
-  } finally {
-    await browser.close();
-  }
+  new CandidateSvgRasterizer(Options.parse(argv)).run();
 }
 
-await main();
+if (import.meta.main) main();

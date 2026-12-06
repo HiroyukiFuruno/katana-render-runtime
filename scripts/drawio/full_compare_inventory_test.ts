@@ -58,12 +58,14 @@ function readCompareRecipes(source: string): CompareRecipes {
     "# Compare representative Draw.io",
   );
   if (
-    !prebuilt.includes("candidate-svg-rasterize.ts") ||
+    !prebuilt.includes('candidate-svg-rasterize.ts --binary "{{KRR_BIN}}"') ||
     !prebuilt.includes("reference-compare.ts") ||
     !prebuilt.includes('candidate-svg-rasterize.ts --assert-output "{{output}}"') ||
     !full.includes('"$3/$output_slug"')
   ) {
-    throw new Error("Draw.io comparison recipes do not use the fresh output guard and score path");
+    throw new Error(
+      "Draw.io comparison recipes do not use the KRR rasterizer, fresh output guard, and score path",
+    );
   }
   return {
     fullDomains,

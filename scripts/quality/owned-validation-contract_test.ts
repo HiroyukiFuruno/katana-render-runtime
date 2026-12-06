@@ -385,6 +385,8 @@ function writeRuntimeAssetUnitFixtures(root: string): void {
     "scripts/quality/duplication-check.ts",
     "scripts/quality/duplication-schema.ts",
     "scripts/quality/owned-source-inventory.ts",
+    "scripts/drawio/resource-common.ts",
+    "scripts/drawio/resource-image-validation.ts",
   ]);
   for (const name of actualRuntimeAssetUnitPaths())
     write(
@@ -1500,7 +1502,7 @@ test("fixture sources stay classified when its shell registration is unsupported
   expect(report.languageCounts).toEqual({
     rust: 2,
     typescript:
-      14 +
+      16 +
       playwrightUnitPaths.length +
       3 +
       runtimeUnitPaths.filter((name) => name.endsWith(".ts")).length +
@@ -3391,6 +3393,19 @@ test("KRR keeps the temporary rusty_v8 Rust sources in the validation inventory"
   expect(unbound).not.toContain(binding);
   expect(unbound).toContain(other);
   expect(report.languageCounts.rust).toBe(rustCount + 2);
+});
+test("KRR-authored SVG sampling stays owned while transplanted sources stay verified", () => {
+  const root = fixture();
+  const rustCount = inspectOwnedValidationContract(root).languageCounts.rust;
+  const vendor = "crates/katana-render-runtime/vendor/svg-engine";
+  fs.mkdirSync(path.dirname(path.join(root, vendor)), { recursive: true });
+  fs.cpSync(path.join(import.meta.dir, "../..", vendor), path.join(root, vendor), {
+    recursive: true,
+  });
+  track(root);
+  const report = inspectOwnedValidationContract(root);
+  expect(report.languageCounts.rust).toBe(rustCount + 1);
+  expect(report.issues.some((issue) => issue.code === "svg-engine-provenance-invalid")).toBe(false);
 });
 test.each(["unbound", "valid", "tampered"] as const)(
   "generated/vendor owned code is %s",
