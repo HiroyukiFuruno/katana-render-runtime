@@ -36,6 +36,9 @@ pub struct ImageHrefResolver<'a> {
     pub resolve_string: ImageHrefStringResolverFn<'a>,
 }
 
+#[cfg(test)]
+crate::svg_engine::owned_svg_model_tests!("../../../../src/svg_engine_parser_image_slice_bounds_tests.rs");
+
 impl Default for ImageHrefResolver<'_> {
     fn default() -> Self {
         ImageHrefResolver {

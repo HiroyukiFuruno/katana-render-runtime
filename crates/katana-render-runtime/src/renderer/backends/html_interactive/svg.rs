@@ -252,4 +252,15 @@ mod tests {
         assert!(!svg.contains("fill-opacity"), "{svg}");
         assert!(svg.contains("fill=\"white\""), "{svg}");
     }
+
+    #[test]
+    fn xml_escape_handles_all_markup_delimiters_in_authored_text() {
+        assert_eq!(super::escape_xml("<&>\"'"), "&lt;&amp;&gt;&quot;&apos;");
+    }
+
+    #[test]
+    fn background_paintability_distinguishes_solid_and_unsupported_images() {
+        assert!(super::background_is_paintable("#123456"));
+        assert!(!super::background_is_paintable("url(image.png)"));
+    }
 }

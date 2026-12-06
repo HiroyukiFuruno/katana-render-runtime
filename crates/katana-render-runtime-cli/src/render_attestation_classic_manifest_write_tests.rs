@@ -26,6 +26,28 @@ fn capture_rejects_a_removed_script_after_successful_verification() -> anyhow::R
 }
 
 #[test]
+fn capture_rejects_changed_script_after_successful_verification() -> anyhow::Result<()> {
+    let tempdir = unit_tempdir()?;
+    let capture = write_capture(tempdir.path(), capture_state()?, SOURCE)?;
+    capture.verify()?;
+    std::fs::write(
+        tempdir.path().join("classic-script-00.js"),
+        b"changed after capture",
+    )?;
+    let error = capture
+        .verify()
+        .err()
+        .context("changed script was accepted")?;
+    ensure!(
+        error
+            .to_string()
+            .contains("classic capture artifact changed"),
+        "unexpected changed script error: {error}"
+    );
+    Ok(())
+}
+
+#[test]
 fn existing_manifest_rejects_write_after_capture_programs_are_saved() -> anyhow::Result<()> {
     let tempdir = unit_tempdir()?;
     let root = tempdir.path();
