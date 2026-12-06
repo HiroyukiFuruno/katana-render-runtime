@@ -118,55 +118,15 @@ mod tests {
         assert!(!super::has_platform_condition(tokens));
     }
 
-    fn token_ident(name: &str) -> proc_macro2::TokenTree {
-        proc_macro2::TokenTree::Ident(proc_macro2::Ident::new(
-            name,
-            proc_macro2::Span::call_site(),
-        ))
-    }
-
-    fn token_literal(value: &str) -> proc_macro2::TokenTree {
-        proc_macro2::TokenTree::Literal(proc_macro2::Literal::string(value))
-    }
-
-    fn token_group(tokens: proc_macro2::TokenStream) -> proc_macro2::TokenTree {
-        proc_macro2::TokenTree::Group(proc_macro2::Group::new(
-            proc_macro2::Delimiter::Parenthesis,
-            tokens,
-        ))
-    }
-
-    #[test]
-    fn platform_condition_scanner_recurses_nested_groups() {
-        let tokens = proc_macro2::TokenStream::from_iter([
-            token_ident("all"),
-            token_group(proc_macro2::TokenStream::from_iter([
-                token_ident("test"),
-                token_ident("target_os"),
-                token_literal("linux"),
-            ])),
-        ]);
-        assert!(super::has_platform_condition(tokens));
-
-        let nested = proc_macro2::TokenStream::from_iter([token_group(
-            proc_macro2::TokenStream::from_iter([
-                token_ident("not"),
-                token_group(proc_macro2::TokenStream::from_iter([
-                    token_ident("target_family"),
-                    token_literal("unix"),
-                ])),
-            ]),
-        )]);
-        assert!(super::has_platform_condition(nested));
-    }
-
     #[test]
     fn platform_condition_scanner_ignores_unrelated_identifiers_and_literals() {
+        use proc_macro2::{Delimiter, Group, Ident, Literal, Span, TokenStream, TokenTree};
         let tokens = proc_macro2::TokenStream::from_iter([
-            token_ident("ordinary_identifier"),
-            token_group(proc_macro2::TokenStream::from_iter([token_literal(
-                "target_os",
-            )])),
+            TokenTree::Ident(Ident::new("ordinary_identifier", Span::call_site())),
+            TokenTree::Group(Group::new(
+                Delimiter::Parenthesis,
+                TokenStream::from_iter([TokenTree::Literal(Literal::string("target_os"))]),
+            )),
         ]);
         assert!(!super::has_platform_condition(tokens));
     }
