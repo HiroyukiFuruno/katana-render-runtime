@@ -166,3 +166,11 @@ fn mermaid_parser_pin_rejects_changed_workspace_manifest() -> Result<(), Box<dyn
     );
     Ok(())
 }
+
+#[test]
+fn mermaid_inspection_rejects_missing_source() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::copy_mermaid_classic_inputs(INPUTS)?;
+    std::fs::remove_file(fixture.root().join(INPUTS[0]))?;
+    assert!(mermaid_classic_scripts::inspect_root(fixture.root()).is_err());
+    Ok(())
+}

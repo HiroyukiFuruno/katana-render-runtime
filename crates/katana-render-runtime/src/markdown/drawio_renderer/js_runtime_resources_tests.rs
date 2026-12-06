@@ -9,6 +9,9 @@ use super::{DrawioResourceCatalog, encoding_for_path, mime_type_for_path};
 use crate::markdown::runtime_asset_archive::RuntimeAssetArchive;
 use std::time::Instant;
 
+#[path = "js_runtime_resources_arista_tests.rs"]
+mod arista_tests;
+
 const FIRST_BUILTIN_GROUP: &DrawioResourceArchiveGroup =
     &super::archive::DRAWIO_RESOURCE_ARCHIVE_GROUPS[0];
 

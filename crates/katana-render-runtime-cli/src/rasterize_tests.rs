@@ -101,3 +101,37 @@ fn rasterize_rejects_malformed_svg_and_existing_output() -> Result<(), Box<dyn s
     assert_eq!(std::fs::read(output)?, b"keep");
     Ok(())
 }
+
+#[test]
+fn rasterize_directory_rejects_empty_input_and_file_output()
+-> Result<(), Box<dyn std::error::Error>> {
+    let fixture = InputFixture::new("input.svg", "<svg width=\"1\" height=\"1\"/>")?;
+    let input = fixture.root.join("empty");
+    let output = fixture.root.join("output.png");
+    std::fs::create_dir(&input)?;
+    let error = super::rasterize::rasterize(&input, &output)
+        .err()
+        .ok_or("empty input must fail")?;
+    assert!(error.to_string().contains("no regular SVG files"));
+    std::fs::write(input.join("shape.svg"), "<svg width=\"1\" height=\"1\"/>")?;
+    std::fs::write(&output, "keep")?;
+    let error = super::rasterize::rasterize(&input, &output)
+        .err()
+        .ok_or("output file must fail")?;
+    assert!(error.to_string().contains("failed to create PNG directory"));
+    assert_eq!(std::fs::read(&output)?, b"keep");
+    Ok(())
+}
+
+#[test]
+fn rasterize_rejects_missing_input_without_creating_output()
+-> Result<(), Box<dyn std::error::Error>> {
+    let fixture = InputFixture::new("input.svg", "<svg/>")?;
+    let output = fixture.root.join("output.png");
+    let error = super::rasterize::rasterize(&fixture.root.join("missing.svg"), &output)
+        .err()
+        .ok_or("missing input must fail")?;
+    assert!(error.to_string().contains("failed to read SVG"));
+    assert!(!output.exists());
+    Ok(())
+}

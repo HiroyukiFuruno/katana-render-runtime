@@ -199,3 +199,45 @@ fn invalid_rich_geometry_or_fallback_is_not_silently_dropped() {
         assert!(materialize_rich_labels(source).is_err());
     }
 }
+
+#[test]
+fn plain_label_rejects_ambiguous_fallback_siblings() -> TestResult {
+    let source = r#"<svg><switch><foreignObject><div><div><div>Label</div></div></div></foreignObject><text><tspan>Label</tspan></text></switch></svg>"#;
+    for changed in [
+        source.replace("<text><tspan>", "<text>unexpected<tspan>"),
+        source.replace("<tspan>Label</tspan>", "<path/>"),
+        source.replace("<foreignObject>", "<path/><foreignObject>"),
+    ] {
+        assert_eq!(materialize_rich_labels(changed.clone())?, changed);
+    }
+    Ok(())
+}
+
+#[test]
+fn rich_label_rejects_non_text_after_fallback_and_overlapping_edits() {
+    let malformed = RICH_LABEL.replace("</text></switch>", "</text><path/></switch>");
+    assert!(materialize_rich_labels(malformed).is_err());
+    let edits = vec![(0..3, "a".into()), (2..4, "b".into())];
+    assert!(super::apply_edits("abcd".into(), edits).is_err());
+}
+
+#[test]
+fn rich_label_replaces_all_text_fallback_siblings() -> TestResult {
+    let source = RICH_LABEL.replace(
+        "</text></switch>",
+        "</text><text id=\"second-fallback\">Other</text></switch>",
+    );
+    let rendered = materialize_rich_labels(source)?;
+    assert!(rendered.contains("data-katana-native-rich-label=\"true\""));
+    assert!(!rendered.contains("old-fallback"));
+    assert!(!rendered.contains("second-fallback"));
+    Ok(())
+}
+
+#[test]
+fn plain_label_ignores_comments_when_matching_fallback() -> TestResult {
+    let source = r#"<svg width="120" height="40"><switch><foreignObject width="120" height="40"><div><div><div>Label<!-- ignored --></div></div></div></foreignObject><text>Label</text></switch></svg>"#;
+    let rendered = materialize_rich_labels(source.into())?;
+    assert!(rendered.contains("data-katana-native-rich-label=\"true\""));
+    Ok(())
+}

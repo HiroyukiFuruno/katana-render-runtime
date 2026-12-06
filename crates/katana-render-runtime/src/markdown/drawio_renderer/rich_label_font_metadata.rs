@@ -48,3 +48,34 @@ fn is_bundled_font_url(value: &str) -> bool {
     let pairs: Vec<_> = url.query_pairs().collect();
     matches!(pairs.as_slice(), [(key, family)] if key == "family" && SvgRasterizeOps::has_bundled_drawio_font(family))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_malformed_and_untrusted_font_urls() {
+        for url in [
+            "not a URL",
+            "http://fonts.googleapis.com/css?family=Architects+Daughter",
+            "https://example.com/css?family=Architects+Daughter",
+            "https://fonts.googleapis.com/css?family=Architects+Daughter#fragment",
+            "https://fonts.googleapis.com/css?family=Unknown",
+        ] {
+            assert!(!is_bundled_font_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn foreign_object_rejects_other_nodes_and_multiple_wrappers() -> Result<(), String> {
+        for xml in [
+            "<foreignObject><div/><div/></foreignObject>",
+            "<foreignObject><style><span/></style><div/></foreignObject>",
+            "<foreignObject><link rel='stylesheet' href='not-a-url'/><div/></foreignObject>",
+        ] {
+            let document = roxmltree::Document::parse(xml).map_err(|error| error.to_string())?;
+            assert!(foreign_object_div(document.root_element()).is_none());
+        }
+        Ok(())
+    }
+}

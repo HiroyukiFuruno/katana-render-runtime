@@ -132,6 +132,26 @@ mod tests {
     }
 
     #[test]
+    fn rejects_icon_inventory_over_limit() {
+        let source = (0..=MAX_ICON_COUNT)
+            .map(|index| {
+                format!("image=https://icons.diagrams.net/iconfinder/data/icons/a/{index}.png;")
+            })
+            .collect::<String>();
+        assert!(icon_urls(&source).is_err_and(|error| error.contains("count exceeded")));
+    }
+
+    #[test]
+    fn rejects_invalid_icon_paths_and_redirects() {
+        assert!(canonical_icon_url("https://icons.diagrams.net/iconfinder/other/a.png").is_err());
+        assert!(
+            icon_urls("image=https://icons.diagrams.net/iconfinder/data/icons/a/file.svg;")
+                .is_err()
+        );
+        assert!(icon_redirect("https://icons.diagrams.net/icon-cache1/a/../b.png").is_err());
+    }
+
+    #[test]
     fn redirects_stay_on_the_official_image_service() -> Result<(), String> {
         let url = icon_redirect("https://icons.diagrams.net/icon-cache1/png/128/set/avatar.png")?;
         assert_eq!(url.host_str(), Some(ICON_HOST));

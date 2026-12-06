@@ -67,3 +67,33 @@ fn length(value: Option<&str>, relative: f32, default: f32) -> Result<f32, Strin
         Err("non-finite Draw.io SVG length".to_owned())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn svg_viewport_uses_lengths_and_rejects_invalid_viewbox() -> Result<(), String> {
+        let document = roxmltree::Document::parse("<svg width='120px' height='80'/>")
+            .map_err(|error| error.to_string())?;
+        assert_eq!(svg_viewport(document.root_element())?, (120.0, 80.0));
+        for xml in ["<svg viewBox='0 0 bad 20'/>", "<svg viewBox='0 0 10'/>"] {
+            let document = roxmltree::Document::parse(xml).map_err(|error| error.to_string())?;
+            assert!(svg_viewport(document.root_element()).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn label_dimensions_reject_invalid_and_non_finite_values() -> Result<(), String> {
+        for width in ["bad", "NaN", "0", "-1", "1e20"] {
+            let xml = format!("<foreignObject width='{width}' height='10'/>");
+            let document = roxmltree::Document::parse(&xml).map_err(|error| error.to_string())?;
+            assert!(
+                label_geometry(document.root_element(), (100.0, 100.0)).is_err(),
+                "{width}"
+            );
+        }
+        Ok(())
+    }
+}

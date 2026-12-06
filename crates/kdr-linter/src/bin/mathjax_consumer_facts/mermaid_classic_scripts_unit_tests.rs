@@ -3,6 +3,17 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use syn::Expr;
 
+#[test]
+fn malformed_macro_arguments_are_rejected() -> Result<(), String> {
+    let tokens: proc_macro2::TokenStream = "valid, +"
+        .parse()
+        .map_err(|error: proc_macro2::LexError| error.to_string())?;
+    assert!(
+        super::arguments(&tokens).is_err_and(|error| error == "mermaid-scripts:macro-arguments")
+    );
+    Ok(())
+}
+
 const SOURCE_PATH: &str = "src/scripts.rs";
 const EXTRA_PATH: &str = "Cargo.lock";
 const ORIGINAL_SOURCE: &[u8] = b"fn render() { original(); }";
