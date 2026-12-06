@@ -45,7 +45,10 @@ fn empty_vertical_run_does_not_emit_a_text_node() {
 
 #[test]
 fn upright_center_offset_uses_zero_when_text_has_no_font_metrics() {
-    assert_eq!(super::upright_center_offset("", &CssStyle::browser_default()), 0.0);
+    assert_eq!(
+        super::upright_center_offset("", &CssStyle::browser_default()),
+        0.0
+    );
 }
 
 fn renderer() -> HtmlLayoutRenderer {
