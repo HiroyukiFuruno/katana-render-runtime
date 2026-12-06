@@ -129,46 +129,36 @@ fn drawio_block(source: &str) -> DiagramBlock {
     }
 }
 
+#[path = "drawio_katana_transfer_render_tests.rs"]
+mod render_tests;
+#[path = "drawio_katana_transfer_resource_tests.rs"]
+mod resource_tests;
+#[path = "drawio_katana_transfer_rich_geometry_tests.rs"]
+mod rich_geometry_tests;
+
 #[rstest::rstest]
-#[case::light_default(DiagramColorPreset::light(), "", [0, 0, 0])]
-#[case::dark_default(DiagramColorPreset::dark(), "", [255, 255, 255])]
-#[case::light_explicit_red(DiagramColorPreset::light(), "strokeColor=#ff0000;", [255, 0, 0])]
-fn packaged_drawio_connector_paints_shaft_and_right_arrow(
+#[case::light(DiagramColorPreset::light(), "#ffffff", [255, 255, 255])]
+#[case::dark(DiagramColorPreset::dark(), "#121212", [18, 18, 18])]
+fn packaged_drawio_adaptive_background_uses_official_paint(
     #[case] preset: &DiagramColorPreset,
-    #[case] stroke_style: &str,
+    #[case] expected_fill: &str,
     #[case] expected_rgb: [u8; 3],
 ) -> TestResult<()> {
     let _guard = env_guard()?;
-    let source = include_str!("support/drawio_issue_138.xml").replace(
-        "edgeStyle=orthogonalEdgeStyle;",
-        &format!("edgeStyle=orthogonalEdgeStyle;{stroke_style}"),
-    );
-    let svg = render_packaged_drawio(&source, preset)?;
-    let image = SvgRasterizeOps::rasterize_svg(&svg, 2.0)?;
-    assert_eq!((image.width, image.height), (642, 122));
-    assert_connector_pixels(&image, expected_rgb);
-    assert_concrete_svg_paint(&svg)
-}
-
-#[rstest::rstest]
-#[case::light(DiagramColorPreset::light(), "#000000")]
-#[case::dark(DiagramColorPreset::dark(), "#ffffff")]
-fn packaged_drawio_stencil_uses_exact_adaptive_stroke(
-    #[case] preset: &DiagramColorPreset,
-    #[case] expected_stroke: &str,
-) -> TestResult<()> {
-    let _guard = env_guard()?;
     let source = r##"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
-      <mxCell id="2" style="shape=mxgraph.floorplan.wall;fillColor=#000000;strokeWidth=1;"
-        vertex="1" parent="1"><mxGeometry x="10" y="10" width="100" height="10" as="geometry"/>
+      <mxCell id="2" style="whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxGeometry x="10" y="10" width="100" height="40" as="geometry"/>
       </mxCell></root></mxGraphModel>"##;
     let svg = render_packaged_drawio(source, preset)?;
     assert_concrete_svg_paint(&svg)?;
     let document = roxmltree::Document::parse(&svg)?;
     assert!(document.descendants().any(|element| {
-        element.has_attribute("data-katana-light-dark-stroke")
-            && element.attribute("stroke") == Some(expected_stroke)
+        element.has_tag_name("rect") && element.attribute("fill") == Some(expected_fill)
     }));
+    let image = SvgRasterizeOps::rasterize_svg(&svg, 1.0)?;
+    let center = ((image.height / 2 * image.width + image.width / 2) * 4) as usize;
+    assert_eq!(image.rgba[center..center + 3], expected_rgb);
+    assert_eq!(image.rgba[center + 3], 255);
     Ok(())
 }
 
@@ -216,12 +206,14 @@ fn assert_concrete_svg_paint(svg: &str) -> TestResult<()> {
         for name in ["fill", "stroke"] {
             let value = element.attribute(name).unwrap_or_default();
             assert!(!value.contains("--ge-adaptive-fg"), "{name}={value}");
+            assert!(!value.contains("--ge-adaptive-bg"), "{name}={value}");
         }
         for declaration in element.attribute("style").unwrap_or_default().split(';') {
             if let Some((name, value)) = declaration.split_once(':')
                 && matches!(name.trim(), "fill" | "stroke")
             {
                 assert!(!value.contains("--ge-adaptive-fg"), "{declaration}");
+                assert!(!value.contains("--ge-adaptive-bg"), "{declaration}");
             }
         }
     }

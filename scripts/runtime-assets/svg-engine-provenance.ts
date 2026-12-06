@@ -5,8 +5,8 @@ import { validateManifest } from "./svg-engine-provenance-manifest";
 import { METADATA, type Provenance, readProvenance } from "./svg-engine-provenance-schema";
 
 const VENDOR_RELATIVE = "crates/katana-render-runtime/vendor/svg-engine";
-const PROVENANCE_SHA256 = "2ad4d64243f277a3e7aed60c22c1f23f153132d5a3d5515bdb4ebe94d1cae72a";
-const README_SHA256 = "fa8baeecbad2e20cad53c0c08e33ba4fa59a8a7cc2927be434137934879f9087";
+const PROVENANCE_SHA256 = "dde037d8e6866e232a83ac60e3c356ab4718eafcb4824058058b133784cd5f2c";
+const README_SHA256 = "62e5be8f40062b4a0f8b3383ccc847a2b2578bf4b4e2ddeacfe5e1b7de3169c8";
 
 function fail(message: string): never {
   throw new Error(`SVG engine provenance: ${message}`);
@@ -65,6 +65,13 @@ function verifyFiles(
     const bytes = fs.readFileSync(file);
     if (bytes.length !== entry.transplantedBytes || digest(file) !== entry.transplantedSha256) {
       fail(`adapted source changed: ${entry.destination}`);
+    }
+  }
+  for (const entry of provenance.localFiles) {
+    const file = path.join(vendor, entry.destination);
+    regularFile(file, entry.destination);
+    if (fs.statSync(file).size !== entry.bytes || digest(file) !== entry.sha256) {
+      fail(`local source changed: ${entry.destination}`);
     }
   }
   return [...destinations].sort();

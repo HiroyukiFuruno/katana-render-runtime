@@ -1,17 +1,21 @@
 use super::super::html_document::HtmlDocumentNode;
 use super::constants::MIN_LAYOUT_WIDTH;
+use super::layout_flow_axis::logical_flex_direction;
 use super::layout_grid_measure::grid_track_widths;
 use super::style::{CssBoxSizing, CssPosition, CssStyle};
 use taffy::geometry::{Rect, Size};
 use taffy::prelude::{Display, Style};
 use taffy::style_helpers::{auto, length};
 
+#[path = "layout_flow_auto_min.rs"]
+mod auto_min;
 #[path = "layout_flow_cross_size.rs"]
 mod cross_size;
 #[path = "layout_intrinsic.rs"]
 mod intrinsic;
 #[path = "layout_flow_leaf_size.rs"]
 mod leaf_size;
+pub(super) use auto_min::automatic_row_min_width;
 
 pub(super) use intrinsic::{
     intrinsic_text_width, longest_unbreakable_width, min_content_text_width,
@@ -67,11 +71,12 @@ pub(super) fn leaf_style_for_flow(
     height: f32,
     available_width: f32,
     parent: &CssStyle,
+    automatic_min_width: Option<f32>,
 ) -> Style {
     let auto_height = style.height.is_none()
         && parent.display == Display::Flex
         && matches!(
-            parent.flex_direction,
+            logical_flex_direction(parent),
             taffy::style::FlexDirection::Row | taffy::style::FlexDirection::RowReverse
         )
         && matches!(
@@ -79,6 +84,9 @@ pub(super) fn leaf_style_for_flow(
             None | Some(taffy::style::AlignItems::STRETCH | taffy::style::AlignItems::NORMAL)
         );
     let mut leaf = leaf_style(style, width, height, available_width);
+    if let Some(min_width) = automatic_min_width {
+        leaf.min_size.width = length(min_width);
+    }
     if auto_height {
         leaf.size.height = auto();
     }
@@ -154,7 +162,7 @@ pub(super) fn measured_widths(
 fn stretches_flex_columns(style: &CssStyle) -> bool {
     style.display == Display::Flex
         && matches!(
-            style.flex_direction,
+            logical_flex_direction(style),
             taffy::style::FlexDirection::Column | taffy::style::FlexDirection::ColumnReverse
         )
         && matches!(
@@ -185,7 +193,7 @@ mod tests {
     use super::super::style::{CssGridTrack, CssGridTrackBreadth};
     use super::intrinsic::{intrinsic_layout_width, is_layout_item};
     use super::{CssStyle, Display, intrinsic_text_width};
-    use super::{find_tag, item_style, measured_widths};
+    use super::{automatic_row_min_width, find_tag, item_style, measured_widths};
     use crate::renderer::backends::html_document::{HtmlDocument, HtmlDocumentNode};
     use crate::renderer::backends::html_interactive::style::CssLength;
     use std::collections::HashMap;
@@ -211,6 +219,48 @@ mod tests {
         let short = projected_width("<section><p>本文</p></section>")?;
         let long = projected_width("<section><p>案件概要と長い説明</p></section>")?;
         assert!(long > short, "long={long}, short={short}");
+        Ok(())
+    }
+
+    #[test]
+    fn nowrap_flex_leaf_uses_intrinsic_auto_min_width() -> Result<(), String> {
+        let document = HtmlDocument::parse(
+            "<section style='display:flex;flex-direction:row;width:1px;justify-content:unsafe flex-end'><div style='font-size:0;text-align:right'><span style='font-size:12px;white-space:nowrap'>Amazon S3</span></div></section>",
+        );
+        let nodes = document.interactive_nodes_with_styles(&HashMap::new());
+        let parent = nodes
+            .iter()
+            .find_map(|node| find_tag(node, "section"))
+            .ok_or("section projection missing")?;
+        let child = find_tag(parent, "div").ok_or("flex child projection missing")?;
+        let parent_style = item_style(parent, &CssStyle::browser_default(), 1.0, 1);
+        let child_style = item_style(child, &parent_style, 1.0, 1);
+        let measured = automatic_row_min_width(child, &child_style, &parent_style, 1.0)
+            .ok_or("automatic min width missing")?;
+        assert!(measured > 1.0, "measured={measured}");
+        Ok(())
+    }
+
+    #[test]
+    fn automatic_row_min_width_applies_normal_and_preserves_explicit_min_width()
+    -> Result<(), String> {
+        let document = HtmlDocument::parse(
+            "<section style='display:flex;flex-direction:row;width:1px'><div>Amazon S3</div><p style='white-space:nowrap;min-width:3px'>Amazon S3</p></section>",
+        );
+        let nodes = document.interactive_nodes_with_styles(&HashMap::new());
+        let parent = nodes
+            .iter()
+            .find_map(|node| find_tag(node, "section"))
+            .ok_or("section projection missing")?;
+        let parent_style = item_style(parent, &CssStyle::browser_default(), 1.0, 2);
+        for (tag, expected) in [("div", true), ("p", false)] {
+            let child = find_tag(parent, tag).ok_or("flex child projection missing")?;
+            let style = item_style(child, &parent_style, 1.0, 2);
+            assert_eq!(
+                automatic_row_min_width(child, &style, &parent_style, 1.0).is_some(),
+                expected
+            );
+        }
         Ok(())
     }
 

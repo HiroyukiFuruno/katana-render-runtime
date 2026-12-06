@@ -21,10 +21,13 @@ impl CssStyle {
     }
 }
 
-fn min_content_node_width(node: &HtmlDocumentNode, style: &CssStyle) -> f32 {
+pub(super) fn min_content_node_width(node: &HtmlDocumentNode, style: &CssStyle) -> f32 {
     match node {
         HtmlDocumentNode::Text(text) => longest_unbreakable_width(text, style),
         HtmlDocumentNode::Element { children, .. } => {
+            if style.white_space == CssWhiteSpace::NoWrap {
+                return super::intrinsic_layout_width(node, style, style.viewport_width);
+            }
             style.intrinsic_outer_width(children_min_content_width(children, style))
         }
     }

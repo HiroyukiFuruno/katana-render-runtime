@@ -1,6 +1,33 @@
 use super::{CssLength, box_sides, css_font_weight, css_relative_px, css_resolved_px};
 
 #[test]
+fn browser_absolute_font_size_keywords_do_not_inherit_the_parent_size() {
+    for (keyword, expected) in [
+        ("xx-small", 9.0),
+        ("x-small", 10.0),
+        ("small", 13.0),
+        ("medium", 16.0),
+        ("large", 18.0),
+        ("x-large", 24.0),
+        ("xx-large", 32.0),
+        ("xxx-large", 48.0),
+    ] {
+        assert_eq!(
+            super::css_font_size(keyword, 12.0, 100.0, 100.0),
+            Some(expected)
+        );
+    }
+    assert_eq!(
+        super::css_font_size("smaller", 12.0, 100.0, 100.0),
+        Some(10.0)
+    );
+    assert_eq!(
+        super::css_font_size("larger", 10.0, 100.0, 100.0),
+        Some(12.0)
+    );
+}
+
+#[test]
 fn box_sides_accepts_all_supported_notations() {
     assert_eq!(box_sides("3px", 16.0, 1000.0, 500.0, false), Some([3.0; 4]));
     assert_eq!(

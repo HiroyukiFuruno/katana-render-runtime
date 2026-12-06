@@ -5,6 +5,8 @@ use super::geometry::{Bounds, bounded_crop};
 use super::{FilterTransform, HtmlShadowRasterizer};
 use tiny_skia::{Color, Paint as TinyPaint, Pixmap, PixmapMut, Rect as TinyRect};
 
+#[path = "svg_rasterize_html_shadow_edge_tests.rs"]
+mod edge_tests;
 #[path = "svg_rasterize_html_shadow_failure_tests.rs"]
 mod failure_tests;
 

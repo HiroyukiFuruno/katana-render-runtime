@@ -10,6 +10,10 @@ const ALIAS_PREFIX: &str = "__krr_native_html_face_";
 const MAX_FACES: usize = 16;
 const SYSTEM_ROOTS: [&str; 2] = ["/System/Library/", "/Library/Apple/System/Library/"];
 
+#[path = "svg_rasterize_native_html_face_portable.rs"]
+mod portable;
+pub(super) use portable::portable_font_family;
+
 pub(in crate::markdown::svg_rasterize) fn is_used_alias(markup: &str, family: &str) -> bool {
     family.starts_with(ALIAS_PREFIX)
         && REGISTRY.with(|registry| {

@@ -3,13 +3,17 @@ function katanaInstallDrawioMxUtils(context) {
     return;
   }
   mxUtils.createXmlDocument = katanaDrawioCreateXmlDocument;
-  mxUtils.load = (url) => katanaDrawioResourceResponse(context.resources, url);
+  mxUtils.isValidColor = (value) =>
+    typeof globalThis.__katanaIsValidCssColor === "function" &&
+    globalThis.__katanaIsValidCssColor(value);
+  mxUtils.load = (url) =>
+    katanaDrawioResourceResponse(context.resources, context.externalResources, url);
   mxUtils.get = (url, onload, onerror) =>
-    katanaDrawioGetResource(context.resources, url, onload, onerror);
+    katanaDrawioGetResource(context.resources, context.externalResources, url, onload, onerror);
 }
 
-function katanaDrawioGetResource(resources, url, onload, onerror) {
-  const response = katanaDrawioResourceResponse(resources, url);
+function katanaDrawioGetResource(resources, externalResources, url, onload, onerror) {
+  const response = katanaDrawioResourceResponse(resources, externalResources, url);
   katanaDispatchDrawioResourceResponse(response, onload, onerror);
   return response;
 }
@@ -34,6 +38,7 @@ function katanaInstallDrawioImageBundles(context) {
   mxGraph.prototype.getImageFromBundles = function getImageFromBundles(key, ...args) {
     return katanaDrawioImageFromBundles(
       context.resources,
+      context.externalResources,
       originalGetImageFromBundles,
       this,
       key,
@@ -42,8 +47,15 @@ function katanaInstallDrawioImageBundles(context) {
   };
 }
 
-function katanaDrawioImageFromBundles(resources, originalGetImageFromBundles, graph, key, args) {
-  const resource = resources.get(katanaDrawioResourcePath(key));
+function katanaDrawioImageFromBundles(
+  resources,
+  externalResources,
+  originalGetImageFromBundles,
+  graph,
+  key,
+  args,
+) {
+  const resource = katanaDrawioResourceForUrl(resources, externalResources, key);
   if (katanaIsDrawioSvgResource(resource)) {
     return katanaDrawioDataUri(resource);
   }
@@ -73,7 +85,7 @@ function katanaInstallDrawioSvgImages(context) {
       y,
       width,
       height,
-      katanaDrawioResolvedImageSrc(context.resources, src),
+      katanaDrawioResolvedImageSrc(context.resources, context.externalResources, src),
       aspect,
       flipH,
       flipV,
@@ -81,9 +93,25 @@ function katanaInstallDrawioSvgImages(context) {
   };
 }
 
-function katanaDrawioResolvedImageSrc(resources, src) {
-  const resource = resources.get(katanaDrawioResourcePath(src));
+function katanaDrawioResolvedImageSrc(resources, externalResources, src) {
+  const resource = katanaDrawioResourceForUrl(resources, externalResources, src);
   return [katanaDrawioImageResourceSrc(resource), src].filter(Boolean)[0];
+}
+
+function katanaResolveDrawioHtmlImages(svg, context) {
+  for (const image of Array.from(svg.querySelectorAll("img"))) {
+    const src = image.getAttribute("src");
+    if (!src) continue;
+    image.setAttribute("src", katanaDrawioResolvedImageSrc(context.resources, context.externalResources, src));
+  }
+}
+
+function katanaDrawioResourceForUrl(resources, externalResources, url) {
+  const path = katanaDrawioResourcePath(url);
+  if (katanaIsExternalIconfinderUrl(url) && !externalResources.has(path)) {
+    return undefined;
+  }
+  return resources.get(path);
 }
 
 function katanaDrawioImageResourceSrc(resource) {

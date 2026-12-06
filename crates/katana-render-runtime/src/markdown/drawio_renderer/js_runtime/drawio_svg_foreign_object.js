@@ -12,7 +12,10 @@ function katanaNormalizeDrawioForeignObject(foreignObject) {
 }
 
 function katanaNormalizeDrawioOverflowFillForeignObject(foreignObject) {
-  if (katanaDrawioIsHtmlClassDiagramSource()) {
+  if (
+    KATANA_DRAWIO_PRESERVED_HTML_LABELS.has(foreignObject) ||
+    katanaDrawioIsHtmlClassDiagramSource()
+  ) {
     return;
   }
   const outer = foreignObject.children[0];

@@ -2,6 +2,9 @@ use super::super::super::style::CssStyle;
 use crate::markdown::svg_rasterize::HtmlPaintFontRun;
 use std::fmt::{Display, Formatter};
 
+#[path = "layout_paint_text_bidi_runs.rs"]
+mod bidi_runs;
+
 pub(super) fn font_runs_markup(
     text: &str,
     style: &CssStyle,
@@ -66,7 +69,7 @@ pub(super) fn multi_run_markup(
 ) -> (String, String) {
     /* WHY: 明示xでusvgのtext chunkを分け、別faceの欠落glyphがLatin runまで置換するのを防ぐ。 */
     let mut prefix = String::new();
-    let content = runs
+    let content = bidi_runs::visual_font_runs(runs)
         .into_iter()
         .map(|run| {
             let x = if prefix.is_empty() {

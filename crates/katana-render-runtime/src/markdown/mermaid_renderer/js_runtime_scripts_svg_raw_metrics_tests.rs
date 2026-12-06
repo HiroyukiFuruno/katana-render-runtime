@@ -1,5 +1,38 @@
 use super::render_svg_fixture;
 
+#[test]
+fn drawio_text_width_uses_native_bridge_without_changing_mermaid_gate() -> Result<(), String> {
+    let rendered = render_svg_fixture(DRAWIO_METRIC_BRIDGE_FIXTURE)?;
+    assert!(
+        rendered.contains(r#"data-drawio-width="true""#),
+        "{rendered}"
+    );
+    Ok(())
+}
+
+const DRAWIO_METRIC_BRIDGE_FIXTURE: &str = r##"
+globalThis.mermaid = {
+  initialize() {},
+  render: async () => {
+    globalThis.__katanaDrawioRequest = { source: 'drawio' };
+    globalThis.__katanaMermaidDiagramType = undefined;
+    const font = { family: 'Helvetica', size: 16, weight: 400, italic: false, nativeAdvanceEligible: true };
+    const expected = globalThis.__katanaMeasureText('CloudFront', font.family, font.size, font.weight, font.italic);
+    const drawio = katanaNativeTextWidth({}, 'CloudFront', font);
+    const svgNode = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    const svgFont = { ...font, size: 8 };
+    const svgRaw = katanaNativeSvgRunMetrics(svgNode, 'Facebook', svgFont);
+    const svgExpected = globalThis.__katanaMeasureSvgTextMetrics('Facebook', svgFont.family, svgFont.size, svgFont.weight, svgFont.italic);
+    const svgMetricsValid = svgRaw !== null && svgRaw.advance === svgExpected.advance && svgRaw.ascent === svgExpected.ascent && svgRaw.descent === svgExpected.descent;
+    const mermaidGate = katanaMermaidNativeAdvanceRuntime() === false;
+    globalThis.__katanaDrawioRequest = undefined;
+    const inactive = katanaNativeTextWidth({}, 'CloudFront', font);
+    const valid = Number.isFinite(expected) && expected > 0 && drawio === expected && svgMetricsValid && mermaidGate && inactive === null;
+    return { svg: '<svg data-drawio-width="' + valid + '"></svg>' };
+  }
+};
+"##;
+
 const SVG_RUN_DEFAULT_FONT_SIZE_PX: f32 = 16.0;
 
 const SVG_COMBINED_DEFAULTS_FIXTURE: &str = r##"

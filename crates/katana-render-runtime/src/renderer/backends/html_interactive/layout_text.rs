@@ -1,6 +1,6 @@
 use super::super::html_document::HtmlDocumentNode;
 use super::constants::MIN_LAYOUT_WIDTH;
-use super::document::wrap_text_with_style;
+use super::document::{WrappedTextLine, wrap_text_with_style_metadata};
 use super::layout::HtmlLayoutRenderer;
 use super::style::{CssStyle, CssWhiteSpace};
 use super::text_metrics::text_width;
@@ -24,7 +24,7 @@ impl HtmlLayoutRenderer {
         let box_x = x + style.margin_left;
         let available = (width - style.margin_left - style.margin_right).max(MIN_LAYOUT_WIDTH);
         let box_width = text_box_width(&text, available, &style);
-        let lines = wrap_text_with_style(&text, style.content_width(box_width), &style);
+        let lines = wrap_text_with_style_metadata(&text, style.content_width(box_width), &style);
         let height = self.paint_wrapped_box(&lines, box_x, start, box_width, &style);
         self.hit_targets.push(HitTarget {
             node_id,
@@ -49,24 +49,24 @@ impl HtmlLayoutRenderer {
         if text.is_empty() {
             return y;
         }
-        let lines = wrap_text_with_style(&text, width, style);
-        self.paint_text_lines(&lines, x, width, y + style.font_size, style);
+        let lines = wrap_text_with_style_metadata(&text, width, style);
+        self.paint_wrapped_text_lines(&lines, x, width, y + style.font_size, style);
         y + lines.len() as f32 * style.line_height
     }
 
     fn paint_wrapped_box(
         &mut self,
-        lines: &[String],
+        lines: &[WrappedTextLine],
         x: f32,
         start: f32,
         width: f32,
         style: &CssStyle,
     ) -> f32 {
-        let height = text_box_height(lines, style);
+        let height = text_box_height(lines.len(), style);
         self.paint_box(x, start, width, height, style);
         let content_x = x + style.border_left_width() + style.padding_left;
         let content_width = style.content_width(width).max(MIN_LAYOUT_WIDTH);
-        self.paint_text_lines(
+        self.paint_wrapped_text_lines(
             lines,
             content_x,
             content_width,
@@ -159,8 +159,8 @@ fn forced_line_text_width(text: &str, style: &CssStyle) -> f32 {
         .fold(0.0, f32::max)
 }
 
-fn text_box_height(lines: &[String], style: &CssStyle) -> f32 {
-    let content_height = lines.len() as f32 * style.line_height;
+fn text_box_height(line_count: usize, style: &CssStyle) -> f32 {
+    let content_height = line_count as f32 * style.line_height;
     style.height.map_or_else(
         || {
             style
@@ -253,7 +253,7 @@ mod tests {
             )],
             &CssStyle::browser_default(),
         );
-        assert_eq!(super::text_box_height(&["Link".to_string()], &style), 42.0);
+        assert_eq!(super::text_box_height(1, &style), 42.0);
         let explicit = CssStyle::from_attributes(
             &[(
                 "style".to_string(),
@@ -261,10 +261,7 @@ mod tests {
             )],
             &CssStyle::browser_default(),
         );
-        assert_eq!(
-            super::text_box_height(&["Link".to_string()], &explicit),
-            50.0
-        );
+        assert_eq!(super::text_box_height(1, &explicit), 50.0);
     }
 
     #[test]

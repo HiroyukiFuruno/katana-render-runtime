@@ -1,8 +1,9 @@
+use icu_segmenter::LineSegmenter;
 use unicode_linebreak::{BreakClass, break_property, linebreaks};
 
 pub(in super::super) fn css_auto_linebreak_ends(text: &str) -> Vec<usize> {
     if !text.chars().any(is_conditional_japanese_starter) {
-        return css_break_opportunities(text, linebreaks(text).map(|(end, _)| end).collect());
+        return css_break_opportunities(text, line_break_ends(text));
     }
     /* WHY: Chromeのauto改行ではCJをIDとして扱い、他の禁則・結合制御は維持する。 */
     let mut normalized = String::with_capacity(text.len());
@@ -15,8 +16,9 @@ pub(in super::super) fn css_auto_linebreak_ends(text: &str) -> Vec<usize> {
         });
         offsets.push((normalized.len(), start + character.len_utf8()));
     }
-    let ends = linebreaks(&normalized)
-        .filter_map(|(end, _)| {
+    let ends = line_break_ends(&normalized)
+        .into_iter()
+        .filter_map(|end| {
             offsets
                 .binary_search_by_key(&end, |(offset, _)| *offset)
                 .ok()
@@ -24,6 +26,20 @@ pub(in super::super) fn css_auto_linebreak_ends(text: &str) -> Vec<usize> {
         })
         .collect();
     css_break_opportunities(text, ends)
+}
+
+fn line_break_ends(text: &str) -> Vec<usize> {
+    if text
+        .chars()
+        .any(|character| break_property(character as u32) == BreakClass::ComplexContext)
+    {
+        /* WHY: UAX14のSA文字は辞書による単語境界判定が必要。既存のICU4X系列を使う。 */
+        return LineSegmenter::new_dictionary(Default::default())
+            .segment_str(text)
+            .filter(|end| *end != 0)
+            .collect();
+    }
+    linebreaks(text).map(|(end, _)| end).collect()
 }
 
 fn css_break_opportunities(text: &str, ends: Vec<usize>) -> Vec<usize> {
@@ -63,4 +79,19 @@ pub(super) fn is_css_letter(character: char) -> bool {
 
 fn is_conditional_japanese_starter(character: char) -> bool {
     break_property(character as u32) == BreakClass::ConditionalJapaneseStarter
+}
+
+#[cfg(test)]
+mod tests {
+    use super::css_auto_linebreak_ends;
+
+    #[test]
+    fn thai_dictionary_finds_breaks_inside_space_separated_phrases() {
+        let prefix = "เป็นมนุษย์สุดประเสริฐเลิศคุณค่า กว่าบรรดาฝูง";
+        let text = format!("{prefix}สัตว์เดรัจฉาน จงฝ่าฟันพัฒนาวิชาการ");
+        let ends = css_auto_linebreak_ends(&text);
+        assert!(ends.contains(&prefix.len()));
+        assert!(ends.len() > text.split_whitespace().count());
+        assert!(ends.iter().all(|&end| text.is_char_boundary(end)));
+    }
 }

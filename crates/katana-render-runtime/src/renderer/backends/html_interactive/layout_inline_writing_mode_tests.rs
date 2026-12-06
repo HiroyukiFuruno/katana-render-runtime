@@ -93,6 +93,55 @@ fn parsed_horizontal_control_places_characters_left_to_right() -> Result<(), Str
 }
 
 #[test]
+fn vertical_block_heading_and_paragraph_use_distinct_columns() -> Result<(), String> {
+    let document = HtmlDocument::parse(
+        "<style>html,body{margin:0}</style><div style='writing-mode:vertical-lr;width:160px;height:80px;padding-top:20px;overflow:hidden;font-size:12px;line-height:14px'><h1>見出し</h1><p>本文</p></div>",
+    );
+    let nodes = document.interactive_nodes_with_styles(&HashMap::new());
+    let layout = HtmlLayoutRenderer::render(&nodes, viewport(), 0.0, &HashMap::new(), None)?;
+    let text = text_positions(&layout.svg);
+    assert!(
+        text.len() >= 2,
+        "heading and paragraph should paint: {text:?}"
+    );
+    assert!(
+        text.iter().all(|(_, y)| *y >= 20.0 && *y <= 100.0),
+        "{text:?}"
+    );
+    assert!(
+        text.windows(2)
+            .any(|pair| (pair[0].0 - pair[1].0).abs() > 1.0),
+        "{text:?}"
+    );
+    Ok(())
+}
+
+fn text_positions(svg: &str) -> Vec<(f32, f32)> {
+    svg.split("<text ")
+        .skip(1)
+        .filter_map(parse_text_position)
+        .collect()
+}
+
+fn parse_text_position(text: &str) -> Option<(f32, f32)> {
+    let x = text
+        .split_once("x=\"")?
+        .1
+        .split_once('\"')?
+        .0
+        .parse()
+        .ok()?;
+    let y = text
+        .split_once("y=\"")?
+        .1
+        .split_once('\"')?
+        .0
+        .parse()
+        .ok()?;
+    Some((x, y))
+}
+
+#[test]
 fn vertical_auto_width_is_reported_to_the_consumer() -> Result<(), String> {
     let mut document = HtmlDocument::parse(
         "<style>body{margin:0}</style><div id=vertical style='writing-mode:vertical-rl;text-orientation:upright;height:40px;padding:8px;border:1px solid;font-size:20px;line-height:20px'>日本語文</div>",

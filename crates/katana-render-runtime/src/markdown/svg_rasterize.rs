@@ -18,6 +18,10 @@ mod composite;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "svg_rasterize_diagnostic_capture.rs"]
 mod diagnostic_capture;
+#[path = "svg_rasterize_diagram.rs"]
+mod diagram;
+#[path = "svg_rasterize_embedded_background.rs"]
+mod embedded_background;
 #[path = "svg_rasterize_font.rs"]
 mod font;
 #[cfg(test)]
@@ -111,10 +115,6 @@ mod font_source_fixture {
 impl SvgRasterizeOps {
     pub fn preprocess_for_rasterizer(svg_text: &str) -> String {
         preprocess_for_rasterizer(svg_text)
-    }
-
-    pub fn rasterize_svg(svg_text: &str, scale: f32) -> Result<RasterizedSvg, SvgRasterizeError> {
-        Self::rasterize_with_options(svg_text, scale, &rasterizer_options())
     }
 
     #[cfg(test)]

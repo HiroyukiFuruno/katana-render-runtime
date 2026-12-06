@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { verifySvgEngineProvenance } from "./svg-engine-provenance";
-import { parseProvenance, SOURCE_FILE_COUNT } from "./svg-engine-provenance-schema";
+import { LOCAL_FILES, parseProvenance, SOURCE_FILE_COUNT } from "./svg-engine-provenance-schema";
 
 const repository = path.resolve(import.meta.dir, "../..");
 const vendorRelative = "crates/katana-render-runtime/vendor/svg-engine";
@@ -26,8 +26,10 @@ function sourceFile(root: string): string {
   return path.join(root, vendorRelative, "usvg/lib.rs");
 }
 
-test("承認commitのSVG engine provenanceは完全な48 file inventoryを検証する", () => {
-  expect(verifySvgEngineProvenance(repository)).toHaveLength(SOURCE_FILE_COUNT);
+test("移植元とKRR独自ソースの完全なinventoryを検証する", () => {
+  expect(verifySvgEngineProvenance(repository)).toHaveLength(
+    SOURCE_FILE_COUNT + LOCAL_FILES.length,
+  );
 });
 
 test("未知・欠落・改変・外部symlinkを拒否する", () => {
@@ -35,6 +37,8 @@ test("未知・欠落・改変・外部symlinkを拒否する", () => {
     (root) => fs.writeFileSync(path.join(root, vendorRelative, "unexpected.rs"), "unknown"),
     (root) => fs.rmSync(sourceFile(root)),
     (root) => fs.appendFileSync(sourceFile(root), "\nchanged"),
+    (root) => fs.appendFileSync(path.join(root, vendorRelative, LOCAL_FILES[0]), "\nchanged"),
+    (root) => fs.rmSync(path.join(root, vendorRelative, LOCAL_FILES[0])),
     (root) => fs.appendFileSync(path.join(root, vendorRelative, "PROVENANCE.json"), "\nchanged"),
     (root) => fs.appendFileSync(path.join(root, vendorRelative, "README.md"), "\nchanged"),
     (root) => {

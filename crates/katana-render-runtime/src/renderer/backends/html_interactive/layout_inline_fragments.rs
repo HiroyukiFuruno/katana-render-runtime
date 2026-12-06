@@ -1,7 +1,25 @@
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::types::{ElementBox, InlineFragment};
+use super::state::InlineFlowState;
 
 impl HtmlLayoutRenderer {
+    pub(super) fn finish_inline_flow_box(
+        &mut self,
+        element_box_index: usize,
+        node_id: u64,
+        insertion: (f32, f32),
+        inline: &mut InlineFlowState,
+    ) {
+        let (insertion_x, insertion_y) = insertion;
+        self.finish_inline_fragment_box(element_box_index, node_id, insertion_x, insertion_y);
+        if !inline.supports_run_alignment()
+            && inline.y == insertion_y
+            && let Some(element_box) = self.element_boxes.get(element_box_index)
+        {
+            inline.cursor_x = inline.cursor_x.max(element_box.x + element_box.width);
+        }
+    }
+
     pub(in crate::renderer::backends::html_interactive) fn finish_inline_fragment_box(
         &mut self,
         index: usize,

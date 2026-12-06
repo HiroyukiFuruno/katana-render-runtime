@@ -88,7 +88,7 @@ function katanaResolvedTextFontMetrics(node, inherited, css, preserveLegacySize 
 }
 
 function katanaTextAdvanceProperties(node, inherited, css) {
-  if (!katanaMermaidNativeAdvanceRuntime()) {
+  if (!katanaDiagramNativeTextWidthRuntime()) {
     return {
       letterSpacing: "normal",
       fontFeatureSettings: "normal",

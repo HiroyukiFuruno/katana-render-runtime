@@ -63,6 +63,10 @@ impl VerticalColumns {
         self.inline_end = 0.0;
     }
 
+    pub(super) fn advance_block(&mut self, margin: f32) {
+        self.column_start += margin;
+    }
+
     pub(super) fn block_size(&self) -> f32 {
         self.column_start + self.column_size
     }

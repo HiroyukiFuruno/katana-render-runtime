@@ -158,3 +158,85 @@ fn top_padding_and_formatting_context_keep_first_child_margin_inside() {
         assert_eq!(renderer.element_boxes[1].y, child_y, "{style}");
     }
 }
+
+#[test]
+fn empty_block_margins_collapse_before_a_following_list() -> Result<(), String> {
+    let with_empty = render_empty_paragraph_document(true)?;
+    let without_empty = render_empty_paragraph_document(false)?;
+    assert_eq!(item_baseline(&with_empty)?, item_baseline(&without_empty)?,);
+    Ok(())
+}
+
+fn item_baseline(svg: &str) -> Result<f32, String> {
+    let document = roxmltree::Document::parse(svg).map_err(|error| error.to_string())?;
+    let item = document
+        .descendants()
+        .find(|node| node.has_tag_name("text") && node.text() == Some("Long development"))
+        .ok_or("LI text missing")?;
+    item.attribute("y")
+        .ok_or_else(|| "LI baseline missing".to_owned())?
+        .parse::<f32>()
+        .map_err(|error| error.to_string())
+}
+
+fn render_empty_paragraph_document(include_empty: bool) -> Result<String, String> {
+    let empty = if include_empty { "<p></p>" } else { "" };
+    let html = format!(
+        "<style>html,body{{margin:0}}</style><main><h1>Traditional development</h1>{empty}<ul><li id='item'>Long development</li></ul></main>"
+    );
+    let document = HtmlDocument::parse(&html);
+    let nodes = document.interactive_nodes_with_styles(&HashMap::new());
+    let layout = HtmlLayoutRenderer::render(
+        &nodes,
+        HtmlBrowserViewport {
+            width: VIEWPORT_WIDTH,
+            height: VIEWPORT_HEIGHT,
+            device_scale_factor: 1.0,
+        },
+        0.0,
+        &HashMap::new(),
+        None,
+    )?;
+    Ok(layout.svg)
+}
+
+#[test]
+fn empty_block_margin_collapse_keeps_protected_cases() {
+    for declarations in [
+        "padding-top:1px",
+        "padding-bottom:1px",
+        "border-top:1px solid black",
+        "border-bottom:1px solid black",
+        "height:1px",
+        "min-height:1px",
+        "overflow:hidden",
+        "display:flex",
+    ] {
+        let mut style = CssStyle::from_attributes(
+            &[(
+                "style".to_string(),
+                format!("margin:8px 0 16px;{declarations}"),
+            )],
+            &CssStyle::browser_default(),
+        );
+        super::collapse_empty_block_margins(&mut style, &[]);
+        assert_eq!(
+            (style.margin_top, style.margin_bottom),
+            (8.0, 16.0),
+            "{declarations}"
+        );
+    }
+}
+
+#[test]
+fn empty_block_margin_collapse_keeps_signed_values() {
+    let mut style = CssStyle::from_attributes(
+        &[(
+            "style".to_string(),
+            "margin-top:-8px;margin-bottom:14px".to_string(),
+        )],
+        &CssStyle::browser_default(),
+    );
+    super::collapse_empty_block_margins(&mut style, &[]);
+    assert_eq!((style.margin_top, style.margin_bottom), (6.0, 0.0));
+}

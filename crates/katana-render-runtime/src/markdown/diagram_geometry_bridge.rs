@@ -37,6 +37,7 @@ pub(super) fn install(scope: &mut DiagramTryCatchScope<'_, '_, '_, '_>) -> Resul
     )?;
     #[cfg(target_os = "macos")]
     path_bounds::install(scope, global)?;
+    super::diagram_color_bridge::install(scope)?;
     Ok(())
 }
 

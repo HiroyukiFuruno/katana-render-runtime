@@ -5,7 +5,8 @@ use super::super::constants::{
 };
 use super::CssStyle;
 
-const RELATIVE_FONT_SIZE_SCALE: f64 = 1.2;
+pub(super) const RELATIVE_FONT_SIZE_SCALE: f64 = 1.2;
+const RULE_MARGIN_EM: f32 = 0.5;
 
 #[cfg(test)]
 #[path = "style_tag_defaults_tests.rs"]
@@ -26,6 +27,10 @@ impl CssStyle {
             "h6" => self.apply_heading(H6_FONT_SCALE, H6_MARGIN_SCALE),
             "p" => {
                 self.set_block_margins(self.font_size);
+            }
+            "hr" => {
+                self.set_block_margins(self.font_size * RULE_MARGIN_EM);
+                self.height = Some(2.0);
             }
             "b" | "strong" | "th" => self.font_weight = FONT_WEIGHT_BOLD,
             "small" => self.apply_relative_font_size(false),

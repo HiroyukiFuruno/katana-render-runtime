@@ -7,7 +7,7 @@ use crate::resource_bytes::{FontSnapshot, ResourceBytes};
 use resvg::usvg;
 #[cfg(test)]
 use skia_safe::Data;
-use skrifa::{FontRef, MetadataProvider, raw::TableProvider};
+
 use std::{path::Path, sync::Arc};
 
 struct FontBytes(Arc<FontSnapshot>);
@@ -18,8 +18,11 @@ impl AsRef<[u8]> for FontBytes {
     }
 }
 
+#[path = "svg_rasterize_html_glyph_face_metadata.rs"]
+mod metadata;
 #[path = "svg_rasterize_html_glyph_physical_cache.rs"]
 pub(super) mod physical_cache;
+use metadata::parsed_face_metadata;
 
 impl HtmlGlyphRasterizer<'_> {
     pub(super) fn ensure_face(&self, id: usvg::fontdb::ID) -> Result<Option<CachedFace>, String> {
@@ -157,37 +160,4 @@ impl HtmlGlyphRasterizer<'_> {
         }
         Ok(snapshot)
     }
-}
-
-fn parsed_face_metadata(
-    bytes: &[u8],
-    index: u32,
-    variations: Option<&[usvg::FontVariation]>,
-) -> Option<FaceMetadata> {
-    let font = FontRef::from_index(bytes, index).ok()?;
-    let metrics = font_metrics_at(&font, variations);
-    let variable = !font.axes().is_empty();
-    let color_or_bitmap =
-        font.colr().is_ok() || font.svg().is_ok() || !font.bitmap_strikes().is_empty();
-    Some(FaceMetadata {
-        upem: font.head().ok()?.units_per_em() as f32,
-        unsupported: (variable && variations.is_none()) || color_or_bitmap,
-        ascent: metrics.ascent.round(),
-        descent: metrics.descent.round(),
-        x_height: metrics.x_height,
-    })
-}
-
-fn font_metrics_at(
-    font: &FontRef<'_>,
-    variations: Option<&[usvg::FontVariation]>,
-) -> skrifa::metrics::Metrics {
-    let location = match variations {
-        Some(axes) => font.axes().location(
-            axes.iter()
-                .map(|axis| (skrifa::Tag::from_be_bytes(axis.tag), axis.value)),
-        ),
-        None => font.axes().location(std::iter::empty::<(&str, f32)>()),
-    };
-    font.metrics(skrifa::prelude::Size::unscaled(), &location)
 }

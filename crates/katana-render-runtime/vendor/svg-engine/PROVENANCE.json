@@ -60,9 +60,9 @@
       "source": "crates/usvg/src/parser/converter.rs",
       "destination": "usvg/parser/converter.rs",
       "sourceSha256": "e658958b50f48996944cc8cb2025cd2c40cd9acadcd00d993e733806758f0a50",
-      "transplantedSha256": "2777430cd0e33de70adf7593fcc743e742a679a8b6abcfb272932a2a72fd0155",
+      "transplantedSha256": "80af82b3c4d1db7158355098b1f09d76fa49ca1ee0c2262f57fe0dd9b76ad698",
       "sourceBytes": 37306,
-      "transplantedBytes": 36643,
+      "transplantedBytes": 36745,
       "adaptations": {
         "cratePaths": 6,
         "enabledFeaturePredicates": {
@@ -88,9 +88,9 @@
       "source": "crates/usvg/src/parser/image.rs",
       "destination": "usvg/parser/image.rs",
       "sourceSha256": "8b25d3be7b87818db7bd28745f9d816a72a60463f08f00530fbf7cad12979be1",
-      "transplantedSha256": "fd99a1096b641548da6fadb92d957802309d51b39299614f6ca2ad47cda860b6",
+      "transplantedSha256": "4ad87f434b5e2b667a656568145d8db989b3fb71047388c77912eb7c941de9ee",
       "sourceBytes": 12821,
-      "transplantedBytes": 13809,
+      "transplantedBytes": 15241,
       "adaptations": {
         "cratePaths": 4,
         "enabledFeaturePredicates": {},
@@ -332,9 +332,9 @@
       "source": "crates/usvg/src/text/layout.rs",
       "destination": "usvg/text/layout.rs",
       "sourceSha256": "355f6c97d4abbe31d01d3e12498396ae04f738ed63587f95e9a98e3d306d36eb",
-      "transplantedSha256": "d987c1c0f9f8c17504454b12c08ca5ccb5b9ef9bb9a3e0b4135469f990d9b13b",
+      "transplantedSha256": "5f0b4a408a3f120ab978ed145da28b2cd26aaf42a6cec31a0c5d84b9ef5e17a7",
       "sourceBytes": 68205,
-      "transplantedBytes": 73834,
+      "transplantedBytes": 74005,
       "adaptations": {
         "cratePaths": 13,
         "enabledFeaturePredicates": {},
@@ -397,9 +397,9 @@
       "source": "crates/usvg/src/tree/mod.rs",
       "destination": "usvg/tree/mod.rs",
       "sourceSha256": "b1754318ff918ecc347657bedcc9414e60a8864334b430ee9bd4a6ab566760e7",
-      "transplantedSha256": "7eef7617441906de1f42251bb3a9b07e6c129607e1a4ae88ddb1b893812f75c2",
+      "transplantedSha256": "3d161f56e77d0811250324e2fdd8acc78d7a9b3194d8babb18a05f0dad7d73ac",
       "sourceBytes": 53256,
-      "transplantedBytes": 53748,
+      "transplantedBytes": 53792,
       "adaptations": {
         "cratePaths": 1,
         "enabledFeaturePredicates": {
@@ -609,9 +609,9 @@
       "source": "crates/resvg/src/image.rs",
       "destination": "resvg/image.rs",
       "sourceSha256": "41b548fc8627822cda2357c653eb86092f91eabd45ff8ed5d3f9b16fee89734e",
-      "transplantedSha256": "c0d10637a7af15717234944f0a869cf23cfc29465e9e2ecb5d0a98d40d65b6ba",
+      "transplantedSha256": "cef18f3bb4dec5c6acfb7f088d5f5afa515152afbd409fb4c5bcd3c0d8b34e09",
       "sourceBytes": 6702,
-      "transplantedBytes": 6613,
+      "transplantedBytes": 5430,
       "adaptations": {
         "cratePaths": 2,
         "enabledFeaturePredicates": {
@@ -651,9 +651,9 @@
       "source": "crates/resvg/src/path.rs",
       "destination": "resvg/path.rs",
       "sourceSha256": "cf49f94eba8a16cc3f730f544b49fbf1928b053dc4620c485677d1500dd897c7",
-      "transplantedSha256": "26c3f17a08ffa7285adec747f5bb2f1e788263c74c75017cfa54f27d1f5f6969",
+      "transplantedSha256": "f0601844b60299ff6f70d06350b6b0a98a6797984d9778c3c86d26dc853e9c91",
       "sourceBytes": 6426,
-      "transplantedBytes": 6492,
+      "transplantedBytes": 6823,
       "adaptations": {
         "cratePaths": 2,
         "enabledFeaturePredicates": {},
@@ -688,5 +688,12 @@
       "transplantedSha256": "f5d934dc281b44e0003ee461ac740b18b6629a454decd872c774d34e4ee0b21d"
     }
   ],
-  "updateProcedure": "See README.md; changes require a new approved source commit, exclusive destination inventory, recorded source/adapted SHA256, and KRR owner validation."
+  "updateProcedure": "See README.md; changes require a new approved source commit, exclusive destination inventory, recorded source/adapted SHA256, and KRR owner validation.",
+  "localFiles": [
+    {
+      "destination": "resvg/image_sampling.rs",
+      "sha256": "8765d2fe2bf66aab17b3132f5078a30af0b6712fa40fb63b7c9ba2975f74ab10",
+      "bytes": 7620
+    }
+  ]
 }

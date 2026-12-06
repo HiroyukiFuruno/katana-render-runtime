@@ -95,17 +95,19 @@ impl CssStyle {
         let mut style = inherited.element_defaults();
         if let Some(tag) = tag {
             style.apply_tag_metrics(tag);
+            style.inherit_legacy_table_cell_padding(tag, inherited);
             if tag == "tr" || tag == "td" || tag == "th" {
                 style.vertical_align = inherited.vertical_align;
             }
             /* WHY: Chromium のフォーム部品は既定で border-box として寸法を解決する。 */
-            if tag == "input" || tag == "textarea" {
+            if tag == "input" || tag == "textarea" || tag == "table" {
                 style.box_sizing = CssBoxSizing::BorderBox;
             }
         }
         if attribute(attributes, "hidden").is_some() {
             style.display = Display::None;
         }
+        Self::apply_legacy_attributes(&mut style, tag, attributes);
         style.apply_author_declarations(attribute(attributes, "style"), inherited, tag);
         style
     }
@@ -146,6 +148,7 @@ impl CssStyle {
             viewport_width: self.viewport_width,
             viewport_height: self.viewport_height,
             percentage_height_basis: self.percentage_height_basis,
+            legacy_table_border: self.legacy_table_border,
             ..self.child_style_defaults()
         }
     }
@@ -165,7 +168,6 @@ impl CssStyle {
     pub(in super::super) fn inherited_text_style(&self) -> Self {
         self.element_defaults()
     }
-
     pub(in super::super) fn resolve_inherited_line_height(&mut self) {
         if let Some(factor) = self.line_height_factor {
             self.line_height = self.font_size * factor;

@@ -1,5 +1,5 @@
 const KATANA_DRAWIO_LIGHT_DARK_PATTERN =
-  /light-dark\((rgb\([^)]+\)|#[\da-f]{6}|black|white|(?:fill|stroke)color\d*),\s*(rgb\([^)]+\)|#[\da-f]{6}|black|white|var\(--ge-dark-color,\s*#[\da-f]{6}\))\)/gi;
+  /light-dark\(((?:rgba?|hsla?)\([^)]+\)|#[\da-f]{3,8}|[a-z]+|(?:fill|stroke)color\d*),\s*((?:rgba?|hsla?)\([^)]+\)|#[\da-f]{3,8}|[a-z]+|var\(--ge-dark-color,\s*#[\da-f]{3,8}\))\)/gi;
 
 const KATANA_DRAWIO_STYLE_SVG_COLOR_ATTRIBUTES = ["fill", "stroke", "stop-color"];
 const KATANA_DRAWIO_LIGHT_DARK_ATTRIBUTE_PREFIX = "data-katana-light-dark-";
@@ -70,7 +70,7 @@ const KATANA_DRAWIO_NAMED_LIGHT_DARK_COLORS = new Map([["black|#000000", "#edede
 
 function katanaDrawioLightDarkDarkStyleColor(dark) {
   const value = String(dark).trim();
-  const fallback = value.match(/var\(--ge-dark-color,\s*(#[\da-f]{6})\)/i);
+  const fallback = value.match(/var\(--ge-dark-color,\s*(#[\da-f]{3,8})\)/i);
   return fallback?.[1] ?? value;
 }
 

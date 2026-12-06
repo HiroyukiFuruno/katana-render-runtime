@@ -1,6 +1,8 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::style::{CssStyle, CssTextSpacingTrim};
 use super::inline_flow_fragment;
+#[path = "layout_inline_following_word.rs"]
+mod word;
 use icu_properties::{CodePointMapData, props::GeneralCategory};
 use std::borrow::Cow;
 use std::collections::HashSet;

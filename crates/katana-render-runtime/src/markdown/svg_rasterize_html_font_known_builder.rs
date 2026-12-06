@@ -77,6 +77,9 @@ fn load_requested_families(
     remaining_bytes: &mut usize,
 ) {
     for family in &request.families {
+        if let Some(source) = sources::requested_drawio_font_source(family) {
+            database.load_font_source(source);
+        }
         if family == "sans-serif" {
             load_sans_serif_sources(database, proof, shared_sources, remaining_bytes);
         } else {

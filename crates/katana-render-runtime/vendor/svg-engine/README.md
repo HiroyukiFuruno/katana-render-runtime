@@ -7,6 +7,7 @@ Apache-2.0 / MITのライセンス本文を同梱する。
 
 `usvg/` は元の `crates/usvg/src/`、`resvg/` は `crates/resvg/src/` に対応する。
 相対階層を保持した48個のRustファイルを収録し、両方の `main.rs` は含めない。
+加えて、KRR独自の画像縮小処理 `resvg/image_sampling.rs` を収録する。このファイルは移植元に存在せず、`PROVENANCE.json` の `localFiles` で独立してサイズとSHA256を検証する。
 元ソース内の `cfg(test)` とテスト2件は保持する。別crateのmanifest、CLI、外部fixture、
 crate外を参照するREADMEのsymlinkは持ち込まない。
 

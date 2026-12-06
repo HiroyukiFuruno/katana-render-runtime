@@ -6,6 +6,16 @@ use crate::markdown::svg_rasterize::SvgRasterizeOps;
 use std::{cell::OnceCell, error::Error};
 
 #[test]
+fn native_script_fallback_includes_non_cjk_complex_scripts() {
+    for character in ['ص', 'ِ', 'ד', 'เ', 'ச', '키', '中'] {
+        assert!(super::font::needs_native_script_fallback(character));
+    }
+    for character in ['a', 'é', ' ', '🙂', '\u{fe0f}'] {
+        assert!(!super::font::needs_native_script_fallback(character));
+    }
+}
+
+#[test]
 fn unsupported_native_fallback_keeps_the_existing_cjk_run_and_memoizes_the_miss() {
     let database = Database::new();
     let old_id = ID::dummy();

@@ -127,6 +127,21 @@ fn before_declaration_boundary(value: &str) -> &str {
     unmatched_quote.map_or(value, |index| &value[..index])
 }
 
+#[cfg(target_os = "macos")]
+pub(in crate::markdown::svg_rasterize) fn needs_native_script_fallback(character: char) -> bool {
+    is_cjk_character(character)
+        || (!character.is_ascii()
+            && !matches!(
+                icu_properties::CodePointMapData::<icu_properties::props::Script>::new()
+                    .get(character),
+                icu_properties::props::Script::Latin | icu_properties::props::Script::Common
+            )
+            && !icu_properties::CodePointSetData::new::<
+                icu_properties::props::DefaultIgnorableCodePoint,
+            >()
+            .contains(character))
+}
+
 fn needs_unicode_fallback(character: char) -> bool {
     !character.is_ascii() && !is_cjk_character(character) && !is_emoji_character(character)
 }

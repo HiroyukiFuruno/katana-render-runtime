@@ -1,6 +1,11 @@
 use super::geometry::TableColumnWidths;
 use super::{CssStyle, TableCell, table_cell_height, table_cell_style};
+use crate::markdown::svg_rasterize::SvgRasterizeOps;
 use crate::renderer::backends::html_document::HtmlDocumentNode;
+use crate::renderer::backends::{HtmlBrowserViewport, StaticHtmlFragmentRenderer};
+
+#[path = "layout_table_legacy_geometry_tests.rs"]
+mod legacy_geometry_tests;
 
 const REGION_FONT_SIZE: f32 = 14.0;
 const REGION_LINE_HEIGHT: f32 = 22.4;
@@ -73,8 +78,8 @@ fn table_cell_uses_cascade_style_before_browser_fallbacks() {
     let style = table_cell_style(&header, 0, &CssStyle::browser_default());
     assert_explicit_cell_style(&style);
     let fallback = table_cell_style(&empty_header_cell(), 0, &CssStyle::browser_default());
-    assert_eq!(fallback.background.as_deref(), Some("#0b74c7"));
-    assert_eq!(fallback.color, "#ffffff");
+    assert_eq!(fallback.background, None);
+    assert_eq!(fallback.color, "#000000");
 }
 
 fn styled_header_cell() -> TableCell {

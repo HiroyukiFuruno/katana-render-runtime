@@ -30,7 +30,19 @@ pub(super) struct SpanInput {
     pub(super) face: CachedFace,
     pub(super) variable_instance: Option<std::rc::Rc<super::instances::VariableInstance>>,
     pub(super) font_size: f32,
+    pub(super) synthetic_italic: bool,
     pub(super) glyph_ids: Vec<u16>,
+}
+
+impl SpanInput {
+    pub(super) fn fill(&self) -> [u8; super::RGBA_CHANNELS] {
+        [
+            self.color.red,
+            self.color.green,
+            self.color.blue,
+            self.opacity,
+        ]
+    }
 }
 
 pub(super) struct FaceMetadata {

@@ -50,6 +50,8 @@ mod request_tests;
 pub(in super::super) use request::HtmlFontRequest;
 #[cfg(target_os = "macos")]
 pub(in crate::markdown::svg_rasterize) use request::is_cjk_character;
+#[cfg(target_os = "macos")]
+pub(in crate::markdown::svg_rasterize) use request::needs_native_script_fallback;
 use resvg::usvg;
 use std::{
     collections::VecDeque,

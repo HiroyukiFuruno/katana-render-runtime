@@ -23,6 +23,21 @@ pub(super) fn svg_header(viewport: HtmlBrowserViewport) -> String {
     )
 }
 
+/// Removes only the background emitted by `svg_header`; authored HTML paint is untouched.
+pub(super) fn strip_generated_background(
+    svg: &str,
+    viewport: HtmlBrowserViewport,
+) -> Result<String, String> {
+    let header = svg_header(viewport);
+    let root = header
+        .strip_suffix(r##"<rect width="100%" height="100%" fill="#ffffff"/>"##)
+        .ok_or_else(|| "static HTML layout SVG header has no generated background".to_string())?;
+    let content = svg
+        .strip_prefix(&header)
+        .ok_or_else(|| "static HTML layout SVG header differs".to_string())?;
+    Ok(format!("{root}{content}"))
+}
+
 pub(super) fn box_svg(
     gradient_id: u64,
     x: f32,

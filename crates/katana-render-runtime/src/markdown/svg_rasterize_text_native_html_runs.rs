@@ -37,12 +37,15 @@ impl RunPlan {
         text: &str,
         style: HtmlFontStyle<'_>,
     ) -> Option<Self> {
-        if style.italic || !text.chars().any(font::is_cjk_character) {
+        if !text.chars().any(font::needs_native_script_fallback) {
             return None;
         }
         let database =
             html_font_db_for_measured_text(style.family, text, style.weight, style.italic);
         let base = matching_font_face(&database, style.family, style.weight, style.italic)?;
+        if style.italic && database.face(base).is_some_and(font::is_system_ui_primary) {
+            return None;
+        }
         let specified = specified_family_faces(&database, style.family, style.weight, style.italic);
         let original = resolved_font_runs(
             &database,
@@ -132,7 +135,7 @@ impl<'a> SelectionQuery<'a> {
     }
 
     fn select(&self, memo: &mut Memo, ch: char, old_id: ID, specified: &[ID]) -> RunFace {
-        if !font::is_cjk_character(ch) || specified.contains(&old_id) {
+        if !font::needs_native_script_fallback(ch) || specified.contains(&old_id) {
             return RunFace::Existing(old_id);
         }
         let Some(selected) = memo.selection(self, ch) else {

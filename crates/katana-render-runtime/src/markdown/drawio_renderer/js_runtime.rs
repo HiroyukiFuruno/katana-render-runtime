@@ -81,6 +81,7 @@ fn resource_json(resource: &DrawioResource) -> serde_json::Value {
         "mime_type": resource.mime_type,
         "content": resource.content,
         "encoding": resource.encoding.as_str(),
+        "external": resource.external,
     })
 }
 

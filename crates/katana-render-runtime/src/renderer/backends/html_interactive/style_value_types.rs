@@ -51,6 +51,16 @@ pub(in crate::renderer::backends::html_interactive) enum CssWhiteSpace {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(in crate::renderer::backends::html_interactive) enum CssPosition {
+    #[default]
+    Static,
+    Relative,
+    Absolute,
+    Fixed,
+    Sticky,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(in crate::renderer::backends::html_interactive) struct CssTextWrapProvenance {
     pub(in crate::renderer::backends::html_interactive) has_unrepresented_white_space: bool,
     pub(in crate::renderer::backends::html_interactive) has_text_wrap_declaration: bool,

@@ -194,6 +194,50 @@ fn selector_covers_image_reference_variants() {
 }
 
 #[test]
+fn selector_loads_er_markers_without_mxgraph_shape() -> Result<(), String> {
+    let selector = DrawioResourceSelector::new(
+        r#"<mxCell style="startArrow=ERmandOne;endArrow=ERoneToMany;" edge="1"/>"#,
+    );
+
+    assert!(selector.includes("shapes/er/mxER.js"));
+    assert!(!selector.includes("shapes/mxBasic.js"));
+
+    let resources = DrawioResourceCatalog::builtin(
+        r#"<mxCell style="startArrow=ERmandOne;endArrow=ERoneToMany;" edge="1"/>"#,
+    )?;
+    let marker_script = resources
+        .iter()
+        .find(|resource| resource.path == "shapes/er/mxER.js")
+        .ok_or("ER marker script was not packaged")?;
+    assert!(marker_script.content.contains("ERmandOne"));
+    assert!(marker_script.content.contains("ERoneToMany"));
+    Ok(())
+}
+
+#[test]
+fn selector_does_not_load_er_markers_for_plain_arrows() {
+    let selector = DrawioResourceSelector::new(
+        r#"<mxCell style="startArrow=none;endArrow=classic;" edge="1"/>"#,
+    );
+
+    assert!(!selector.includes("shapes/er/mxER.js"));
+}
+
+#[test]
+fn selector_maps_official_arista_asset_url_to_packaged_library_path() {
+    let selector = DrawioResourceSelector::new(
+        r#"<mxCell style="image=https://icons.diagrams.net/assets/arista/1/DCS-7050S-52.svg;"/>"#,
+    );
+
+    assert!(selector.includes("drawio-libs/libs/arista/DCS-7050S-52.svg"));
+    assert!(!selector.includes("drawio-libs/libs/arista/DCS-7050S-48.svg"));
+    let invalid = DrawioResourceSelector::new(
+        "image=https://icons.diagrams.net/assets/arista/invalid/DCS-7050S-52.svg",
+    );
+    assert!(!invalid.includes("drawio-libs/libs/arista/DCS-7050S-52.svg"));
+}
+
+#[test]
 fn selector_rejects_unrelated_paths_without_drawio_shape() {
     let selector = DrawioResourceSelector::new("image=photo.svg");
 

@@ -1,6 +1,11 @@
 mod js_runtime;
+#[path = "js_runtime_external_urls.rs"]
+mod js_runtime_external_urls;
 mod js_runtime_resources;
 mod js_runtime_scripts;
+mod rich_label_fragment;
+mod rich_label_geometry;
+mod rich_labels;
 pub mod types;
 
 pub use crate::markdown::runtime_assets::{DRAWIO_JS_CHECKSUM, DRAWIO_JS_VERSION};
@@ -97,7 +102,9 @@ impl DrawioRendererOps {
         preset: &DiagramColorPreset,
         resource: &crate::markdown::runtime_resource_loader::LoadedResource,
     ) -> DiagramResult {
-        match DrawioJsRuntimeOps::render_bundle(&block.source, resource.text(), preset) {
+        match DrawioJsRuntimeOps::render_bundle(&block.source, resource.text(), preset)
+            .and_then(rich_labels::materialize_rich_labels)
+        {
             Ok(svg) => DiagramResult::Ok(svg),
             Err(error) => DiagramResult::Err {
                 source: block.source.clone(),

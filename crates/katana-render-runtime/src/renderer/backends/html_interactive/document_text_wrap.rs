@@ -1,7 +1,5 @@
-use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::layout_text;
-use super::super::style::{CssStyle, CssWhiteSpace};
-use super::super::text_measurement_diagnostic::{record_wrap_timing, start_wrap_timing};
+use super::super::style::CssStyle;
 #[cfg(test)]
 use super::super::text_metrics::text_width;
 use super::super::text_metrics::text_width_at_inline_end;
@@ -9,6 +7,14 @@ use super::css_auto_linebreak_ends;
 
 const TEXT_LAYOUT_SUBPIXEL_SCALE: f32 = 64.0;
 pub(super) const TEXT_FIT_EPSILON: f32 = 1.0 / TEXT_LAYOUT_SUBPIXEL_SCALE;
+
+#[path = "document_text_wrap_metadata.rs"]
+mod metadata;
+
+pub(in super::super) use metadata::{
+    WrappedLineBreak, WrappedTextLine, wrap_text_with_initial_width_metadata,
+    wrap_text_with_style_metadata,
+};
 
 pub(in super::super) fn wrap_text_with_style(
     text: &str,
@@ -24,50 +30,10 @@ pub(in super::super) fn wrap_text_with_initial_width(
     continuing_width: f32,
     style: &CssStyle,
 ) -> Vec<String> {
-    if text.is_empty() {
-        return Vec::new();
-    }
-    if style.white_space == CssWhiteSpace::NoWrap {
-        return explicit_text_lines(text);
-    }
-    wrap_normal_text(text, initial_width, continuing_width, style)
-}
-
-fn wrap_normal_text(
-    text: &str,
-    initial_width: f32,
-    continuing_width: f32,
-    style: &CssStyle,
-) -> Vec<String> {
-    let started = start_wrap_timing();
-    let lines = wrap_normal_text_body(text, initial_width, continuing_width, style);
-    record_wrap_timing(started);
-    lines
-}
-
-fn wrap_normal_text_body(
-    text: &str,
-    initial_width: f32,
-    continuing_width: f32,
-    style: &CssStyle,
-) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut remaining = text;
-    let mut width = initial_width.max(MIN_LAYOUT_WIDTH);
-    while !remaining.is_empty() {
-        if width + TEXT_FIT_EPSILON < continuing_width
-            && should_defer_unbreakable_line(remaining, width, continuing_width, style)
-        {
-            lines.push(String::new());
-            width = continuing_width.max(MIN_LAYOUT_WIDTH);
-            continue;
-        }
-        let (line, consumed) = take_styled_line(remaining, width, style);
-        lines.push(line);
-        remaining = &remaining[consumed..];
-        width = continuing_width.max(MIN_LAYOUT_WIDTH);
-    }
-    lines
+    wrap_text_with_initial_width_metadata(text, initial_width, continuing_width, style)
+        .into_iter()
+        .map(|line| line.text)
+        .collect()
 }
 
 fn should_defer_unbreakable_line(

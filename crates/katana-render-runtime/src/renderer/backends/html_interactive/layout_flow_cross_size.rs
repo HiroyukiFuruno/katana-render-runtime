@@ -1,7 +1,8 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
+use super::super::layout_flow_axis::logical_flex_direction;
 use super::super::layout_media::resolved_svg_width;
-use super::super::style::CssStyle;
+use super::super::style::{CssStyle, CssWritingMode};
 use super::intrinsic::intrinsic_layout_width;
 use taffy::prelude::Display;
 
@@ -47,7 +48,9 @@ pub(super) fn non_grid_measured_widths(
 }
 
 fn flex_column_cross_size(measured: f32, available: f32, parent: &CssStyle) -> f32 {
-    if is_nonstretch_flex_column(parent) {
+    if is_nonstretch_flex_column(parent)
+        && parent.text_flow.writing_mode == CssWritingMode::HorizontalTb
+    {
         measured.min(available)
     } else {
         measured
@@ -57,7 +60,7 @@ fn flex_column_cross_size(measured: f32, available: f32, parent: &CssStyle) -> f
 fn is_nonstretch_flex_column(parent: &CssStyle) -> bool {
     parent.display == Display::Flex
         && matches!(
-            parent.flex_direction,
+            logical_flex_direction(parent),
             taffy::style::FlexDirection::Column | taffy::style::FlexDirection::ColumnReverse
         )
         && !matches!(
@@ -77,6 +80,16 @@ mod tests {
     use super::{CssStyle, is_nonstretch_flex_column};
     use taffy::prelude::Display;
     use taffy::style::{AlignItems, FlexDirection};
+
+    #[test]
+    fn vertical_nonstretch_flex_preserves_intrinsic_block_overflow() {
+        let mut parent = CssStyle::browser_default();
+        parent.display = Display::Flex;
+        parent.flex_direction = FlexDirection::Row;
+        parent.align_items = Some(AlignItems::END);
+        parent.apply("writing-mode", "vertical-rl");
+        assert_eq!(super::flex_column_cross_size(188.0, 158.0, &parent), 188.0);
+    }
 
     #[test]
     fn column_alignment_classifies_stretch_omission_and_center() {

@@ -2,7 +2,6 @@ use super::select_background::CssSelectBackground;
 use super::text_spacing_trim::CssTextSpacingTrim;
 use super::{CssOutline, CssTextFlow};
 use taffy::style::{AlignItems, Display, FlexDirection, FlexWrap, JustifyContent};
-
 #[path = "style_border_style.rs"]
 mod border_style;
 pub(in crate::renderer::backends::html_interactive) use border_style::CssBorderStyle;
@@ -12,8 +11,8 @@ pub(in crate::renderer::backends::html_interactive) use float::CssFloat;
 #[path = "style_value_types.rs"]
 mod value_types;
 pub(in crate::renderer::backends::html_interactive) use value_types::{
-    CssGridTrack, CssGridTrackBreadth, CssLength, CssTextTransform, CssTextWrapProvenance,
-    CssWhiteSpace,
+    CssGridTrack, CssGridTrackBreadth, CssLength, CssPosition, CssTextTransform,
+    CssTextWrapProvenance, CssWhiteSpace,
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -46,6 +45,7 @@ pub(in crate::renderer::backends::html_interactive) enum CssTextAlign {
     Start,
     Center,
     End,
+    Justify,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -64,16 +64,6 @@ pub(in crate::renderer::backends::html_interactive) struct CssBoxShadow {
     pub(in crate::renderer::backends::html_interactive) blur_radius: f32,
     pub(in crate::renderer::backends::html_interactive) spread_radius: f32,
     pub(in crate::renderer::backends::html_interactive) color: String,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(in crate::renderer::backends::html_interactive) enum CssPosition {
-    #[default]
-    Static,
-    Relative,
-    Absolute,
-    Fixed,
-    Sticky,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -96,6 +86,9 @@ pub(in crate::renderer::backends::html_interactive) struct CssStyle {
     pub(in crate::renderer::backends::html_interactive) border_bottom_width: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) border_left_width: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) border_collapse: bool,
+    pub(in crate::renderer::backends::html_interactive) legacy_table_border: bool,
+    pub(in crate::renderer::backends::html_interactive) legacy_table_cell_padding: Option<f32>,
+    pub(in crate::renderer::backends::html_interactive) legacy_table_cell_spacing: Option<f32>,
     pub(in crate::renderer::backends::html_interactive) border_top_color: Option<String>,
     pub(in crate::renderer::backends::html_interactive) border_right_color: Option<String>,
     pub(in crate::renderer::backends::html_interactive) border_bottom_color: Option<String>,

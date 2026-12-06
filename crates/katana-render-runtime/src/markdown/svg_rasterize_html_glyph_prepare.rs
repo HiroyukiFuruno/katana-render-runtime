@@ -120,6 +120,8 @@ impl HtmlGlyphRasterizer<'_> {
         let Some(glyph_ids) = glyph_ids(glyphs) else {
             return Ok(None);
         };
+        let synthetic_italic =
+            span.font_style != usvg::FontStyle::Normal && !face.typeface.as_skia().is_italic();
         Ok(Some(SpanInput {
             color,
             opacity,
@@ -127,6 +129,7 @@ impl HtmlGlyphRasterizer<'_> {
             face,
             variable_instance,
             font_size: run.font_size,
+            synthetic_italic,
             glyph_ids,
         }))
     }
@@ -141,18 +144,14 @@ impl HtmlGlyphRasterizer<'_> {
             .map(|value| baseline::glyph_shift(self.database, input.font, &input.face, value))
             .unwrap_or(0.0);
         PreparedSpan {
-            fill: [
-                input.color.red,
-                input.color.green,
-                input.color.blue,
-                input.opacity,
-            ],
+            fill: input.fill(),
             font: input.font,
             glyphs: glyphs.to_vec(),
             glyph_ids: input.glyph_ids,
             upem: input.face.upem,
             typeface: input.face.typeface,
             font_size: input.font_size,
+            synthetic_italic: input.synthetic_italic,
             baseline_shift,
             x_alignment: None,
             chunk_alignment: None,

@@ -54,6 +54,7 @@ pub use html_browser::{
     HtmlBrowserSession, HtmlBrowserSessionState, HtmlBrowserSource, HtmlBrowserViewport,
     HtmlRuntime, HtmlRuntimeSession,
 };
+pub(crate) use html_interactive::StaticHtmlFragmentRenderer;
 pub use html_runtime::HtmlRuntimeError;
 #[cfg(test)]
 pub(crate) use html_runtime::StaticHtmlRuntime;

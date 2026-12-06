@@ -13,16 +13,13 @@ function katanaPostprocessDrawioSvg(svg) {
   katanaNormalizeDrawioForeignObjects(svg);
   katanaNormalizeDrawioGeometry(svg);
   const contentCropApplied = katanaShouldCropDrawioSvgToContent(svg);
-  let stackedSketchSwimlaneCropApplied = false;
   if (contentCropApplied) {
     // crop helper の大域定義を保ち、描画ごとの関数生成を防ぐ。
-    stackedSketchSwimlaneCropApplied = /*@__NOINLINE__*/ katanaCropDrawioSvgToContent(svg);
+    /*@__NOINLINE__*/ katanaCropDrawioSvgToContent(svg);
   }
   const pageSourceOriginAligned = katanaAlignDrawioPageSvgToSourceOrigin(svg);
   katanaAlignDrawioElevatedSourceCrop(svg, contentCropApplied);
-  katanaAlignDrawioUnmeasuredLeftPaint(svg, contentCropApplied, stackedSketchSwimlaneCropApplied);
   katanaNormalizeDrawioArrowComparisonOrigin(svg);
-  katanaAlignDrawioDisabledPageInfographicTop(svg);
   katanaNormalizeDrawioMultiPageCanvas(svg);
   katanaPadDrawioSvgForExportTopPadding(svg, contentCropApplied);
   katanaAlignDrawioScaledFullPageBottom(svg);
@@ -77,15 +74,6 @@ function katanaNormalizeDrawioMultiPageCanvas(svg) {
   const box = katanaDrawioSvgBox(svg);
   const sourceBox = katanaDrawioSourcePaintBox(svg);
   const contentBox = katanaDrawioContentBox(svg);
-  if (
-    sourceBox?.y > KATANA_DRAWIO_SOURCE_PAINT_PADDING_LIMIT &&
-    katanaDrawioBoxBottom(box) - katanaDrawioBoxBottom(sourceBox) >
-      KATANA_DRAWIO_PAINT_EDGE_TOLERANCE
-  ) {
-    katanaTranslateDrawioContent(svg, { x: 0, y: 1 });
-    katanaSetDrawioCanvasHeight(svg, box, box.height - 2);
-    return;
-  }
   const isDeviceSource = /<mxfile\b[^>]*\btype="device"/.test(katanaDrawioRawRequestSource());
   if (
     [
@@ -142,8 +130,8 @@ function katanaShouldCropDrawioSvgToContent(svg) {
   if (katanaDrawioStackedSketchSwimlaneBoardEntry()) {
     return true;
   }
-  if (katanaDrawioIsKanbanExamplesSource()) {
-    return true;
+  if (katanaDrawioPaintFillsDevicePage(svg)) {
+    return false;
   }
   const rawSourceIsAwsFragment = [
     katanaDrawioRequestSource().includes("mxgraph.aws"),
@@ -172,6 +160,16 @@ function katanaShouldCropDrawioSvgToContent(svg) {
   return katanaDrawioSourceDisablesPageBounds()
     ? katanaDrawioDisabledPageBoundsNeedCrop(svg)
     : true;
+}
+
+function katanaDrawioPaintFillsDevicePage(svg) {
+  if (!katanaDrawioUsesDevicePageContentCrop()) {
+    return false;
+  }
+  const paintBox = katanaDrawioUnionBox(
+    [katanaDrawioContentBox(svg), katanaDrawioSourcePaintBox(svg)].filter(Boolean),
+  );
+  return katanaDrawioContentFillsPageCanvas(paintBox, katanaDrawioSvgBox(svg));
 }
 
 function katanaDrawioIsAwsTemplateSource() {
@@ -263,6 +261,7 @@ function katanaDrawioPageBoundsNeedContentCrop(svg) {
     katanaDrawioSourceHasTransparentPageBackground(),
     katanaDrawioSourceModelCount() === 1,
     sourceBox,
+    !katanaDrawioContentFillsPageCanvas(katanaDrawioContentBox(svg), svgBox),
     [
       svgBox.width > sourceBox?.width * overflowRatio,
       svgBox.height > sourceBox?.height * overflowRatio,
@@ -295,7 +294,7 @@ function katanaDrawioSourceModelCount() {
 
 function katanaPadDrawioSvgForSourceLabelOverflow(svg) {
   const box = katanaDrawioSvgBox(svg);
-  const contentBox = katanaDrawioContentBox(svg);
+  const contentBox = katanaDrawioOverflowPaintBox(svg) ?? katanaDrawioEmptyContentBox();
   const overflowBox = katanaDrawioUnionBox(
     [contentBox, katanaDrawioPlainSourceLabelBox(svg)].filter(Boolean),
   );
@@ -329,7 +328,7 @@ function katanaPadDrawioPageSvgForLabelOverflow(svg) {
   }
   const box = katanaDrawioSvgBox(svg);
   const overflowBox = katanaDrawioUnionBox(
-    [katanaDrawioContentBox(svg), katanaDrawioPlainSourceLabelBox(svg)].filter(Boolean),
+    [katanaDrawioOverflowPaintBox(svg), katanaDrawioPlainSourceLabelBox(svg)].filter(Boolean),
   );
   const leftPadding = katanaDrawioPageLabelOverflowPadding(box.x - overflowBox.x);
   const model = katanaDrawioRequestSource().match(/<mxGraphModel\b[^>]*>/)?.[0] ?? "";
@@ -341,6 +340,15 @@ function katanaPadDrawioPageSvgForLabelOverflow(svg) {
   if ([leftPadding, rightPadding].some((padding) => padding > 0)) {
     katanaApplyDrawioHorizontalPadding(svg, leftPadding, rightPadding);
   }
+}
+
+function katanaDrawioOverflowPaintBox(svg) {
+  return katanaDrawioUnionBox(
+    katanaDrawioContentElements(svg)
+      .filter((element) => !katanaDrawioHasEquivalentHtmlAlternative(element))
+      .map(katanaDrawioElementBox)
+      .filter(katanaDrawioHasArea),
+  );
 }
 
 function katanaDrawioPageLabelOverflowPadding(value) {
@@ -411,8 +419,6 @@ function katanaApplyDrawioHorizontalPadding(svg, leftPadding, rightPadding) {
   svg.setAttribute("width", `${width}px`);
 }
 
-const KATANA_DRAWIO_EXPORT_TOP_PADDING = 10;
-
 function katanaPadDrawioSvgForExportTopPadding(svg, contentCropApplied) {
   const box = katanaDrawioSvgBox(svg);
   const overflowPadding = [
@@ -425,18 +431,11 @@ function katanaPadDrawioSvgForExportTopPadding(svg, contentCropApplied) {
   ].every(Boolean)
     ? katanaDrawioSignificantOverflow(box.y - katanaDrawioContentBox(svg).y)
     : 0;
-  const padding =
-    overflowPadding ||
-    (katanaDrawioNeedsExportTopPadding(svg) ? KATANA_DRAWIO_EXPORT_TOP_PADDING : 0);
-  if (padding <= 0) {
-    return;
-  }
-  if (overflowPadding > 0) {
-    katanaTranslateDrawioContent(svg, { x: 0, y: -overflowPadding });
-  }
-  const viewBoxY = overflowPadding > 0 ? box.y : box.y - padding;
-  svg.setAttribute("viewBox", `${box.x} ${viewBoxY} ${box.width} ${box.height + padding}`);
-  svg.setAttribute("height", `${box.height + padding}px`);
+  if (overflowPadding <= 0) return;
+  katanaTranslateDrawioContent(svg, { x: 0, y: -overflowPadding });
+  const height = box.height + overflowPadding;
+  svg.setAttribute("viewBox", `${box.x} ${box.y} ${box.width} ${height}`);
+  svg.setAttribute("height", `${height}px`);
 }
 
 function katanaNormalizeDrawioScaledWaypointTimelineCanvas(svg) {
@@ -509,15 +508,6 @@ function katanaNormalizeDrawioAwsTemplateCanvas(svg) {
   katanaSetDrawioCanvasHeight(svg, box, sourceBox.height + 1);
 }
 
-function katanaDrawioNeedsExportTopPadding(svg) {
-  return [
-    katanaDrawioContentBox(svg).y <= 1,
-    [katanaDrawioHasPositiveInfographicDisabledPageTop(), katanaDrawioHasDarkCubePageTop()].some(
-      Boolean,
-    ),
-  ].every(Boolean);
-}
-
 function katanaAlignDrawioScaledFullPageBottom(svg) {
   const box = katanaDrawioSvgBox(svg);
   const sourcePaintBox = katanaDrawioSourcePaintBox(svg);
@@ -534,6 +524,7 @@ function katanaAlignDrawioScaledFullPageBottom(svg) {
       Math.abs(katanaDrawioBoxRight(sourcePaintBox) - katanaDrawioBoxRight(box)) <= Number.EPSILON,
       Math.abs(katanaDrawioBoxBottom(sourcePaintBox) - katanaDrawioBoxBottom(box)) <=
         Number.EPSILON,
+      katanaDrawioBoxBottom(katanaDrawioContentBox(svg)) > katanaDrawioBoxBottom(box),
     ].every(Boolean)
   ) {
     return;
@@ -541,35 +532,11 @@ function katanaAlignDrawioScaledFullPageBottom(svg) {
   katanaTranslateDrawioContent(svg, { x: 0, y: 1 });
 }
 
-function katanaDrawioHasPositiveInfographicDisabledPageTop() {
-  return [
-    katanaDrawioSourceDisablesPageBounds(),
-    katanaDrawioRequestSource().includes("mxgraph.infographic"),
-    katanaDrawioSourceMinimumTop() > 0,
-  ].every(Boolean);
-}
-
 function katanaDrawioHasDarkCubePageTop() {
   return [
     katanaDrawioSourceHasPageBounds(),
     /<mxGraphModel\b[^>]*\bbackground="#1A1A1A"/i.test(katanaDrawioRequestSource()),
     katanaDrawioRequestSource().includes("shape=cube;"),
-  ].every(Boolean);
-}
-
-function katanaAlignDrawioDisabledPageInfographicTop(svg) {
-  if (!katanaDrawioNeedsDisabledPageInfographicTopAlign(svg)) {
-    return;
-  }
-  katanaTranslateDrawioContent(svg, { x: 0, y: -1 });
-}
-
-function katanaDrawioNeedsDisabledPageInfographicTopAlign(svg) {
-  return [
-    katanaDrawioSourceDisablesPageBounds(),
-    katanaDrawioRequestSource().includes("mxgraph.infographic"),
-    !katanaDrawioNeedsExportTopPadding(svg),
-    katanaDrawioContentBox(svg).y <= 2,
   ].every(Boolean);
 }
 
@@ -597,26 +564,6 @@ function katanaAlignDrawioPageSvgToSourceOrigin(svg) {
   svg.setAttribute("viewBox", `${box.x} ${box.y} ${width} ${box.height}`);
   svg.setAttribute("width", `${width}px`);
   return true;
-}
-
-function katanaAlignDrawioUnmeasuredLeftPaint(
-  svg,
-  contentCropApplied,
-  stackedSketchSwimlaneCropApplied,
-) {
-  if (stackedSketchSwimlaneCropApplied) {
-    return;
-  }
-  const sourceBox = katanaDrawioSourceContentBox(svg);
-  const svgBox = katanaDrawioSvgBox(svg);
-  const contentBox = katanaDrawioContentBox(svg);
-  if (
-    [!contentCropApplied, !sourceBox, svgBox.x === 0, contentBox.x < 0, contentBox.x >= -1].every(
-      Boolean,
-    )
-  ) {
-    katanaTranslateDrawioContent(svg, { x: contentBox.x, y: 0 });
-  }
 }
 
 function katanaDrawioShouldAlignPageSourceOrigin() {
@@ -683,19 +630,54 @@ function katanaDrawioTextBottomEstimates(svg) {
 }
 
 function katanaDrawioTextBottomEstimate(text) {
-  return (
-    katanaDrawioCoordinateAttribute(katanaDrawioNodeAttributes(text), "y") +
-    katanaDrawioInheritedFontSize(text) +
-    3
-  );
+  if (text.querySelectorAll("tspan").length > 1) {
+    const box = katanaDrawioElementBox(text);
+    const bottom = katanaDrawioBoxBottom(box);
+    if (Number.isFinite(bottom)) {
+      return bottom;
+    }
+  }
+  const baselines = Array.from(text.querySelectorAll("tspan"))
+    .map((tspan) => Number(tspan.getAttribute("y")))
+    .filter(Number.isFinite);
+  const baseline = Math.max(Number(text.getAttribute("y")) || 0, ...baselines);
+  return baseline + katanaDrawioInheritedFontSize(text) + 3;
 }
 
 function katanaDrawioTextNeedsBottomEstimate(text) {
+  if (katanaDrawioHasEquivalentHtmlAlternative(text)) {
+    return false;
+  }
   const group = katanaDrawioContentCellGroup(text);
+  const hasMultipleNativeLines = text.querySelectorAll("tspan").length > 1;
+  if (hasMultipleNativeLines) {
+    return true;
+  }
   return ![
     group?.querySelector("foreignObject"),
     katanaDrawioCellHasCompleteNativeText(group),
   ].every(Boolean);
+}
+
+function katanaDrawioHasEquivalentHtmlAlternative(text) {
+  if (text.localName !== "text") {
+    return false;
+  }
+  const parent = text.parentNode;
+  if (parent?.localName !== "switch") {
+    return false;
+  }
+  const foreignObject = Array.from(parent.children).find(
+    (child) => child.localName === "foreignobject",
+  );
+  // WHY: span/brを含むHTMLはネイティブのrich-label経路で描画されるため、
+  // 代替SVG文字列の仮折返しを実際の描画範囲へ加算しない。
+  if (!foreignObject?.querySelector("span, br")) {
+    return false;
+  }
+  const normalize = (value) => String(value ?? "").replace(/\s+/gu, "");
+  const html = normalize(foreignObject.textContent);
+  return html.length > 0 && html === normalize(text.textContent);
 }
 
 function katanaDrawioHtmlTextBottomEstimates(svg) {

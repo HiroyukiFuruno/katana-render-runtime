@@ -1,4 +1,6 @@
 use super::super::style::{CssClear, CssFloat};
+#[path = "layout_inline_state_alignment.rs"]
+mod alignment;
 
 pub(super) struct InlineFlowState {
     pub(super) x: f32,
@@ -7,6 +9,7 @@ pub(super) struct InlineFlowState {
     pub(super) y: f32,
     pub(super) bottom: f32,
     pub(super) has_items: bool,
+    pub(super) line_start_aligned: bool,
     pub(super) pending_space_width: Option<f32>,
     pub(super) baseline_offset: Option<f32>,
     pub(super) line_height: Option<f32>,
@@ -14,6 +17,7 @@ pub(super) struct InlineFlowState {
     right_float_bottom: f32,
     line_plan: Option<super::line_plan::InlineLinePlan>,
     line_index: usize,
+    pub(super) line_plan_stale: bool,
 }
 
 impl InlineFlowState {
@@ -25,6 +29,7 @@ impl InlineFlowState {
             y,
             bottom: y,
             has_items: false,
+            line_start_aligned: false,
             pending_space_width: None,
             baseline_offset: None,
             line_height: None,
@@ -32,6 +37,7 @@ impl InlineFlowState {
             right_float_bottom: y,
             line_plan: None,
             line_index: 0,
+            line_plan_stale: false,
         }
     }
 
@@ -47,6 +53,50 @@ impl InlineFlowState {
         self.line_height = plan.metrics(0).and_then(|metrics| metrics.height());
         self.line_plan = Some(plan);
         self.line_index = 0;
+    }
+
+    pub(super) fn has_single_text_run(&self) -> bool {
+        self.line_plan
+            .as_ref()
+            .is_some_and(super::line_plan::InlineLinePlan::has_single_text_run)
+    }
+
+    pub(super) fn supports_run_alignment(&self) -> bool {
+        self.line_plan
+            .as_ref()
+            .is_some_and(super::line_plan::InlineLinePlan::supports_run_alignment)
+    }
+
+    pub(super) fn resolve_nested_line_metrics(
+        &mut self,
+        nodes: &[super::super::super::html_document::HtmlDocumentNode],
+        inherited: &super::super::style::CssStyle,
+        clickable: &std::collections::HashSet<u64>,
+    ) {
+        let plan = self
+            .line_plan
+            .as_ref()
+            .map(|p| p.root_style.clone())
+            .map_or_else(
+                || {
+                    super::line_plan::InlineLinePlan::for_run(
+                        nodes, inherited, clickable, self.width,
+                    )
+                },
+                |root| {
+                    super::line_plan::InlineLinePlan::with_nested_strut(
+                        nodes, inherited, clickable, self.width, &root,
+                    )
+                },
+            );
+        self.baseline_offset = plan.metrics(0).and_then(|m| m.baseline());
+        self.line_height = plan.metrics(0).and_then(|m| m.height());
+        self.line_plan = Some(plan);
+        self.line_index = 0;
+    }
+
+    pub(super) fn root_line_height(&self) -> Option<f32> {
+        self.line_plan.as_ref().map(|p| p.root_style.line_height)
     }
 
     pub(super) fn line_advance(&self, count: usize, style: &super::super::style::CssStyle) -> f32 {

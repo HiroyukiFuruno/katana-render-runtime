@@ -2,6 +2,7 @@ function katanaDrawioRuntimeContext() {
   return {
     request: globalThis.__katanaDrawioRequest ?? {},
     resources: new Map(),
+    externalResources: new Set(),
     stencilXmlFiles: new Map(),
   };
 }
@@ -15,6 +16,9 @@ function katanaRegisterDrawioResources(context) {
 function katanaRegisterDrawioResource(context, resource) {
   const path = katanaDrawioResourcePath(resource.path);
   context.resources.set(path, resource);
+  if (resource.external) {
+    context.externalResources.add(path);
+  }
   katanaRunDrawioShapeResource(resource);
   katanaStoreDrawioStencilResource(context, path, resource);
 }
@@ -52,11 +56,21 @@ function katanaIsDrawioStencilResource(path, resource) {
   ].every(Boolean);
 }
 
-function katanaDrawioResourceResponse(resources, url) {
+function katanaDrawioResourceResponse(resources, externalResources, url) {
   const path = katanaDrawioResourcePath(url);
-  const resource = resources.get(path);
+  const resource =
+    katanaIsExternalIconfinderUrl(url) && !externalResources.has(path)
+      ? undefined
+      : resources.get(path);
   katanaTrackDrawioMissingResource(resource, path);
   return katanaDrawioResponseForResource(resource);
+}
+
+function katanaIsExternalIconfinderUrl(url) {
+  return [
+    /^https:\/\/icons\.diagrams\.net\/iconfinder\//,
+    /^https:\/\/cdn[0-4]\.iconfinder\.com\/data\/icons\//,
+  ].some((pattern) => pattern.test(String(url ?? "")));
 }
 
 function katanaTrackDrawioMissingResource(resource, path) {
@@ -115,9 +129,15 @@ function katanaDrawioResourceBase64(resource) {
 
 function katanaDrawioResourcePath(url) {
   let path = String(url ?? "");
+  if (/^https?:\/\/www\.jgraph\.com\/assets\/img\/drawlogo32\.png$/.test(path)) {
+    return "images/drawlogo48.png";
+  }
   path = path.replace(/^https?:\/\/[^/]+\//, "");
   path = path.replace(/^katana:\/\/drawio\//, "");
   path = path.replace(/[?#].*$/, "");
   path = path.replace(/^\/+/, "");
+  // Draw.io's iconfinder export inserts this namespace before packaged data/icons.
+  path = path.replace(/^iconfinder\//, "");
+  path = path.replace(/^assets\/arista\/[0-9]+\//, "drawio-libs/libs/arista/");
   return path;
 }

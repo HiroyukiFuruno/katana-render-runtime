@@ -5,6 +5,8 @@ use super::layout_vertical_columns::{ColumnItem, VerticalColumns};
 use super::style::{CssStyle, CssTextOrientation, CssWhiteSpace};
 use super::text_metrics::text_width;
 use std::rc::Rc;
+#[path = "layout_vertical_inline_children.rs"]
+mod children;
 #[path = "layout_vertical_orientation.rs"]
 mod orientation;
 #[path = "layout_vertical_inline_paint.rs"]
@@ -29,6 +31,7 @@ pub(super) struct VerticalInlinePlan {
     columns: VerticalColumns,
     events: Vec<InlineEvent>,
     pending_space: Option<Rc<CssStyle>>,
+    previous_block_end_margin: Option<f32>,
     inline_end: f32,
     inline_limit: f32,
 }
@@ -39,6 +42,7 @@ impl VerticalInlinePlan {
             columns: VerticalColumns::new(limit),
             events: Vec::new(),
             pending_space: None,
+            previous_block_end_margin: None,
             inline_end: 0.0,
             inline_limit: limit,
         };
@@ -62,21 +66,14 @@ impl VerticalInlinePlan {
                     self.columns.finish_column(inherited.line_height);
                     self.inline_end = 0.0;
                     self.pending_space = None;
+                    self.previous_block_end_margin = None;
                 }
                 HtmlDocumentNode::Element {
                     node_id,
                     tag,
                     attributes,
                     children,
-                } => {
-                    let mut style = CssStyle::from_element(tag, attributes, inherited);
-                    if style.display != taffy::style::Display::None {
-                        style.resolve_text_line_height(children);
-                        self.events.push(InlineEvent::Enter(*node_id));
-                        self.add_nodes(children, &Rc::new(style));
-                        self.events.push(InlineEvent::Leave(*node_id));
-                    }
-                }
+                } => self.add_element(*node_id, tag, attributes, children, inherited),
             }
         }
     }
@@ -90,6 +87,7 @@ impl VerticalInlinePlan {
         if text.is_empty() {
             return;
         }
+        self.previous_block_end_margin = None;
         let mut start = 0;
         for end in css_auto_linebreak_ends(&text) {
             self.add_text_segment(&text[start..end], style);

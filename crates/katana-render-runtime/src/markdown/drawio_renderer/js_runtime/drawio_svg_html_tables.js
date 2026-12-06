@@ -61,6 +61,15 @@ function katanaHasDrawioHtmlTableContext(context) {
 
 function katanaApplyDrawioHtmlTable(context) {
   const foreignObject = context.foreignObject;
+  if (
+    katanaDrawioPreserveExportedHtmlLabel(
+      foreignObject,
+      katanaDrawioHtmlLabelText(context.entry.html),
+    ) &&
+    foreignObject.querySelector("table")
+  ) {
+    return;
+  }
   foreignObject.setAttribute("style", "overflow: visible; text-align: left;");
   foreignObject.setAttribute("pointer-events", "none");
   foreignObject.setAttribute("width", "101%");

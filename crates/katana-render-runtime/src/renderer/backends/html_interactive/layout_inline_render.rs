@@ -1,11 +1,12 @@
 use super::super::super::html_document::HtmlDocumentNode;
-use super::super::document::wrap_text_with_initial_width;
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::style::{CssPosition, CssStyle};
 use super::super::types::DetailsContext;
 use super::InlineMeasurement;
 use super::floats::InlineFloat;
 use super::following::{InlineFollowing, visible_inline_indices};
+#[path = "layout_inline_break.rs"]
+mod explicit_break;
 #[path = "layout_inline_margin.rs"]
 mod margin;
 #[path = "layout_inline_whitespace.rs"]
@@ -28,17 +29,17 @@ impl HtmlLayoutRenderer {
         if skip_inline_node(node, inherited, inline) {
             return;
         }
-        if matches!(node, HtmlDocumentNode::Element { tag, .. } if tag == "br") {
-            self.render_inline_break(inherited.line_height, inline);
+        if self.render_explicit_break(node, inherited, inline) {
             return;
         }
         if self.render_inline_float(node, inherited, details, inline) {
             return;
         }
-        if !inline.has_items {
-            inline.cursor_x =
-                InlineMeasurement::run_start_x(&nodes[index..], inline.x, inline.width, inherited);
+        if inline.line_plan_stale {
+            inline.resolve_nested_line_metrics(&nodes[index..], inherited, &self.clickable_nodes);
+            inline.line_plan_stale = false;
         }
+        inline.align_run_start(&nodes[index..], inherited, &self.clickable_nodes);
         let following = InlineFollowing::after(nodes, index, inherited, outer);
         self.render_inline_node_content(node, inherited, details, inline, &following);
     }
@@ -54,7 +55,7 @@ impl HtmlLayoutRenderer {
         if let HtmlDocumentNode::Text(text) = node {
             let style =
                 following.style_for_text(text, inherited, &self.clickable_nodes, inline.width);
-            self.render_inline_text(text, &style, inline);
+            self.render_inline_text(text, &style, inline, following);
         } else if let Some(fragment) =
             inline_flow_fragment(node, inherited, &self.clickable_nodes, inline.width)
         {
@@ -64,15 +65,6 @@ impl HtmlLayoutRenderer {
         } else {
             self.render_block_node(node, inherited, details, inline);
         }
-    }
-
-    fn render_inline_break(&mut self, line_height: f32, inline: &mut InlineFlowState) {
-        self.record_inline_fragment(inline.cursor_x, inline.y, 0.0, line_height);
-        inline.y = inline.bottom.max(inline.y + line_height);
-        inline.cursor_x = inline.x;
-        inline.bottom = inline.y;
-        inline.has_items = false;
-        inline.pending_space_width = None;
     }
 
     fn render_inline_float(
@@ -118,7 +110,7 @@ impl HtmlLayoutRenderer {
             true,
             self.positioning_origin_node_id(node_id, CssPosition::Static),
         );
-        let (insertion_x, insertion_y) = (inline.cursor_x, inline.y);
+        let insertion = (inline.cursor_x, inline.y);
         self.ownership.inline_fragment_owners.push(node_id);
         for index in visible_inline_indices(fragment.children) {
             self.render_inline_or_block_node(
@@ -132,19 +124,35 @@ impl HtmlLayoutRenderer {
         }
         let popped_owner = self.ownership.inline_fragment_owners.pop();
         debug_assert_eq!(popped_owner, Some(node_id));
-        self.finish_inline_fragment_box(element_box_index, node_id, insertion_x, insertion_y);
+        self.finish_inline_flow_box(element_box_index, node_id, insertion, inline);
     }
 
-    fn render_inline_text(&mut self, text: &str, style: &CssStyle, inline: &mut InlineFlowState) {
+    fn render_inline_text(
+        &mut self,
+        text: &str,
+        style: &CssStyle,
+        inline: &mut InlineFlowState,
+        following: &InlineFollowing<'_>,
+    ) {
         let normalized = normalized_inline_text(text, inline, style);
         let text = normalized.as_str();
         let initial_x = inline.cursor_x;
         let initial_y = inline.y;
         let remaining_width =
             (inline.x + inline.width - initial_x).max(super::super::constants::MIN_LAYOUT_WIDTH);
-        let lines = wrap_text_with_initial_width(text, remaining_width, inline.width, style);
+        let lines = following.wrapped_text(
+            text,
+            remaining_width,
+            inline.width,
+            style,
+            &self.clickable_nodes,
+        );
         self.paint_inline_lines(&lines, initial_x, initial_y, style, inline);
-        advance_inline_text(inline, text, &lines, remaining_width, initial_y, style);
+        let line_texts = lines
+            .iter()
+            .map(|line| line.text.clone())
+            .collect::<Vec<_>>();
+        advance_inline_text(inline, text, &line_texts, remaining_width, initial_y, style);
         inline.has_items = true;
     }
 
@@ -160,6 +168,7 @@ impl HtmlLayoutRenderer {
             inline.cursor_x = inline.x;
             inline.has_items = false;
         }
+        inline.line_start_aligned = false;
         if let Some(y) = InlineFloat::clearance_y(node, inherited, inline) {
             inline.y = inline.y.max(y);
             inline.bottom = inline.bottom.max(inline.y);

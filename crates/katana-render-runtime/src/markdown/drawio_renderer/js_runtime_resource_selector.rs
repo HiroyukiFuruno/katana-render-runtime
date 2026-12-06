@@ -4,16 +4,21 @@ pub(super) struct DrawioResourceSelector<'a> {
     source: &'a str,
     groups: BTreeSet<String>,
     uses_drawio_shape: bool,
+    uses_er_marker: bool,
 }
 
 impl<'a> DrawioResourceSelector<'a> {
     pub(super) fn new(source: &'a str) -> Self {
         let groups = extract_resource_groups(source);
         let uses_drawio_shape = source.contains("shape=mxgraph.");
+        let uses_er_marker = ["startArrow=ER", "endArrow=ER"]
+            .iter()
+            .any(|marker| source.contains(marker));
         Self {
             source,
             groups,
             uses_drawio_shape,
+            uses_er_marker,
         }
     }
 
@@ -38,7 +43,10 @@ impl<'a> DrawioResourceSelector<'a> {
     }
 
     fn includes_shape_script(&self, path: &str) -> bool {
-        path.starts_with("shapes/") && self.uses_drawio_shape
+        if !path.starts_with("shapes/") {
+            return false;
+        }
+        self.uses_drawio_shape || (path == "shapes/er/mxER.js" && self.uses_er_marker)
     }
 
     fn includes_image(&self, path: &str) -> bool {
@@ -46,8 +54,35 @@ impl<'a> DrawioResourceSelector<'a> {
     }
 
     fn source_references(&self, path: &str) -> bool {
-        self.source.contains(path) || self.source.contains(&format!("/{path}"))
+        self.source.contains(path)
+            || self.source_references_official_arista_image(path)
+            || (path == "images/drawlogo48.png"
+                && self
+                    .source
+                    .contains("www.jgraph.com/assets/img/drawlogo32.png"))
     }
+
+    fn source_references_official_arista_image(&self, path: &str) -> bool {
+        let Some(file_name) = path.strip_prefix("drawio-libs/libs/arista/") else {
+            return false;
+        };
+        self.source
+            .split("/assets/arista/")
+            .skip(1)
+            .any(|suffix| matches_arista_file(suffix, file_name))
+    }
+}
+
+fn matches_arista_file(suffix: &str, file_name: &str) -> bool {
+    let Some((version, file)) = suffix.split_once('/') else {
+        return false;
+    };
+    !version.is_empty()
+        && version.bytes().all(|byte| byte.is_ascii_digit())
+        && file
+            .split([';', '"', '\'', '&', ' ', '?', '#', '<', '>'])
+            .next()
+            == Some(file_name)
 }
 
 fn is_image_resource(path: &str) -> bool {

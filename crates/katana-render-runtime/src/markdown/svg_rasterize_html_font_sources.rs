@@ -1,8 +1,12 @@
-use super::super::bundled_font_source;
+use super::super::{bundled_font_source, requested_drawio_font_source};
 use super::request::HtmlFontRequest;
 use super::system;
 use resvg::usvg;
 use std::collections::BTreeSet;
+
+#[cfg(test)]
+#[path = "svg_rasterize_html_font_official_source_tests.rs"]
+mod official_source_tests;
 
 #[path = "svg_rasterize_html_font_family_paths.rs"]
 mod family_paths;
@@ -58,6 +62,9 @@ pub(super) fn build_html_font_db(request: &HtmlFontRequest) -> usvg::fontdb::Dat
     /* WHY: bundled Latin は一度だけ共有し、system font は必要な file source だけを登録する。 */
     database.load_font_source(bundled_font_source());
     for family in &request.families {
+        if let Some(source) = requested_drawio_font_source(family) {
+            database.load_font_source(source);
+        }
         load_requested_font_family(&mut database, family, &mut loaded_paths);
     }
     system::load_requested_system_font_families_once(

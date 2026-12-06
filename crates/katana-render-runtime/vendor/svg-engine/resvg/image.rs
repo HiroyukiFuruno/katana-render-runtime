@@ -41,10 +41,13 @@ fn render_vector(
     Some(())
 }
 
+#[path = "image_sampling.rs"]
+mod image_sampling;
+
 mod raster_images {
     use crate::svg_engine::resvg::OptionLog;
-    use std::io::Cursor;
     use crate::svg_engine::usvg::ImageRendering;
+    use std::io::Cursor;
 
     pub(super) fn render_image(
         image: &crate::svg_engine::usvg::ImageKind,
@@ -69,7 +72,7 @@ mod raster_images {
                 decode_webp(data).log_none(|| log::warn!("Failed to decode a WebP image."))
             }
         }?;
-        render_raster(&raster, transform, rendering_mode, pixmap)
+        super::image_sampling::render_raster(&raster, transform, rendering_mode, pixmap)
     }
 
     fn decode_png(data: &[u8]) -> Option<tiny_skia::Pixmap> {
@@ -155,38 +158,5 @@ mod raster_images {
 
             i += tiny_skia::BYTES_PER_PIXEL;
         }
-    }
-
-    fn render_raster(
-        raster: &tiny_skia::Pixmap,
-        transform: tiny_skia::Transform,
-        rendering_mode: crate::svg_engine::usvg::ImageRendering,
-        pixmap: &mut tiny_skia::PixmapMut,
-    ) -> Option<()> {
-        let rect = tiny_skia::Size::from_wh(raster.width() as f32, raster.height() as f32)?
-            .to_rect(0.0, 0.0)?;
-
-        let quality = match rendering_mode {
-            ImageRendering::OptimizeQuality => tiny_skia::FilterQuality::Bicubic,
-            ImageRendering::OptimizeSpeed => tiny_skia::FilterQuality::Nearest,
-            ImageRendering::Smooth => tiny_skia::FilterQuality::Bilinear,
-            ImageRendering::HighQuality => tiny_skia::FilterQuality::Bicubic,
-            ImageRendering::CrispEdges => tiny_skia::FilterQuality::Nearest,
-            ImageRendering::Pixelated => tiny_skia::FilterQuality::Nearest,
-        };
-
-        let pattern = tiny_skia::Pattern::new(
-            raster.as_ref(),
-            tiny_skia::SpreadMode::Pad,
-            quality,
-            1.0,
-            tiny_skia::Transform::default(),
-        );
-        let mut paint = tiny_skia::Paint::default();
-        paint.shader = pattern;
-
-        pixmap.fill_rect(rect, &paint, transform, None);
-
-        Some(())
     }
 }

@@ -1,7 +1,9 @@
 use super::super::layout_vertical_inline::VerticalInlinePlan;
 use super::super::style::{CssLength, CssWritingMode};
 use super::helpers::{container_flow_bottom, container_geometry};
-use super::{CssStyle, HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext};
+use super::{HtmlDocumentNode, HtmlLayoutRenderer, LayoutContext};
+#[path = "layout_container_vertical_eligibility.rs"]
+mod eligibility;
 
 impl HtmlLayoutRenderer {
     pub(in crate::renderer::backends::html_interactive) fn render_container_with_list_markers(
@@ -25,17 +27,55 @@ impl HtmlLayoutRenderer {
     ) -> Option<f32> {
         let style = layout.style;
         let mode = style.text_flow.writing_mode;
-        if mode == CssWritingMode::HorizontalTb || !inline_children(children, style, self) {
+        if mode == CssWritingMode::HorizontalTb
+            || !eligibility::inline_children(children, style, self)
+        {
             return None;
         }
-        let available_height = layout
-            .used_border_box
-            .map(|used| used.content_height)
-            .or_else(|| style.children_height())
+        let available_height = self
+            .vertical_child_inline_limit(layout)
+            .or_else(|| layout.used_border_box.map(|used| used.content_height))
             .unwrap_or(self.viewport_height);
         let plan = VerticalInlinePlan::new(children, style, available_height);
         let geometry = vertical_geometry(children, layout, &plan, self);
         Some(self.paint_vertical_container_plan(&plan, &geometry, layout))
+    }
+
+    pub(super) fn render_container_children_with_vertical_scope(
+        &mut self,
+        children: &[HtmlDocumentNode],
+        geometry: &super::ContainerGeometry,
+        layout: LayoutContext<'_>,
+        ordered_list: Option<bool>,
+    ) -> f32 {
+        let previous = self.vertical_inline_limit;
+        self.vertical_inline_limit = self.vertical_child_inline_limit(layout);
+        let bottom = self.render_container_children(
+            children,
+            geometry,
+            layout.style,
+            layout.details,
+            ordered_list,
+            layout.static_flow_offset,
+        );
+        self.vertical_inline_limit = previous;
+        bottom
+    }
+
+    pub(super) fn vertical_child_inline_limit(&self, layout: LayoutContext<'_>) -> Option<f32> {
+        let style = layout.style;
+        if style.text_flow.writing_mode == CssWritingMode::HorizontalTb {
+            return None;
+        }
+        let own = style.children_height().or_else(|| {
+            style
+                .max_height
+                .map(|height| style.content_height(style.outer_height(height)))
+        });
+        match (own, self.vertical_inline_limit) {
+            (Some(own), Some(parent)) => Some(own.min(parent)),
+            (own, parent) => own.or(parent),
+        }
     }
 
     fn paint_vertical_container_plan(
@@ -72,7 +112,6 @@ impl HtmlLayoutRenderer {
         }
     }
 }
-
 fn vertical_geometry(
     children: &[HtmlDocumentNode],
     layout: LayoutContext<'_>,
@@ -86,31 +125,4 @@ fn vertical_geometry(
     style.width = Some(CssLength::Px(plan.width()));
     style.box_sizing = super::super::style::CssBoxSizing::ContentBox;
     container_geometry(layout.x, layout.y, layout.width, &style)
-}
-
-fn inline_children(
-    nodes: &[HtmlDocumentNode],
-    style: &CssStyle,
-    renderer: &HtmlLayoutRenderer,
-) -> bool {
-    nodes.iter().all(|node| match node {
-        HtmlDocumentNode::Text(_) => true,
-        HtmlDocumentNode::Element { tag, .. } if tag == "br" => true,
-        HtmlDocumentNode::Element {
-            node_id,
-            tag,
-            attributes,
-            children,
-        } => {
-            let child = CssStyle::from_element(tag, attributes, style);
-            child.display == taffy::style::Display::None
-                || (child.inline_block
-                    && !child.inline_atomic
-                    && !matches!(tag.as_str(), "a" | "label")
-                    && !renderer.clickable_nodes.contains(node_id)
-                    && super::super::document::attribute(attributes, "onclick").is_none()
-                    && child.text_flow.writing_mode == style.text_flow.writing_mode
-                    && inline_children(children, &child, renderer))
-        }
-    })
 }

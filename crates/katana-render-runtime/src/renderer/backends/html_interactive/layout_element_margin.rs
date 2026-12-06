@@ -11,6 +11,7 @@ impl HtmlLayoutRenderer {
         style: &mut CssStyle,
         available_width: f32,
     ) {
+        collapse_empty_normal_flow(element.tag, element.children, inherited, style);
         let leading = self.leading_child_margin(element, inherited, style, available_width);
         style.margin_top =
             super::super::layout_block_margin::collapsed_margin(style.margin_top, leading);
@@ -72,6 +73,21 @@ impl HtmlLayoutRenderer {
         style.margin_bottom =
             super::super::layout_block_margin::collapsed_margin(style.margin_bottom, margin);
         margin
+    }
+}
+
+fn collapse_empty_normal_flow(
+    tag: &str,
+    children: &[HtmlDocumentNode],
+    inherited: &CssStyle,
+    style: &mut CssStyle,
+) {
+    if matches!(
+        inherited.display,
+        taffy::prelude::Display::Block | taffy::prelude::Display::FlowRoot
+    ) && !matches!(tag, "html" | "body")
+    {
+        super::super::layout_block_margin::collapse_empty_block_margins(style, children);
     }
 }
 

@@ -182,8 +182,10 @@ mod tests {
     }
 
     #[test]
-    fn text_align_handles_center_and_right_and_unknown() {
+    fn text_align_handles_justify_center_and_right_and_unknown() {
         let mut style = CssStyle::browser_default();
+        style.apply_typography_property("text-align", "justify");
+        assert_eq!(style.text_align, CssTextAlign::Justify);
         style.apply_typography_property("text-align", "end");
         assert_eq!(style.text_align, CssTextAlign::End);
         style.apply_typography_property("text-align", "left");

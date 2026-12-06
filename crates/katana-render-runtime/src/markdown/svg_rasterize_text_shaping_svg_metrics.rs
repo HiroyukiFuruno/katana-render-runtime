@@ -62,7 +62,8 @@ fn metrics_for_svg_font_runs(
     font: FontShape,
 ) -> Option<SvgTextRunMetrics> {
     let database = html_font_db_for_measured_text(family, text, font.weight, font.italic);
-    let base = matching_font_face(&database, family, font.weight, font.italic)?;
+    let base = matching_font_face(&database, family, font.weight, font.italic)
+        .or_else(|| matching_font_face(&database, "sans-serif", font.weight, font.italic))?;
     let mut result = empty_svg_text_metrics(f32::NEG_INFINITY, f32::NEG_INFINITY);
     let includes_primary =
         accumulate_svg_font_run_metrics(&database, base, family, text, font, &mut result)?;

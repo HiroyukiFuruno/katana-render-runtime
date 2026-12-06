@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { brotliDecompressSync } from "node:zlib";
 import { RuntimeAssetCatalog, RuntimeAssetPaths } from "./runtime-asset-common";
 import {
+  buildDrawioAristaResourceArchive,
   buildDrawioResourceArchive,
   buildZenumlRuntimeAssetArchive,
   compressRuntimePackageAsset,
@@ -14,6 +15,19 @@ import {
   parseCompressionOptions,
   syncDrawioLicenseFromVendor,
 } from "./runtime-package-asset-compressor";
+
+test("Arista archive rejects an empty inventory and preserves lossless PNG pixels", async () => {
+  await expect(buildDrawioAristaResourceArchive([])).rejects.toThrow("archive is empty");
+  const source = Buffer.from(
+    '<svg><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AAAAAAAABQABZHiVOAAAAABJRU5ErkJggg=="/></svg>',
+  );
+  const path = "drawio-libs/libs/arista/example.svg";
+  const archive = await buildDrawioAristaResourceArchive([{ path, bytes: source }]);
+  const output = brotliDecompressSync(archive.compressedBytes).toString("utf8");
+  expect(output).toContain("data:image/webp;base64,");
+  expect(archive.indexSource).toContain(`("${path}", 0, ${Buffer.byteLength(output)})`);
+  expect(source.toString()).toContain("data:image/png;base64,");
+});
 
 const temporaryRoots: string[] = [];
 
@@ -174,7 +188,7 @@ test("Draw.io stencil resources は旧flatten順を維持しdirect・basic・nes
   ]);
 });
 
-test("generated Rust path inventory reuses resource group naming and excludes non-archive roots", () => {
+test("generated Rust path inventory includes the separate Arista archive and excludes unrelated libraries", () => {
   const root = temporaryRoot();
   const resourceRoot = path.join(
     root,
@@ -186,10 +200,12 @@ test("generated Rust path inventory reuses resource group naming and excludes no
     "stencils/aws4.xml",
     "stencils/archimate/archimate.xml",
     "drawio-libs/ignored.js",
+    "drawio-libs/libs/arista/one.svg",
     "drawio-resource-manifest.json",
   ]);
 
   expect(generatedRuntimeRustAssetPaths(root)).toEqual([
+    "crates/katana-render-runtime-assets/src/drawio_arista_resources_index.rs",
     "crates/katana-render-runtime/src/markdown/drawio_renderer/generated/drawio-resources-icons-index.rs",
     "crates/katana-render-runtime/src/markdown/drawio_renderer/generated/drawio-resources-index.rs",
     "crates/katana-render-runtime/src/markdown/drawio_renderer/generated/drawio-resources-stencils-archimate-index.rs",
@@ -197,6 +213,7 @@ test("generated Rust path inventory reuses resource group naming and excludes no
     "crates/katana-render-runtime/src/markdown/generated/zenuml-runtime-assets-index.rs",
   ]);
   expect(generatedRuntimeRustAssetInputPaths(root)).toEqual([
+    "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources/drawio-libs/libs/arista/one.svg",
     "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources/icons/one.svg",
     "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources/icons/two.svg",
     "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources/stencils/archimate/archimate.xml",

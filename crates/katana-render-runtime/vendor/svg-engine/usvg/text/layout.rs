@@ -156,6 +156,8 @@ pub struct Span {
     pub paint_order: PaintOrder,
     /// The font size of the span.
     pub font_size: NonZeroPositiveF32,
+    /// Authored font slant (needed for synthetic italic on a fallback face).
+    pub font_style: crate::svg_engine::usvg::FontStyle,
     /// Font variation settings for variable fonts.
     pub variations: Vec<crate::svg_engine::usvg::FontVariation>,
     /// Font optical sizing mode.
@@ -481,6 +483,7 @@ fn make_layout_span(
         stroke: span.stroke.clone(),
         paint_order: span.paint_order,
         font_size: span.font_size,
+        font_style: span.font.style,
         variations: span.font.variations.clone(),
         font_optical_sizing: span.font_optical_sizing,
         visible: span.visible,
