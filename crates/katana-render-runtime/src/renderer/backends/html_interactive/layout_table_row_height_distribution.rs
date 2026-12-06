@@ -121,4 +121,12 @@ mod tests {
         distribute_explicit_table_height(&mut empty, &style, true);
         assert!(empty.is_empty());
     }
+
+    #[test]
+    fn automatic_table_height_leaves_row_tracks_unchanged() {
+        let style = CssStyle::browser_default();
+        let mut heights = [12.0, 18.0];
+        distribute_explicit_table_height(&mut heights, &style, true);
+        assert_eq!(heights, [12.0, 18.0]);
+    }
 }

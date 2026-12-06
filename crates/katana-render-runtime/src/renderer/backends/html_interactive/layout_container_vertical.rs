@@ -126,3 +126,34 @@ fn vertical_geometry(
     style.box_sizing = super::super::style::CssBoxSizing::ContentBox;
     container_geometry(layout.x, layout.y, layout.width, &style)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{HtmlLayoutRenderer, LayoutContext};
+    use crate::renderer::backends::html_browser::HtmlBrowserViewport;
+    use crate::renderer::backends::html_interactive::style::CssStyle;
+    use crate::renderer::backends::html_interactive::types::DetailsContext;
+    use std::collections::HashMap;
+
+    #[test]
+    fn vertical_child_limit_is_bounded_by_the_active_parent_scope() {
+        let viewport = HtmlBrowserViewport {
+            width: 320,
+            height: 240,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        renderer.vertical_inline_limit = Some(80.0);
+        let style = CssStyle::from_element(
+            "div",
+            &[(
+                "style".into(),
+                "writing-mode:vertical-rl;height:120px".into(),
+            )],
+            &CssStyle::browser_default(),
+        );
+        let layout = LayoutContext::new(0.0, 0.0, 200.0, &style, DetailsContext::NONE);
+
+        assert_eq!(renderer.vertical_child_inline_limit(layout), Some(80.0));
+    }
+}

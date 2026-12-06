@@ -128,4 +128,24 @@ mod tests {
         ];
         assert!(vertical_plan_width(&nodes, &style).is_some_and(|width| width > 0.0));
     }
+
+    #[test]
+    fn vertical_plan_rejects_a_wrapper_with_non_plain_opacity() {
+        let style = CssStyle::from_element(
+            "div",
+            &[(
+                "style".into(),
+                "writing-mode:vertical-rl;height:100px".into(),
+            )],
+            &CssStyle::browser_default(),
+        );
+        let nodes = [HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "span".into(),
+            attributes: vec![("style".into(), "opacity:0.5".into())],
+            children: vec![HtmlDocumentNode::Text("content".into())],
+        }];
+
+        assert_eq!(vertical_plan_width(&nodes, &style), None);
+    }
 }
