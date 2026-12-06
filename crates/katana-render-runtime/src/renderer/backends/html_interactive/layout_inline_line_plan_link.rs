@@ -48,3 +48,17 @@ fn plain_link_box(style: &CssStyle) -> bool {
         .iter()
         .all(|value| *value == 0.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CssStyle, HtmlDocumentNode, plain_link_width};
+
+    #[test]
+    fn plain_link_measurement_rejects_text_without_an_element() {
+        let node = HtmlDocumentNode::Text("not a link".to_owned());
+        assert_eq!(
+            plain_link_width(&node, &CssStyle::browser_default(), 200.0),
+            None
+        );
+    }
+}

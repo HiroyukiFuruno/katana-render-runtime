@@ -48,7 +48,8 @@ fn svg_files(input: &Path) -> anyhow::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn svg_directory_inventory_reports_a_missing_directory() -> Result<(), Box<dyn std::error::Error>> {
+    fn svg_directory_inventory_reports_a_missing_directory()
+    -> Result<(), Box<dyn std::error::Error>> {
         let fixture = tempfile::tempdir()?;
         let error = super::svg_files(&fixture.path().join("missing-directory"))
             .err()
