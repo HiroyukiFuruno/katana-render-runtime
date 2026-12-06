@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn label_dimensions_reject_invalid_and_non_finite_values() -> Result<(), String> {
-        for width in ["bad", "NaN", "0", "-1", "1e20"] {
+        for width in ["bad", "bad%", "NaN", "0", "-1", "1e20"] {
             let xml = format!("<foreignObject width='{width}' height='10'/>");
             let document = roxmltree::Document::parse(&xml).map_err(|error| error.to_string())?;
             assert!(
@@ -116,6 +116,7 @@ mod tests {
         assert!(geometry.viewport.validate().is_ok());
         for attributes in [
             "x='bad' height='10'",
+            "x='bad%' height='10'",
             "y='bad' height='10'",
             "height='-1'",
             "height='NaN'",
