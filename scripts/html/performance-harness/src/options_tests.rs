@@ -107,6 +107,25 @@ fn parse_error(
 }
 
 #[test]
+fn parse_options_accepts_catalog_plan_with_matching_viewport(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let parsed = parse_catalog_plan(crate::test_support::TestSupport::catalog_test_plan(), false)?;
+    let OperationPlan::Catalog(plan) = parsed.operation_plan else {
+        return Err("catalog operation was decoded as legacy".into());
+    };
+    assert_eq!(plan.condition_id, "async/expected-state/1280x900@1");
+    assert_eq!(plan.operation_kind, "script-await-timer-microtask");
+    assert_eq!(
+        (plan.viewport.width, plan.viewport.height),
+        (parsed.width, parsed.height)
+    );
+    assert_eq!(plan.viewport.scale, parsed.scale);
+    assert_eq!(parsed.input, PathBuf::from("input.html"));
+    assert_eq!(parsed.output, PathBuf::from("result.json"));
+    Ok(())
+}
+
+#[test]
 fn parse_options_rejects_missing_required_paths() -> Result<(), Box<dyn std::error::Error>> {
     for (arguments, expected) in [
         (vec![], "input HTML is required"),
