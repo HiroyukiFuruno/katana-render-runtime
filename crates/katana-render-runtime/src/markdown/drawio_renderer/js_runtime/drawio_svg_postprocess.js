@@ -755,14 +755,6 @@ function katanaDrawioNodeFontSize(node) {
   return katanaDrawioCssPixels(node?.getAttribute?.("font-size"));
 }
 
-function katanaDrawioNodeAttributes(node) {
-  return new Map(
-    ["x", "y"]
-      .map((name) => [name, node?.getAttribute?.(name) ?? ""])
-      .filter((entry) => entry[1] !== ""),
-  );
-}
-
 function katanaInstallDrawioPageBackground(svg) {
   const box = katanaDrawioSvgBox(svg);
   const color = katanaDrawioPageBackgroundColor(svg);
