@@ -3,6 +3,43 @@ use crate::commands::DiagramAction;
 use katana_render_runtime::DiagramKind;
 
 #[test]
+fn png_encoder_rejects_invalid_raster_dimensions_and_pixel_buffer()
+-> Result<(), Box<dyn std::error::Error>> {
+    use katana_render_runtime::markdown::svg_rasterize::RasterizedSvg;
+
+    for (width, expected) in [
+        (0, "invalid raster dimensions"),
+        (1, "invalid raster pixel buffer"),
+    ] {
+        let raster = RasterizedSvg {
+            width,
+            height: 1,
+            display_width: width as f32,
+            display_height: 1.0,
+            rgba: Vec::new(),
+        };
+        let error = super::rasterize::encode_raster_png(raster)
+            .err()
+            .ok_or("invalid raster was accepted")?;
+        assert_eq!(error.to_string(), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn png_writer_propagates_real_io_failure_without_replacing_existing_bytes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let fixture = InputFixture::new("existing.png", "keep")?;
+    let mut file = std::fs::File::open(&fixture.input)?;
+    let error = super::rasterize::write_png_bytes(&mut file, &fixture.input, b"png")
+        .err()
+        .ok_or("read-only file accepted a write")?;
+    assert!(error.to_string().contains("failed to write PNG"));
+    assert_eq!(std::fs::read(&fixture.input)?, b"keep");
+    Ok(())
+}
+
+#[test]
 fn rasterize_writes_exact_rgba_png() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = InputFixture::new(
         "input.svg",

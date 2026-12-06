@@ -43,8 +43,8 @@ impl DrawioResourceArchive {
         if !index_is_selected(index, selector) {
             return Ok(());
         }
-        let archive = validate_resource_archive(
-            RuntimeAssetArchive::brotli(DRAWIO_ARISTA_RESOURCE_ARCHIVE)?,
+        let archive = decode_resource_archive(
+            DRAWIO_ARISTA_RESOURCE_ARCHIVE,
             katana_render_runtime_assets::DRAWIO_ARISTA_RESOURCES_UNCOMPRESSED_LENGTH,
         )?;
         Self::collect_index(&archive, index, selector, resources)
@@ -73,11 +73,12 @@ impl DrawioResourceArchive {
             group.compressed_start,
             group.compressed_length,
         )?;
-        validate_resource_archive(
-            RuntimeAssetArchive::brotli(compressed)?,
-            group.uncompressed_length,
-        )
+        decode_resource_archive(compressed, group.uncompressed_length)
     }
+}
+
+fn decode_resource_archive(compressed: &[u8], expected_length: usize) -> Result<Vec<u8>, String> {
+    validate_resource_archive(RuntimeAssetArchive::brotli(compressed)?, expected_length)
 }
 
 #[cfg(test)]

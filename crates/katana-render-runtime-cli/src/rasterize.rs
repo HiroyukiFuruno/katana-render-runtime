@@ -1,5 +1,5 @@
 use anyhow::Context;
-use katana_render_runtime::markdown::svg_rasterize::SvgRasterizeOps;
+use katana_render_runtime::markdown::svg_rasterize::{RasterizedSvg, SvgRasterizeOps};
 use std::path::{Path, PathBuf};
 use tiny_skia::{IntSize, Pixmap};
 
@@ -60,17 +60,28 @@ fn rasterize_file(input: &Path, output: &Path) -> anyhow::Result<()> {
         .with_context(|| format!("failed to read SVG {}", input.display()))?;
     let raster = SvgRasterizeOps::rasterize_svg(&svg, 1.0)
         .map_err(|error| anyhow::anyhow!("failed to rasterize SVG {}: {error}", input.display()))?;
-    let size =
-        IntSize::from_wh(raster.width, raster.height).context("invalid raster dimensions")?;
-    /* WHY: KRRの描画結果はpremultiplied RGBA。PNGはstraight alphaを要求する。 */
-    let pixmap = Pixmap::from_vec(raster.rgba, size).context("invalid raster pixel buffer")?;
-    let png = pixmap.encode_png()?;
+    let png = encode_raster_png(raster)?;
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(output)
         .with_context(|| format!("failed to create PNG {}", output.display()))?;
-    std::io::Write::write_all(&mut file, &png)
-        .with_context(|| format!("failed to write PNG {}", output.display()))?;
-    Ok(())
+    write_png_bytes(&mut file, output, &png)
+}
+
+pub(super) fn encode_raster_png(raster: RasterizedSvg) -> anyhow::Result<Vec<u8>> {
+    let size =
+        IntSize::from_wh(raster.width, raster.height).context("invalid raster dimensions")?;
+    /* WHY: KRRの描画結果はpremultiplied RGBA。PNGはstraight alphaを要求する。 */
+    let pixmap = Pixmap::from_vec(raster.rgba, size).context("invalid raster pixel buffer")?;
+    Ok(pixmap.encode_png()?)
+}
+
+pub(super) fn write_png_bytes(
+    file: &mut std::fs::File,
+    output: &Path,
+    png: &[u8],
+) -> anyhow::Result<()> {
+    std::io::Write::write_all(file, png)
+        .with_context(|| format!("failed to write PNG {}", output.display()))
 }
