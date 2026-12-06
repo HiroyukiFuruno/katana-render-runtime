@@ -43,7 +43,7 @@ pub(in crate::markdown::svg_rasterize) fn additional_text(
     if !super::svg_namespace(root) || super::in_ambiguous_context(root) || root_dy(root)? != 0.0 {
         return None;
     }
-    let source_text = super::inventory::source_text(root)?;
+    let source_text = super::inventory::source_text(root);
     if source_text.trim().is_empty() {
         return None;
     }
@@ -93,7 +93,7 @@ fn line_chunk(
         None
     };
     Some(ChunkProof {
-        text: super::inventory::source_text(child)?,
+        text: super::inventory::source_text(child),
         x: Some(x),
         y,
         dy,

@@ -26,25 +26,48 @@ fn records_public_recursive_in_isolated_font_options() -> ProbeResult<()> {
     let output = required_path("KRR_RECURSIVE_PROBE_JSON_PATH")?;
     let bytes = std::fs::read(&input)?;
     assert_eq!(super::sha256(&bytes), SFNT_SHA, "unexpected SFNT input");
-    let rows = [
+    let cases = [
         ("動物", 700),
         ("+int 年齢", 400),
         ("Animal", 700),
         ("+int age", 400),
-    ]
-    .into_iter()
-    .map(|(text, weight)| observe(text, weight, &bytes))
-    .collect::<ProbeResult<Vec<_>>>()?;
-    let record = json!({"schema":"isolated-public-recursive-probe-r1", "rows":rows,
-        "sfnt_sha256":SFNT_SHA, "coordinate_domain":"identity local SVG user units",
-        "browser_actual_glyph_face_known":false, "production_font_database_modified":false,
-        "fast_width_path_tested":false, "score_accepted":false});
-    super::write_fresh(&output, &serde_json::to_vec_pretty(&record)?)?;
+    ];
+    record_recursive_rows(&cases, &bytes, &output)?;
     assert_eq!(
         super::sha256(&std::fs::read(input)?),
         SFNT_SHA,
         "SFNT input changed"
     );
+    Ok(())
+}
+
+fn record_recursive_rows(
+    cases: &[(&str, u16)],
+    bytes: &[u8],
+    output: &std::path::Path,
+) -> ProbeResult<()> {
+    let rows = cases
+        .iter()
+        .copied()
+        .map(|(text, weight)| observe(text, weight, bytes))
+        .collect::<ProbeResult<Vec<_>>>()?;
+    let record = json!({"schema":"isolated-public-recursive-probe-r1", "rows":rows,
+        "sfnt_sha256":SFNT_SHA, "coordinate_domain":"identity local SVG user units",
+        "browser_actual_glyph_face_known":false, "production_font_database_modified":false,
+        "fast_width_path_tested":false, "score_accepted":false});
+    super::write_fresh(output, &serde_json::to_vec_pretty(&record)?)?;
+    Ok(())
+}
+
+#[test]
+fn recursive_probe_rejects_unmeasurable_text_without_publishing_partial_rows() -> ProbeResult<()> {
+    let bytes =
+        include_bytes!("../../assets/test-fixtures/font-probes/recursive-latin-crsv-normal.ttf");
+    let directory = tempfile::tempdir()?;
+    let output = directory.path().join("probe.json");
+    let result = record_recursive_rows(&[("Animal", 700), ("", 400)], bytes, &output);
+    assert!(result.is_err_and(|error| error.to_string().contains("text node missing")));
+    assert!(!output.exists());
     Ok(())
 }
 

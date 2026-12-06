@@ -154,6 +154,7 @@ fn component_transfer_ignores_non_function_children() -> Result<(), String> {
 #[rstest]
 #[case::single("0.125", 0.125, 0.125)]
 #[case::paired("0.125 0.25", 0.125, 0.25)]
+#[case::too_many_values("0.125 0.25 0.5", 0.0, 0.0)]
 fn turbulence_frequency_preserves_one_or_two_svg_values(
     #[case] frequency: &str,
     #[case] expected_x: f32,

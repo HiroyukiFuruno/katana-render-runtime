@@ -106,6 +106,17 @@ fn missing_svg_family_uses_generic_sans_only_after_requested_resolution() {
 }
 
 #[test]
+fn empty_svg_font_family_uses_generic_sans_after_no_requested_face() {
+    let database = html_font_db_for_measured_text("", "DB3", 400, false);
+    assert!(matching_font_face(&database, "", 400, false).is_none());
+    assert!(matching_font_face(&database, "sans-serif", 400, false).is_some());
+    assert!(
+        super::shaped_svg_text_metrics("DB3", "", 16.0, 400, false)
+            .is_some_and(|metrics| metrics.advance > 0.0)
+    );
+}
+
+#[test]
 fn svg_metric_family_list_preserves_known_second_family() {
     let database =
         html_font_db_for_measured_text("Missing SVG Family, Noto Sans", "DB3", 400, false);

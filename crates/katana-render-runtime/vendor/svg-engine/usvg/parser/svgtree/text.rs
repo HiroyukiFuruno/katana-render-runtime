@@ -301,7 +301,8 @@ fn collect_text_nodes(parent: SvgNode, depth: usize, nodes: &mut Vec<(NodeId, us
     for child in parent.children() {
         if child.is_text() {
             nodes.push((child.id, depth));
-        } else if child.is_element() {
+        } else {
+            // 要素の子にRootノードは現れない。
             collect_text_nodes(child, depth + 1, nodes);
         }
     }

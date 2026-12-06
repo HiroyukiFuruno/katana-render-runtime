@@ -1,5 +1,5 @@
 use super::{FIRST_TEXT, FONT_BYTES, key, with_file_database, with_width};
-use resvg::usvg::fontdb::{Database, ID};
+use resvg::usvg::fontdb::{Database, ID, Source};
 use std::{path::Path, sync::Arc};
 
 #[test]
@@ -42,6 +42,43 @@ fn changed_font_source_rejects_metrics_then_recovers() -> Result<(), String> {
         });
         result?;
     }
+    Ok(())
+}
+
+#[test]
+fn shared_font_bytes_render_without_caching_when_file_identity_is_unavailable() -> Result<(), String>
+{
+    let mut result = Ok(());
+    with_file_database(|database, face, path| {
+        result = check_shared_bytes_without_file(database, face, path);
+    });
+    result
+}
+
+fn check_shared_bytes_without_file(
+    database: &Arc<Database>,
+    face: ID,
+    path: &Path,
+) -> Result<(), String> {
+    let mut prototype = database.face(face).cloned().ok_or("fixture face missing")?;
+    prototype.source = Source::SharedFile(path.to_path_buf(), Arc::new(FONT_BYTES.to_vec()));
+    let mut shared = Database::new();
+    let face = shared.push_face_info(prototype);
+    let shared = Arc::new(shared);
+    std::fs::remove_file(path).map_err(|error| error.to_string())?;
+    let generation = super::super::font_source_generation(&shared, face);
+    assert!(!generation.reusable());
+    let metrics = super::super::cached_svg_run(&shared, face, FIRST_TEXT, super::font());
+    assert!(metrics.is_some_and(|metrics| metrics.advance.is_finite() && metrics.advance > 0.0));
+    assert!(
+        super::super::cached_shaped_run_record_for_generation(
+            &shared,
+            &key(face, FIRST_TEXT),
+            &generation
+        )
+        .is_none()
+    );
+    std::fs::write(path, FONT_BYTES).map_err(|error| error.to_string())?;
     Ok(())
 }
 

@@ -9,6 +9,11 @@ use rstest::rstest;
 #[case::leading_outer_space(" A<tspan>B</tspan>", "AB")]
 #[case::trailing_nested_space("A<tspan>B </tspan>", "AB")]
 #[case::adjacent_default_spaces("<tspan>A </tspan><tspan> B</tspan>", "A B")]
+#[case::trailing_empty_nested_span("A <tspan> </tspan>", "A")]
+#[case::adjacent_preserved_spaces(
+    "<tspan xml:space='preserve'>A </tspan><tspan xml:space='preserve'> B</tspan>",
+    "A  B"
+)]
 #[case::preserved_space_at_span_boundary(
     "<tspan xml:space='preserve'>A </tspan><tspan> B</tspan>",
     "A B"

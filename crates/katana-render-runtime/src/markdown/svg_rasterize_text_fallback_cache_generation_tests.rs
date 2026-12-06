@@ -124,6 +124,10 @@ fn removing_a_cached_face_does_not_remove_another_database() -> Result<(), Strin
     let mut entries = Vec::new();
     insert_html_face(&mut entries, &database, key, selection.clone());
     insert_html_face(&mut entries, &other, key, selection);
+    let absent = Arc::new(usvg::fontdb::Database::new());
+    remove_html_face(&mut entries, &absent, key);
+    assert!(lookup_html_face(&mut entries, &database, key).is_some());
+    assert!(lookup_html_face(&mut entries, &other, key).is_some());
     remove_html_face(&mut entries, &database, key);
     assert!(lookup_html_face(&mut entries, &database, key).is_none());
     assert!(lookup_html_face(&mut entries, &other, key).is_some());

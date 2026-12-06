@@ -83,6 +83,9 @@ parse-write-parse後のモデル・描画が同じであることをKRR側回帰
 `feMorphology` は未指定・両軸ゼロ・負の半径で入力を維持し、片軸ゼロでは他方の軸だけを処理する。
 独立Chromiumの属性/CSS計算値とフィルター画素比較に基づく修正で、参照画像は変更しない。
 
+SVG text要素の部分木にはRootノードが含まれないため、Element以外をTextとして扱う。
+filter URLの変換は有効なFilterまたはエラーだけを返し、未生成の成功値を表さない。
+
 ## 更新方法
 
 1. 更新対象の元commitと、KRRで使うfeature集合・依存版を先に確定する。

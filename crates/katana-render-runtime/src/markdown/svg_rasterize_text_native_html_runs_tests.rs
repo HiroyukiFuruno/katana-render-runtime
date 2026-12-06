@@ -16,6 +16,29 @@ fn native_script_fallback_includes_non_cjk_complex_scripts() {
 }
 
 #[test]
+fn italic_system_ui_text_keeps_the_existing_non_native_shaping_path() -> Result<(), String> {
+    let style = super::HtmlFontStyle {
+        family: "system-ui",
+        size: FONT_SIZE,
+        weight: 400,
+        italic: true,
+        language: Some("ja"),
+    };
+    let text = "装";
+    let database =
+        super::html_font_db_for_measured_text(style.family, text, style.weight, style.italic);
+    let base = super::matching_font_face(&database, style.family, style.weight, style.italic)
+        .ok_or("system UI face missing")?;
+    assert!(
+        database
+            .face(base)
+            .is_some_and(super::font::is_system_ui_primary)
+    );
+    assert!(RunPlan::build(text, style).is_none());
+    Ok(())
+}
+
+#[test]
 fn unsupported_native_fallback_keeps_the_existing_cjk_run_and_memoizes_the_miss() {
     let database = Database::new();
     let old_id = ID::dummy();

@@ -106,6 +106,58 @@ fn full_entry_budget_rejects_new_keys() {
 }
 
 #[test]
+fn direct_database_admission_preserves_existing_partitions_at_capacity() {
+    let databases: Vec<_> = (0..=entries::MAX_DATABASES).map(|_| database()).collect();
+    with_memo(|| {
+        for database in &databases {
+            entries::add_database(database);
+        }
+        let key = entries::selector_key('x', &[]);
+        let bytes = entries::key_bytes(&key);
+        assert!(matches!(
+            entries::cached_lookup(&databases[0], &key, bytes),
+            entries::CachedLookup::Miss
+        ));
+        assert!(matches!(
+            entries::cached_lookup(&databases[entries::MAX_DATABASES], &key, bytes),
+            entries::CachedLookup::Bypass
+        ));
+    });
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn physical_face_admission_preserves_existing_entries_at_capacity() -> Result<(), String> {
+    let source = database();
+    let prototype = source
+        .faces()
+        .next()
+        .cloned()
+        .ok_or("fixture face missing")?;
+    let mut database = Database::new();
+    let ids: Vec<_> = (0..=entries::MAX_ENTRIES)
+        .map(|_| database.push_face_info(prototype.clone()))
+        .collect();
+    let database = Arc::new(database);
+    let generation = super::super::font::font_source_generation(&database, ids[0]);
+    with_memo(|| {
+        entries::add_database(&database);
+        for id in &ids {
+            entries::physical_face_store(&database, *id, generation.clone(), true);
+        }
+        assert_eq!(
+            entries::physical_face_lookup(&database, ids[0], &generation),
+            Some(true)
+        );
+        assert_eq!(
+            entries::physical_face_lookup(&database, ids[entries::MAX_ENTRIES], &generation),
+            None
+        );
+    });
+    Ok(())
+}
+
+#[test]
 fn styled_keys_distinguish_requested_weight_style_and_stretch() -> Result<(), String> {
     let database = database();
     let tree = styled_fixture(&database)?;

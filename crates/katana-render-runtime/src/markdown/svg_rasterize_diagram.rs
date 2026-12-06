@@ -137,6 +137,8 @@ mod tests {
         assert!(embedded_drawio_text_markup(&wrap("other", &nested_role)).is_none());
         let raster = r#"<image href="data:image/png;base64,YQ==" data-hint="data:image/svg+xml"/>"#;
         assert!(embedded_drawio_text_markup(&wrap("drawio", raster)).is_none());
+        let missing_href = r#"<image data-hint="data:image/svg+xml"/>"#;
+        assert!(embedded_drawio_text_markup(&wrap("drawio", missing_href)).is_none());
         assert!(
             embedded_drawio_text_markup(
                 "<svg aria-roledescription=\"drawio\"><image href=\"data:image/svg+xml"

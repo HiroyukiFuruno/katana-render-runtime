@@ -34,9 +34,10 @@ fn embedded_background(data: &[u8]) -> Option<Vec<u8>> {
     } else {
         let range = root.range();
         if svg[range.clone()].ends_with("/>") {
-            let name = svg[range.start + 1..range.end]
-                .split(|c: char| c.is_ascii_whitespace() || c == '/' || c == '>')
-                .next()?;
+            let name: String = svg[range.start + 1..range.end]
+                .chars()
+                .take_while(|c| !c.is_ascii_whitespace() && *c != '/' && *c != '>')
+                .collect();
             output.replace_range(range.end - 2..range.end, &format!(">{rect}</{name}>"));
         } else {
             let closing = svg[range.clone()].rfind("</")?;

@@ -1,8 +1,37 @@
-use super::{MAPPED_FONT_SESSION_BYTES, map_source, observe_path_stamp};
+use super::{
+    ActualCoreTextFace, MAPPED_FONT_SESSION_BYTES, map_source, observe_path_stamp,
+    verified_database,
+};
 use crate::markdown::svg_rasterize::text_shaping::harfrust::eligible_immutable_system_path;
 use std::{error::Error, path::Path};
 
 const SYSTEM_FONT: &str = "/System/Library/Fonts/Helvetica.ttc";
+
+#[test]
+fn verified_database_rejects_a_face_index_missing_from_the_actual_font()
+-> Result<(), Box<dyn Error>> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("font.ttf");
+    std::fs::write(
+        &path,
+        crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES,
+    )?;
+    let path = path.canonicalize()?;
+    let stamp = observe_path_stamp(&path).map_err(|()| "font stamp missing")?;
+    let mut actual = ActualCoreTextFace {
+        canonical_path: path,
+        face_index: 0,
+        post_script_name: "ProbeFace".to_owned(),
+    };
+    let (database, id) = verified_database(&actual, &stamp, None).ok_or("actual face missing")?;
+    assert_eq!(
+        database.face(id).map(|face| face.post_script_name.as_str()),
+        Some("ProbeFace")
+    );
+    actual.face_index = u32::MAX;
+    assert!(verified_database(&actual, &stamp, None).is_none());
+    Ok(())
+}
 
 #[test]
 fn native_source_mapping_requires_an_eligible_system_font_within_budget()

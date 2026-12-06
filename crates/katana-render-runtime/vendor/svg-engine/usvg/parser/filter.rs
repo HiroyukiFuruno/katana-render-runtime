@@ -161,10 +161,8 @@ fn append_filter_url(
     url: &str,
 ) -> bool {
     if let Some(link) = node.document().element_by_id(url) {
-        if let Ok(res) = convert_url(link, state, object_bbox, cache) {
-            if let Some(f) = res {
-                filters.push(f);
-            }
+        if let Ok(filter) = convert_url(link, state, object_bbox, cache) {
+            filters.push(filter);
             return true;
         }
     }
@@ -176,13 +174,13 @@ fn convert_url(
     state: &converter::State,
     object_bbox: Option<NonZeroRect>,
     cache: &mut converter::Cache,
-) -> Result<Option<Arc<Filter>>, ()> {
+) -> Result<Arc<Filter>, ()> {
     let units = convert_units(node, AId::FilterUnits, Units::ObjectBoundingBox);
     let primitive_units = convert_units(node, AId::PrimitiveUnits, Units::UserSpaceOnUse);
 
     let cacheable = units == Units::UserSpaceOnUse && primitive_units == Units::UserSpaceOnUse;
     if let Some(filter) = cached_filter(node, cacheable, cache) {
-        return Ok(Some(filter));
+        return Ok(filter);
     }
 
     let rect = resolve_filter_region(node, units, state, object_bbox)?;
@@ -262,7 +260,7 @@ fn cache_converted_filter(
     primitives: Vec<Primitive>,
     cacheable: bool,
     cache: &mut converter::Cache,
-) -> Result<Option<Arc<Filter>>, ()> {
+) -> Result<Arc<Filter>, ()> {
     let mut id = NonEmptyString::new(node.element_id().to_string()).ok_or(())?;
     // Generate ID only when we're parsing `objectBoundingBox` filter for the second time.
     if !cacheable && cache.filters.contains_key(id.get()) {
@@ -278,7 +276,7 @@ fn cache_converted_filter(
 
     cache.filters.insert(id_copy, filter.clone());
 
-    Ok(Some(filter))
+    Ok(filter)
 }
 
 fn find_filter_with_primitives<'a>(node: SvgNode<'a, 'a>) -> Option<SvgNode<'a, 'a>> {
