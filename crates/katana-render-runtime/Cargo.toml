@@ -89,7 +89,7 @@ unicode-script = "0.5"
 unicode-vo = "0.1"
 xmlwriter = "0.1"
 zune-jpeg = "0.5.15"
-skrifa = "^0.49"
+skrifa = "^0.50"
 log = "0.4"
 rustybuzz = { workspace = true }
 harfrust = { workspace = true }
