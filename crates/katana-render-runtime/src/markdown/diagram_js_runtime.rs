@@ -73,17 +73,17 @@ pub(crate) struct DiagramV8Runtime;
 
 impl DiagramV8Runtime {
     #[cfg(test)]
-    pub(crate) fn with_empty_try_catch(
+    pub(crate) fn with_empty_try_catch<R>(
         assert_empty: impl for<'pin, 'scope, 'object, 'isolate> FnOnce(
             &mut DiagramTryCatchScope<'pin, 'scope, 'object, 'isolate>,
-        ),
-    ) {
+        ) -> R,
+    ) -> R {
         let mut isolate = v8::Isolate::new(Default::default());
         v8::scope!(let handle_scope, &mut isolate);
         let context = v8::Context::new(handle_scope, Default::default());
         let context_scope = &mut v8::ContextScope::new(handle_scope, context);
         v8::tc_scope!(let scope, &mut **context_scope);
-        assert_empty(scope);
+        assert_empty(scope)
     }
 
     pub(crate) fn render(scripts: &[DiagramRuntimeScript<'_>]) -> Result<String, String> {

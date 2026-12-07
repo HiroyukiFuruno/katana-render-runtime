@@ -1,6 +1,37 @@
 use super::{DiagramV8Runtime, metric_fixture, set_svg_metric_properties};
 use crate::v8_script::ScriptCompiler;
 
+#[test]
+fn rejected_metric_dictionary_throws_and_cannot_be_returned() -> Result<(), String> {
+    DiagramV8Runtime::ensure_initialized();
+    DiagramV8Runtime::with_empty_try_catch(|scope| {
+        let callback = v8::Function::new(scope, rejected_metric_dictionary_callback)
+            .ok_or("metric callback allocation failed")?;
+        let receiver = v8::Object::new(scope);
+        assert!(callback.call(scope, receiver.into(), &[]).is_none());
+        assert!(scope.exception().is_some_and(|error| {
+            error
+                .to_rust_string_lossy(scope)
+                .contains("SVG font metric result allocation failed")
+        }));
+        Ok(())
+    })
+}
+
+fn rejected_metric_dictionary_callback(
+    scope: &mut v8::PinScope,
+    _args: v8::FunctionCallbackArguments,
+    mut result: v8::ReturnValue<v8::Value>,
+) {
+    let object = v8::Object::new(scope);
+    assert_eq!(
+        object.set_integrity_level(scope, v8::IntegrityLevel::Frozen),
+        Some(true)
+    );
+    let written = set_svg_metric_properties(scope, object, metric_fixture(true));
+    super::super::super::return_completed_bridge_object(scope, &mut result, object, written);
+}
+
 #[rstest::rstest]
 #[case::ink_bounds("inkTop")]
 #[case::layout_ascent("layoutAscent")]
