@@ -1,11 +1,15 @@
 use std::{path::PathBuf, sync::Arc};
 
+use objc2_core_foundation::CFString;
+use objc2_core_text::CTFont;
 use resvg::usvg::GlyphId;
 
 use super::{
-    MAX_FACES, RegisteredFace, Scope, apply, canonical_system_face, glyph_outline,
+    MAX_FACES, OutlineInstance, RegisteredFace, Scope, apply, canonical_system_face, glyph_outline,
     portable_font_family, register, registered_face, source_path,
 };
+
+const OUTLINE_TEST_POINT_SIZE: f64 = 12.0;
 
 fn system_face() -> Result<resvg::usvg::fontdb::FaceInfo, String> {
     let mut database = resvg::usvg::fontdb::Database::new();
@@ -66,31 +70,66 @@ fn portable_font_family_rejects_an_unknown_alias_with_an_active_registry() -> Re
 
 #[test]
 fn glyph_outline_ignores_an_alias_after_its_native_scope_ends() -> Result<(), String> {
-    let database = Arc::new(crate::markdown::svg_rasterize::font::html_font_db_for_text(
-        "Helvetica",
-        "A",
-    ));
+    let database = crate::markdown::svg_rasterize::font::html_font_db_for_text("Helvetica", "A");
     let face = system_face()?;
     let scope = Scope::enter();
     let alias = register(&face, None).ok_or("system face was not registered")?;
+    let (aliased_database, aliased_id) = aliased_face(&database, &alias)?;
+    assert_no_saved_outline(&aliased_database, aliased_id);
+    let (instance, glyph) = real_outline_instance(&face)?;
+    assert_eq!(register(&face, Some(instance)), Some(alias));
+    let outline = glyph_outline(&aliased_database, aliased_id, glyph, &[])
+        .ok_or("registered native glyph outline missing")?;
+    assert!(!outline.is_empty());
+    drop(scope);
+    assert_eq!(
+        glyph_outline(&aliased_database, aliased_id, glyph, &[]),
+        None
+    );
+    Ok(())
+}
+
+fn aliased_face(
+    database: &Arc<resvg::usvg::fontdb::Database>,
+    alias: &str,
+) -> Result<(Arc<resvg::usvg::fontdb::Database>, resvg::usvg::fontdb::ID), String> {
     let aliased_database = apply(
         &format!("<text font-family=\"&quot;{alias}&quot;\">A</text>"),
-        &database,
+        database,
     );
     let aliased_id = aliased_database
         .faces()
-        .find(|candidate| {
-            candidate
-                .families
-                .iter()
-                .any(|(family, _)| family == &alias)
-        })
+        .find(|candidate| candidate.families.iter().any(|(family, _)| family == alias))
         .map(|candidate| candidate.id)
         .ok_or("registered alias was not added to the database")?;
-    assert_no_saved_outline(&aliased_database, aliased_id);
-    drop(scope);
-    assert_no_saved_outline(&aliased_database, aliased_id);
-    Ok(())
+    Ok((aliased_database, aliased_id))
+}
+
+fn real_outline_instance(
+    face: &resvg::usvg::fontdb::FaceInfo,
+) -> Result<(OutlineInstance, GlyphId), String> {
+    let name = CFString::from_str(&face.post_script_name);
+    /* WHY: CoreText の null transform は文書化された identity 指定。 */
+    let font = unsafe { CTFont::with_name(&name, OUTLINE_TEST_POINT_SIZE, std::ptr::null()) };
+    /* WHY: 有効な font と glyph 名から実書体の識別子・単位を取得する。 */
+    let (postscript, glyph, units) = unsafe {
+        (
+            font.post_script_name(),
+            font.glyph_with_name(&CFString::from_str("A")),
+            font.units_per_em(),
+        )
+    };
+    assert_eq!(postscript.to_string(), face.post_script_name);
+    assert_ne!(glyph, 0);
+    let units_per_em = u16::try_from(units).map_err(|error| error.to_string())?;
+    Ok((
+        OutlineInstance {
+            font,
+            variations: Vec::new(),
+            units_per_em,
+        },
+        GlyphId(u32::from(glyph)),
+    ))
 }
 
 fn assert_no_saved_outline(database: &resvg::usvg::fontdb::Database, id: resvg::usvg::fontdb::ID) {
