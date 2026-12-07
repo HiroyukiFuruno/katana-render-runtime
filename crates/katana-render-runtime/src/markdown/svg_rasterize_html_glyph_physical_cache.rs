@@ -16,7 +16,8 @@ pub(in crate::markdown::svg_rasterize::html_glyph) mod native_ttc;
 const PHYSICAL_FACE_CACHE_BYTES: u64 = 32 * 1024 * 1024;
 const PHYSICAL_FACE_OVERHEAD_BYTES: usize = 4096;
 type PhysicalFaceKey = (String, u32);
-type PhysicalFaceCache = Cache<PhysicalFaceKey, (Option<Typeface>, u32)>;
+type PhysicalFaceValue = (Option<Typeface>, u32);
+type PhysicalFaceCache = Cache<PhysicalFaceKey, PhysicalFaceValue>;
 static PHYSICAL_FACES: OnceLock<PhysicalFaceCache> = OnceLock::new();
 
 fn physical_face_cache() -> &'static PhysicalFaceCache {
@@ -59,26 +60,37 @@ impl HtmlGlyphRasterizer<'_> {
         index: u32,
         source: impl FnOnce() -> (Data, Option<Typeface>),
     ) -> Result<Option<CachedTypeface>, String> {
-        let (typeface, _) = physical_face_cache()
-            .try_get_with((digest, index), || {
-                let (data, native) = source();
-                if let Some(native) = native {
-                    return Ok((Some(native), u32::try_from(data.size()).unwrap_or(u32::MAX)));
-                }
-                let font_mgr = self
-                    .font_mgr
-                    .get_or_init(|| HTML_FONT_MANAGER.with(Clone::clone));
-                let face = physical_font_face::create_physical_typeface(&data, index, font_mgr)?;
-                /* WHY: 元のデータとTTCを再構成した場合の保持分を見積もる。 */
-                let weight = data
-                    .size()
-                    .saturating_mul(2)
-                    .saturating_add(PHYSICAL_FACE_OVERHEAD_BYTES);
-                Ok::<_, String>((face, u32::try_from(weight).unwrap_or(u32::MAX)))
-            })
-            .map_err(|error| error.to_string())?;
-        Ok(typeface.map(CachedTypeface::Skia))
+        let result = physical_face_cache()
+            .try_get_with((digest, index), || self.load_backend_face(index, source()));
+        cached_face_result(result)
     }
+
+    fn load_backend_face(
+        &self,
+        index: u32,
+        (data, native): (Data, Option<Typeface>),
+    ) -> Result<PhysicalFaceValue, String> {
+        if let Some(native) = native {
+            return Ok((Some(native), u32::try_from(data.size()).unwrap_or(u32::MAX)));
+        }
+        let font_mgr = self
+            .font_mgr
+            .get_or_init(|| HTML_FONT_MANAGER.with(Clone::clone));
+        let face = physical_font_face::create_physical_typeface(&data, index, font_mgr)?;
+        /* WHY: 元のデータとTTCを再構成した場合の保持分を見積もる。 */
+        let weight = data
+            .size()
+            .saturating_mul(2)
+            .saturating_add(PHYSICAL_FACE_OVERHEAD_BYTES);
+        Ok((face, u32::try_from(weight).unwrap_or(u32::MAX)))
+    }
+}
+
+fn cached_face_result(
+    result: Result<PhysicalFaceValue, Arc<String>>,
+) -> Result<Option<CachedTypeface>, String> {
+    let (typeface, _) = result.map_err(|error| error.to_string())?;
+    Ok(typeface.map(CachedTypeface::Skia))
 }
 
 #[cfg(test)]
