@@ -2296,6 +2296,25 @@ fn multicolumn_paragraph_boxes_follow_chrome_column_geometry() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn explicit_table_height_is_distributed_across_unconstrained_rows() -> TestResult {
+    let html = r#"<style>
+html, body { margin: 0; }
+table { border-collapse: collapse; width: 200px; height: 100px; }
+td { padding: 0; line-height: 20px; }
+</style>
+<table><tr><td id=first>First</td></tr><tr><td id=second>Second</td></tr><tr><td id=third>Third</td></tr></table>"#;
+    let mut session = start_with_viewport(html, 320, 240)?;
+    let first = element_box_for_id(&mut session, "first")?;
+    let second = element_box_for_id(&mut session, "second")?;
+    let third = element_box_for_id(&mut session, "third")?;
+    assert!((first.width - 200.0).abs() < 0.001);
+    assert!(second.y > first.y);
+    assert!(third.y > second.y);
+    assert!(((first.height + second.height + third.height) - 100.0).abs() < 0.001);
+    Ok(())
+}
+
 fn assert_wide_column_geometry(
     first: &super::super::types::ElementBox,
     second: &super::super::types::ElementBox,

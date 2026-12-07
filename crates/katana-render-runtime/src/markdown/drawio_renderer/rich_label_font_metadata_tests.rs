@@ -14,6 +14,19 @@ fn rejects_malformed_and_untrusted_font_urls() {
 }
 
 #[test]
+fn rejects_font_urls_with_unapproved_authority_or_query_shape() {
+    for url in [
+        "https://fonts.googleapis.com:444/css?family=Architects+Daughter",
+        "https://user@fonts.googleapis.com/css?family=Architects+Daughter",
+        "https://user:password@fonts.googleapis.com/css?family=Architects+Daughter",
+        "https://fonts.googleapis.com/not-css?family=Architects+Daughter",
+        "https://fonts.googleapis.com/css?display=swap&family=Architects+Daughter",
+    ] {
+        assert!(!is_bundled_font_url(url), "{url}");
+    }
+}
+
+#[test]
 fn foreign_object_rejects_other_nodes_and_multiple_wrappers() -> Result<(), String> {
     for xml in [
         "<foreignObject><div/><div/></foreignObject>",
