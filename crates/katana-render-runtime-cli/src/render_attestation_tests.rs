@@ -1,4 +1,5 @@
 use super::{AttestationPaths, RenderAttestation};
+use crate::canonical_path::CanonicalPath;
 use crate::commands::DiagramInputFormat;
 use crate::diagram_cmd::RenderInputFactory;
 use katana_render_runtime::{
@@ -143,9 +144,11 @@ fn attestation_rejects_aliased_output_and_receipt() -> anyhow::Result<()> {
 #[test]
 fn attestation_rejects_noncanonical_destination_parent() -> anyhow::Result<()> {
     let fixture = Fixture::new("graph TD")?;
-    let directory = fixture.root.join("nested");
+    let directory = CanonicalPath::for_comparison(&fixture.root).join("nested");
     fs::create_dir(&directory)?;
-    let destination = directory.join("..").join("output.svg");
+    let parent = directory.join("..");
+    assert!(parent.is_dir(), "noncanonical parent must exist");
+    let destination = parent.join("output.svg");
     let error = super::files::validate_destination(&destination)
         .err()
         .ok_or_else(|| anyhow::anyhow!("noncanonical parent must fail"))?;
