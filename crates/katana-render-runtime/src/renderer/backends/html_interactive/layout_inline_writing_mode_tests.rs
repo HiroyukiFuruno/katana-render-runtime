@@ -102,6 +102,36 @@ fn nested_vertical_wrapper_height_constrains_intrinsic_plan() -> Result<(), Stri
     Ok(())
 }
 
+#[test]
+fn flex_vertical_wrapper_uses_nested_height_for_two_character_columns() -> Result<(), String> {
+    let html = "<style>html,body{margin:0}</style><div style='display:flex'><div id=vertical style='writing-mode:vertical-rl;text-orientation:upright;font-size:20px;line-height:20px'><div><div style='height:40px'><span id=a>日</span><span id=b>本</span><span id=c>語</span><span id=d>文</span></div></div></div></div>";
+    let positions = positions_for_source(html)?;
+    const TOLERANCE: f32 = 1.0;
+    assert!(
+        (positions[0].x - positions[1].x).abs() < TOLERANCE,
+        "{positions:?}"
+    );
+    assert!(positions[1].y > positions[0].y, "{positions:?}");
+    assert!(positions[2].x < positions[0].x, "{positions:?}");
+    assert!(
+        (positions[2].x - positions[3].x).abs() < TOLERANCE,
+        "{positions:?}"
+    );
+    assert!(positions[3].y > positions[2].y, "{positions:?}");
+
+    let (width, height, svg) = vertical_container_output(html)?;
+    assert!(
+        width > 0.0,
+        "nested flex content should have width: {width}"
+    );
+    assert!(
+        height >= 40.0,
+        "nested height should be preserved: {height}"
+    );
+    assert!(svg.contains("<text "), "vertical text should be painted");
+    Ok(())
+}
+
 fn viewport() -> HtmlBrowserViewport {
     HtmlBrowserViewport {
         width: VIEWPORT_WIDTH,
