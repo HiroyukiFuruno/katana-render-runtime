@@ -13,6 +13,7 @@ mod receipt;
 
 use files::{
     ContentCheck, FileRecord, create_artifacts, input_snapshots, validate_destination, write_new,
+    write_verified_record,
 };
 
 pub(super) struct AttestationPaths<'a> {
@@ -132,9 +133,8 @@ impl RenderAttestation {
         if let Some(capture) = &self.classic {
             artifacts["classicCapture"] = capture.verify()?;
         }
-        write_new(&self.output, output.svg.as_bytes())?;
-        let written_output = FileRecord::read(&self.output)?;
-        written_output.verify_content(
+        let written_output = write_verified_record(
+            &self.output,
             output.svg.as_bytes(),
             ContentCheck::Hash,
             "written output differs from rendered SVG",

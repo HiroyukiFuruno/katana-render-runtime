@@ -118,6 +118,18 @@ pub(super) fn write_new(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub(super) fn write_verified_record(
+    path: &Path,
+    bytes: &[u8],
+    check: ContentCheck,
+    message: &'static str,
+) -> anyhow::Result<FileRecord> {
+    write_new(path, bytes)?;
+    let record = FileRecord::read(path)?;
+    record.verify_content(bytes, check, message)?;
+    Ok(record)
+}
+
 pub(super) fn create_artifacts(receipt: &Path, raw_source: &[u8]) -> anyhow::Result<PathBuf> {
     let artifacts = receipt.with_extension("artifacts");
     fs::create_dir(&artifacts).with_context(|| {

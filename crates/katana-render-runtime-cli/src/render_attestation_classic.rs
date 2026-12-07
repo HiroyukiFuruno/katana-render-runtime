@@ -1,4 +1,4 @@
-use super::files::{ContentCheck, FileRecord, write_new};
+use super::files::{ContentCheck, FileRecord, write_verified_record};
 use anyhow::ensure;
 use katana_render_runtime::RenderOutput;
 use serde_json::{Value, json};
@@ -53,14 +53,12 @@ pub(super) fn capture(
 }
 
 fn write_record(path: &Path, bytes: &[u8]) -> anyhow::Result<FileRecord> {
-    write_new(path, bytes)?;
-    let record = FileRecord::read(path)?;
-    record.verify_content(
+    write_verified_record(
+        path,
         bytes,
         ContentCheck::HashAndSize,
         "classic written artifact differs from captured bytes",
-    )?;
-    Ok(record)
+    )
 }
 
 fn write_capture(
