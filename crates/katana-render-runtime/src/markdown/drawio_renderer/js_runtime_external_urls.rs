@@ -144,6 +144,7 @@ mod tests {
     #[test]
     fn rejects_invalid_icon_paths_and_redirects() {
         assert!(canonical_icon_url("https://icons.diagrams.net/iconfinder/other/a.png").is_err());
+        assert!(icon_urls("image=https://icons.diagrams.net/iconfinder/other/a.png;").is_err());
         assert!(
             icon_urls("image=https://icons.diagrams.net/iconfinder/data/icons/a/file.svg;")
                 .is_err()
@@ -220,8 +221,20 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unparseable_redirect_urls() {
+    fn rejects_unparseable_icon_and_redirect_urls() {
+        assert!(canonical_icon_url("not a URL").is_err());
         assert!(icon_redirect("not a URL").is_err());
+    }
+
+    #[test]
+    fn extracts_an_icon_reference_at_the_end_of_the_source() -> Result<(), String> {
+        let expected = "https://icons.diagrams.net/iconfinder/data/icons/a/b.png";
+        let urls = icon_urls(&format!("image={expected}"))?;
+        assert_eq!(
+            urls,
+            BTreeSet::from([Url::parse(expected).map_err(|error| error.to_string())?])
+        );
+        Ok(())
     }
 
     #[test]
