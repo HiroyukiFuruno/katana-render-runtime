@@ -78,6 +78,13 @@ fn http_icon_rejects_redirect_without_location() {
 }
 
 #[test]
+fn http_icon_rejects_unsolicited_protocol_switch() {
+    let response =
+        b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n";
+    assert!(fetch_response(response).is_err());
+}
+
+#[test]
 fn http_icon_rejects_unapproved_redirect_without_second_connection() -> Result<(), String> {
     let (result, second_connection) = fetch_response_with_connection_probe(|address| {
         format!(
