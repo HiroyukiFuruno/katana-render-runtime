@@ -1,3 +1,4 @@
+use super::super::fixture::Fixture;
 use super::{BINARY_FIXTURE_SVG, Context, binary_context_input, usvg};
 use std::sync::{
     Arc, PoisonError,
@@ -27,6 +28,27 @@ fn poisoned_selected_face_attempt_rejects_svg_admission_and_clears_state() -> Re
     let state = context.state.lock().unwrap_or_else(PoisonError::into_inner);
     assert!(state.is_none());
     Ok(())
+}
+
+#[test]
+fn selected_face_fixture_reports_poisoned_attempt_without_accepting_alias() -> Result<(), String> {
+    let fixture = Fixture::new()?;
+    let mut database = fixture.database();
+    crate::markdown::svg_rasterize::SvgRasterizeOps::with_html_font_render_scope(|| {
+        let attempt = fixture.context.begin().ok_or("attempt missing")?;
+        let alias = fixture.select(&mut database, fixture.a)?;
+        fixture.assert_face(&database, fixture.a, alias)?;
+        poison_attempt_mutex(&fixture.context);
+        assert_eq!(
+            fixture
+                .assert_face(&database, fixture.a, alias)
+                .err()
+                .as_deref(),
+            Some("state poisoned")
+        );
+        drop(attempt);
+        Ok(())
+    })
 }
 
 fn poison_attempt_mutex(context: &Context) {
