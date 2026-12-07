@@ -1719,7 +1719,7 @@ function drawioCandidateExecutions(
     sourceDigest(entrypointSource) !==
       "2912ee3ce781f3f562d10c3a8988741b0d10c57fa259aee8bb7eae3e9e0c5a17" ||
     sourceDigest(producerSource) !==
-      "2c1c8b9f2111c14c40defe5f8f85ef49108ede3a41ee300317ffea21f2ac3885"
+      "7ae6af316a170f7a58b1b59f22155e1463d00c6d88b21f5d7b2a461be8ae3caa"
   )
     return result;
   const calls = astNodes(module).filter((node) => {

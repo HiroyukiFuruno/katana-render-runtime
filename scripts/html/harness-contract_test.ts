@@ -6443,6 +6443,11 @@ describe("finite standard gate process and scratch import bindings", () => {
     ).toContain("!unresolved-executable");
     expect(
       references(name, source, (name) =>
+        name.endsWith("diagram_cmd.rs") ? `${read(name)}\n// modified producer` : read(name),
+      ),
+    ).toContain("!unresolved-executable");
+    expect(
+      references(name, source, (name) =>
         name === "crates/katana-render-runtime-cli/src/main.rs"
           ? read(name).replace("mod diagram_cmd;", "")
           : read(name),
