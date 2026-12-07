@@ -78,6 +78,10 @@ mod parser_boundary_tests;
 mod parser_image_tests;
 
 #[cfg(test)]
+#[path = "svg_engine_parser_image_zero_size_tests.rs"]
+mod parser_image_zero_size_tests;
+
+#[cfg(test)]
 #[path = "svg_engine_parser_converter_tests.rs"]
 mod parser_converter_tests;
 
