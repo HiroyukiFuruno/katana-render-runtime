@@ -23,6 +23,19 @@ fn fixture() -> Result<(Arc<Database>, ID, FontShape), String> {
 }
 
 #[test]
+fn missing_font_run_does_not_return_partial_svg_metrics() {
+    let database = Arc::new(Database::new());
+    let font = FontShape::new(SIZE, WEIGHT, false);
+    let mut result = empty_svg_text_metrics(f32::NEG_INFINITY, f32::NEG_INFINITY);
+    assert!(
+        accumulate_svg_font_run_metrics(&database, ID::dummy(), FAMILY, "A", font, &mut result)
+            .is_none()
+    );
+    assert_eq!(result.advance, 0.0);
+    assert_eq!(result.ink_bounds, None);
+}
+
+#[test]
 fn japanese_fallback_preserves_primary_font_strut() -> Result<(), String> {
     let (database, base, font) = fixture()?;
     let runs = resolved_font_runs(&database, base, FAMILY, "日", WEIGHT, false);
