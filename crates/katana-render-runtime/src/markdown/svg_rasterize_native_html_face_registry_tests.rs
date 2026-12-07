@@ -3,8 +3,8 @@ use std::{path::PathBuf, sync::Arc};
 use resvg::usvg::GlyphId;
 
 use super::{
-    MAX_FACES, RegisteredFace, Scope, apply, canonical_system_face, glyph_outline, register,
-    registered_face, source_path,
+    MAX_FACES, RegisteredFace, Scope, apply, canonical_system_face, glyph_outline,
+    portable_font_family, register, registered_face, source_path,
 };
 
 fn system_face() -> Result<resvg::usvg::fontdb::FaceInfo, String> {
@@ -44,6 +44,23 @@ fn binary_font_sources_cannot_be_registered_as_system_faces() -> Result<(), Stri
 
     assert!(canonical_system_face(&face).is_none());
     assert!(source_path(&face).is_none());
+    Ok(())
+}
+
+#[test]
+fn portable_font_family_rejects_an_unknown_alias_with_an_active_registry() -> Result<(), String> {
+    let face = system_face()?;
+    let scope = Scope::enter();
+    let alias = register(&face, None).ok_or("system face was not registered")?;
+    let unknown = format!("{alias}-missing");
+    let expected = format!("unregistered native SVG font alias: {unknown}");
+    assert_eq!(
+        portable_font_family(&format!("\"{unknown}\""))
+            .err()
+            .as_deref(),
+        Some(expected.as_str())
+    );
+    drop(scope);
     Ok(())
 }
 
