@@ -55,7 +55,7 @@ fn subscriber_span_lifecycle_keeps_event_capture_available() -> Result<(), Strin
     tracing::subscriber::with_default(capture.clone(), || {
         let parent = tracing::info_span!("diagnostic parent", state = "initial");
         let child = tracing::debug_span!(parent: &parent, "diagnostic child");
-        parent.record("state", &"updated");
+        parent.record("state", "updated");
         child.follows_from(&parent);
         let _entered = parent.enter();
         tracing::event!(tracing::Level::INFO, "diagnostic event");
