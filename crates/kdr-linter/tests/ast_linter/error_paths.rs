@@ -1,7 +1,7 @@
 use kdr_linter::{KdrLintError, KdrLinter, workspace::WorkspaceModel};
 use std::path::{Path, PathBuf};
 
-mod support;
+use crate::support;
 
 use support::{TestResult, write_file};
 #[cfg(unix)]

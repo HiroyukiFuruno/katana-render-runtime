@@ -3,7 +3,7 @@ use kdr_linter::KdrLintError;
 use kdr_linter::{KdrLinter, ViolationReport};
 use std::path::{Path, PathBuf};
 
-mod support;
+use crate::support;
 
 use support::{TestResult, write_file};
 #[cfg(unix)]

@@ -3,8 +3,7 @@ use katana_ast_lint::config::KalConfig;
 use kdr_linter::{KdrLinter, ViolationReport};
 use std::path::{Path, PathBuf};
 
-#[path = "support/files.rs"]
-mod fixture_files;
+use crate::support as fixture_files;
 
 use fixture_files::TestResult;
 
