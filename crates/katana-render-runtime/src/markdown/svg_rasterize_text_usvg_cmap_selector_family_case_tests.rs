@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 const FONT_BYTES: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 #[test]
-fn embedded_svg_helvetica_uses_the_fontconfig_face() -> Result<(), String> {
+fn embedded_svg_helvetica_uses_the_platform_compatible_face() -> Result<(), String> {
     use crate::markdown::svg_rasterize::{
         SvgRasterizeOps,
         font::platform::{PlatformFontStrategy, font_platform},
@@ -16,7 +16,7 @@ fn embedded_svg_helvetica_uses_the_fontconfig_face() -> Result<(), String> {
 
     let family = font_platform()
         .compatible_named_family("Helvetica")
-        .ok_or("fontconfig Helvetica match missing")?;
+        .ok_or("platform Helvetica compatibility match missing")?;
     let render = |family| {
         let svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="30"><rect width="120" height="30" fill="white"/><text x="5" y="21" font-family="{family}" font-size="12">Component Diagram</text></svg>"#
@@ -25,6 +25,8 @@ fn embedded_svg_helvetica_uses_the_fontconfig_face() -> Result<(), String> {
     };
     let actual = render("Helvetica")?;
     let explicit = render(family)?;
+    assert_eq!((actual.width, actual.height), (120, 30));
+    assert_eq!((explicit.width, explicit.height), (120, 30));
     let (pixels, _) = actual.rgba.as_chunks::<4>();
     assert!(pixels.iter().any(|pixel| pixel[0] < 128));
     assert!(

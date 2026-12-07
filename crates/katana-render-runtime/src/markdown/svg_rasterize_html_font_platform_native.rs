@@ -15,6 +15,13 @@ const WEB_ASCENT_ADJUSTMENT: f32 = 0.15;
 pub(super) struct NativeFonts;
 
 impl PlatformFontStrategy for NativeFonts {
+    #[cfg(windows)]
+    fn compatible_named_family(&self, requested: &str) -> Option<&'static str> {
+        requested
+            .eq_ignore_ascii_case("Helvetica")
+            .then_some("Arial")
+    }
+
     #[cfg(target_os = "macos")]
     fn web_font_ascent(&self, family: &str, ascent: f32, descent: f32) -> f32 {
         /* WHY: BlinkのmacOS互換メトリクス（crbug.com/445830）。 */

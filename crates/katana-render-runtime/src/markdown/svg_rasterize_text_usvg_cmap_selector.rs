@@ -82,13 +82,14 @@ fn select_named_family(
             .as_str();
         query_family(font, database, &fontdb::Family::Name(folded_name))
     });
-    #[cfg(target_os = "linux")]
-    let selection = selection.or_else(|| select_compatible_linux_family(font, database, requested));
+    #[cfg(any(target_os = "linux", windows))]
+    let selection =
+        selection.or_else(|| select_compatible_platform_family(font, database, requested));
     selection
 }
 
-#[cfg(target_os = "linux")]
-fn select_compatible_linux_family(
+#[cfg(any(target_os = "linux", windows))]
+fn select_compatible_platform_family(
     font: &usvg::Font,
     database: &fontdb::Database,
     requested: &str,
