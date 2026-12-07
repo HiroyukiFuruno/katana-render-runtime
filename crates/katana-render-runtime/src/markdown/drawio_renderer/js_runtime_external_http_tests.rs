@@ -5,6 +5,8 @@ use std::sync::mpsc;
 
 const REQUEST_BUFFER_SIZE: usize = 1024;
 
+type ProbedResponse = (Result<Vec<u8>, String>, bool);
+
 fn fetch_response(response: &'static [u8]) -> Result<Vec<u8>, String> {
     let (result, _) = fetch_response_with_connection_probe(|_| response.to_vec())?;
     result
@@ -44,7 +46,7 @@ fn probe_second_connection(
 
 fn fetch_response_with_connection_probe(
     response: impl FnOnce(std::net::SocketAddr) -> Vec<u8>,
-) -> Result<(Result<Vec<u8>, String>, bool), String> {
+) -> Result<ProbedResponse, String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|error| error.to_string())?;
     let address = listener.local_addr().map_err(|error| error.to_string())?;
     let response = response(address);

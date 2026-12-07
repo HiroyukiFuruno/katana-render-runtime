@@ -52,6 +52,8 @@ const BACKEND_INPUT_INDEX: usize = 7;
 const INSTANCE_INPUT_INDEX: usize = 8;
 const SCHEMA: &str = "kdr-linter/mermaid-classic-script-facts/v1";
 
+type InputReader<'a, T> = dyn FnMut(&Path, &str) -> Result<T, String> + 'a;
+
 pub(super) fn run(root: &Path) -> Result<(), String> {
     let output = match inspect_root(root) {
         Ok(value) => value,
@@ -73,8 +75,8 @@ pub(super) fn inspect_root(root: &Path) -> Result<Value, String> {
 
 fn inspect_root_with(
     root: &Path,
-    read_source: &mut dyn FnMut(&Path, &str) -> Result<source::Source, String>,
-    read_hash: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    read_source: &mut InputReader<'_, source::Source>,
+    read_hash: &mut InputReader<'_, String>,
 ) -> Result<Value, String> {
     let root = super::canonical_root(root)?;
     let parser = source::parser_pin(
