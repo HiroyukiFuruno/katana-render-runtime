@@ -1,6 +1,24 @@
 use super::{Path, violations};
 
 #[test]
+fn font_platform_boundary_checks_only_shared_font_sources() -> Result<(), Box<dyn std::error::Error>>
+{
+    let directory = tempfile::tempdir()?;
+    let markdown = directory.path().join(super::LIB_CRATE).join("src/markdown");
+    std::fs::create_dir_all(&markdown)?;
+    let shared = markdown.join(super::SHARED_FONT_FILES[0]);
+    let platform = markdown.join("platform_fonts.rs");
+    let source = "#[cfg(target_os = \"macos\")] fn example() {}";
+    std::fs::write(&shared, source)?;
+    std::fs::write(platform, source)?;
+    let workspace = super::WorkspaceModel::load(directory.path())?;
+    let found = super::check(&workspace);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].file, shared);
+    Ok(())
+}
+
+#[test]
 fn ast_linter_font_platform_boundary_rejects_os_conditions() -> syn::Result<()> {
     let source = concat!(
         "#[cfg(all(test, target_os = \"linux\"))] fn first() {}\n",
