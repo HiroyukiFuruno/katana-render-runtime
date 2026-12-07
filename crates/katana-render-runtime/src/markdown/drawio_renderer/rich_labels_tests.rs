@@ -207,6 +207,12 @@ fn invalid_rich_geometry_or_fallback_is_not_silently_dropped() {
 }
 
 #[test]
+fn malformed_foreign_object_svg_returns_a_parse_error() {
+    let result = materialize_rich_labels("<svg><foreignObject>".to_owned());
+    assert!(matches!(result, Err(error) if !error.trim().is_empty()));
+}
+
+#[test]
 fn plain_label_rejects_ambiguous_fallback_siblings() -> TestResult {
     let source = r#"<svg><switch><foreignObject><div><div><div>Label</div></div></div></foreignObject><text><tspan>Label</tspan></text></switch></svg>"#;
     for changed in [
