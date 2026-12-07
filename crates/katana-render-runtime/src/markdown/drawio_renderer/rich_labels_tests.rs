@@ -170,6 +170,12 @@ fn plain_wrapped_markup_or_mismatched_fallback_stays_unchanged() -> TestResult {
     assert_eq!(materialize_rich_labels(source.to_owned())?, source);
     let rich = source.replace("<div>Two</div>", "<div><font>Two</font></div>");
     assert_eq!(materialize_rich_labels(rich.clone())?, rich);
+    let nested_fallback =
+        source.replace("<tspan>Other</tspan>", "<tspan><span>Other</span></tspan>");
+    assert_eq!(
+        materialize_rich_labels(nested_fallback.clone())?,
+        nested_fallback
+    );
     Ok(())
 }
 

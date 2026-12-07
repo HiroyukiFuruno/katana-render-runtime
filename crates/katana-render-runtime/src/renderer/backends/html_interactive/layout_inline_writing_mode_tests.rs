@@ -69,6 +69,25 @@ fn auto_height_vertical_container_keeps_text_in_flow() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn nested_vertical_wrapper_height_constrains_intrinsic_plan() -> Result<(), String> {
+    let html = "<style>html,body{margin:0}</style><div id=vertical style='writing-mode:vertical-rl;font-size:20px;line-height:20px'><div><div style='height:40px'><span>日本語文</span></div></div></div>";
+    let (width, height, svg) = vertical_container_output(html)?;
+    assert!(
+        width > 0.0,
+        "nested vertical content should have width: {width}"
+    );
+    assert!(
+        height >= 40.0,
+        "nested height should be preserved: {height}"
+    );
+    assert!(
+        svg.contains("<text "),
+        "nested vertical text should be painted"
+    );
+    Ok(())
+}
+
 fn viewport() -> HtmlBrowserViewport {
     HtmlBrowserViewport {
         width: VIEWPORT_WIDTH,
