@@ -19,6 +19,21 @@ fn selects_only_drawio_root_with_text() {
 }
 
 #[test]
+fn drawio_root_text_rasterizes_visible_glyphs() -> Result<(), Box<dyn std::error::Error>> {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" aria-roledescription="drawio" width="160" height="40"><text x="1" y="30" font-family="sans-serif" font-size="24">Label</text></svg>"#;
+    let raster = SvgRasterizeOps::rasterize_svg(svg, 1.0)?;
+    assert!(
+        raster
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] > 0)
+    );
+    Ok(())
+}
+
+#[test]
 fn embedded_text_detection_checks_document_and_image_types() {
     let nested = STANDARD.encode("<svg><text>hello</text></svg>");
     let image = format!(r#"<image xlink:href="data:image/svg+xml;base64,{nested}"/>"#);
