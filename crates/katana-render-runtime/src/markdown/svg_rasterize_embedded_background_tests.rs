@@ -54,6 +54,10 @@ fn background_cascade_preserves_important_and_ignores_invalid_color() {
         Some("red".to_owned())
     );
     assert_eq!(solid_background("background:red;background:url(x)"), None);
+    assert_eq!(
+        solid_background("fill:blue;background:red;stroke:green"),
+        Some("red".to_owned())
+    );
 }
 
 #[test]
