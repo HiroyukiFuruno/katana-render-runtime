@@ -5,14 +5,14 @@ use crate::renderer::backends::html_interactive::constants::BORDER_RADIUS_CORNER
 #[path = "svg_border_paths.rs"]
 mod paths;
 
-pub(super) fn rounded_edge_colors_present(style: &CssStyle) -> bool {
-    let colors = [
+pub(super) fn rounded_edge_colors(style: &CssStyle) -> Option<[&str; BORDER_RADIUS_CORNER_COUNT]> {
+    let [top, right, bottom, left] = [
         style.border_top_color(),
         style.border_right_color(),
         style.border_bottom_color(),
         style.border_left_color(),
     ];
-    colors.into_iter().all(|color| color.is_some())
+    Some([top?, right?, bottom?, left?])
 }
 
 pub(super) fn append_rounded_border_edges(
@@ -22,25 +22,18 @@ pub(super) fn append_rounded_border_edges(
     width: f32,
     height: f32,
     style: &CssStyle,
+    colors: [&str; BORDER_RADIUS_CORNER_COUNT],
 ) {
     let geometry = rounded_border_dimensions(x, y, width, height, style);
-    let colors = [
-        style.border_top_color(),
-        style.border_right_color(),
-        style.border_bottom_color(),
-        style.border_left_color(),
-    ];
     for (index, color) in colors.into_iter().enumerate() {
         if geometry.widths[index] <= 0.0 {
             continue;
         }
-        if let Some(color) = color {
-            let path = paths::rounded_border_edge_path(index, &geometry);
-            svg.push_str(&format!(
-                r#"<path d="{path}" fill="{}" fill-rule="evenodd" clip-rule="evenodd"/>"#,
-                escape_xml(color)
-            ));
-        }
+        let path = paths::rounded_border_edge_path(index, &geometry);
+        svg.push_str(&format!(
+            r#"<path d="{path}" fill="{}" fill-rule="evenodd" clip-rule="evenodd"/>"#,
+            escape_xml(color)
+        ));
     }
 }
 
@@ -104,30 +97,34 @@ fn inner_border_radii(
 
 #[cfg(test)]
 mod tests {
-    use super::{CssStyle, append_rounded_border_edges, rounded_edge_colors_present};
+    use super::{CssStyle, append_rounded_border_edges, rounded_edge_colors};
 
     #[test]
-    fn rounded_edges_emit_one_path_per_colored_border_side() {
+    fn rounded_edges_emit_one_path_per_colored_border_side() -> Result<(), &'static str> {
         let mut style = CssStyle::browser_default();
         style.apply("border", "2px solid red");
         style.apply("border-radius", "4px");
         let mut svg = String::new();
 
-        assert!(rounded_edge_colors_present(&style));
-        append_rounded_border_edges(&mut svg, 0.0, 0.0, 40.0, 20.0, &style);
+        let colors = rounded_edge_colors(&style).ok_or("missing rounded edge colors")?;
+        append_rounded_border_edges(&mut svg, 0.0, 0.0, 40.0, 20.0, &style, colors);
 
         assert_eq!(svg.matches("<path ").count(), 4);
         assert!(svg.contains("fill=\"red\""));
+        Ok(())
     }
 
     #[test]
-    fn zero_width_borders_do_not_emit_rounded_edge_paths() {
-        let style = CssStyle::browser_default();
+    fn zero_width_borders_do_not_emit_rounded_edge_paths() -> Result<(), &'static str> {
+        let mut style = CssStyle::browser_default();
         let mut svg = String::new();
 
-        assert!(!rounded_edge_colors_present(&style));
-        append_rounded_border_edges(&mut svg, 0.0, 0.0, 40.0, 20.0, &style);
+        assert!(rounded_edge_colors(&style).is_none());
+        style.apply("border", "0px solid red");
+        let colors = rounded_edge_colors(&style).ok_or("missing rounded edge colors")?;
+        append_rounded_border_edges(&mut svg, 0.0, 0.0, 40.0, 20.0, &style, colors);
 
         assert!(svg.is_empty());
+        Ok(())
     }
 }

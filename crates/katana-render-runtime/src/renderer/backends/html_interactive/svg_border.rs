@@ -42,10 +42,10 @@ fn append_border_edges(
     style: &CssStyle,
 ) {
     if style.resolved_border_radius(width, height) != (0.0, 0.0)
-        && rounded::rounded_edge_colors_present(style)
         && !style.border_has_dash_style()
+        && let Some(colors) = rounded::rounded_edge_colors(style)
     {
-        rounded::append_rounded_border_edges(svg, x, y, width, height, style);
+        rounded::append_rounded_border_edges(svg, x, y, width, height, style, colors);
         return;
     }
     for edge in edges::border_edges(x, y, width, height, style) {
