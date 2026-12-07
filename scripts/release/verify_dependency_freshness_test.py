@@ -1179,6 +1179,31 @@ target-build = "=3.0.0"
         result, _, stderr = self.run_check(responses)
         self.assertEqual(result, 0, stderr)
 
+    def _assert_frozen_rust_requires_exact_inputs(
+        self, constant_name: str, observed: str
+    ) -> None:
+        contents = {
+            path: path.as_posix().encode() for path in getattr(freshness, constant_name)
+        }
+        expected = {path: hashlib.sha256(data).hexdigest() for path, data in contents.items()}
+        for path, data in contents.items():
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+
+        with (patch.object(freshness, constant_name, expected),
+              patch.object(freshness.subprocess, "run") as resolver):
+            resolver.return_value = SimpleNamespace(returncode=0, stdout=observed, stderr="")
+            self.assertTrue(freshness.rust_lock_is_latest_compatible(self.root))
+            resolver.assert_not_called()
+            for path, data in contents.items():
+                with self.subTest(path=path):
+                    target = self.root / path
+                    target.write_bytes(b"changed")
+                    self.assertFalse(freshness.rust_lock_is_latest_compatible(self.root))
+                    target.write_bytes(data)
+            self.assertEqual(resolver.call_count, len(contents))
+
     def test_stale_rust_lock_rejects_release_with_repair_command(self) -> None:
         result, _, stderr = self.run_check(self.clean_responses(), rust_fresh=False)
         self.assertEqual(result, 1)
@@ -1186,54 +1211,66 @@ target-build = "=3.0.0"
         self.assertIn("just depends-update-all", stderr)
 
     def test_v0425_frozen_rust_requires_exact_inputs(self) -> None:
-        contents = {
-            path: path.as_posix().encode() for path in freshness.V0425_FROZEN_RUST_CURRENT
-        }
-        expected = {path: hashlib.sha256(data).hexdigest() for path, data in contents.items()}
-        for path, data in contents.items():
-            target = self.root / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        observed = (
+        self._assert_frozen_rust_requires_exact_inputs(
+            "V0425_FROZEN_RUST_CURRENT",
             "Locking 2 packages to latest compatible versions\n"
             "    Updating rustc-hash v2.1.3 -> v2.1.4\n"
-            "    Updating which v8.0.6 -> v8.0.7\n"
+            "    Updating which v8.0.6 -> v8.0.7\n",
         )
-        with (patch.object(freshness, "V0425_FROZEN_RUST_CURRENT", expected),
-              patch.object(freshness.subprocess, "run") as resolver):
-            resolver.return_value = SimpleNamespace(returncode=0, stdout=observed, stderr="")
-            self.assertTrue(freshness.rust_lock_is_latest_compatible(self.root))
-            resolver.assert_not_called()
-            for path, data in contents.items():
-                with self.subTest(path=path):
-                    target = self.root / path
-                    target.write_bytes(b"changed")
-                    self.assertFalse(freshness.rust_lock_is_latest_compatible(self.root))
-                    target.write_bytes(data)
-            self.assertEqual(resolver.call_count, len(contents))
 
     def test_v0426_frozen_rust_requires_exact_inputs(self) -> None:
-        contents = {
-            path: path.as_posix().encode() for path in freshness.V0426_FROZEN_RUST_CURRENT
+        self._assert_frozen_rust_requires_exact_inputs(
+            "V0426_FROZEN_RUST_CURRENT",
+            "     Locking 1 packages to latest compatible versions\n"
+            "    Updating serde_json v1.0.154 -> v1.0.156\n",
+        )
+
+    def _assert_frozen_rust_and_runtime_require_exact_inputs(
+        self,
+        rust_constant_name: str,
+        runtime_constant_name: str,
+        *,
+        verify_rust_resolution: bool,
+        verify_runtime_on_rust_change: bool,
+    ) -> None:
+        rust_contents = {
+            path: path.as_posix().encode()
+            for path in getattr(freshness, rust_constant_name)
         }
-        expected = {path: hashlib.sha256(data).hexdigest() for path, data in contents.items()}
-        for path, data in contents.items():
-            target = self.root / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        observed = "     Locking 1 packages to latest compatible versions\n    Updating serde_json v1.0.154 -> v1.0.156\n"
-        with (patch.object(freshness, "V0426_FROZEN_RUST_CURRENT", expected),
-              patch.object(freshness.subprocess, "run") as resolver):
-            resolver.return_value = SimpleNamespace(returncode=0, stdout=observed, stderr="")
-            self.assertTrue(freshness.rust_lock_is_latest_compatible(self.root))
-            resolver.assert_not_called()
-            for path, data in contents.items():
-                with self.subTest(path=path):
-                    target = self.root / path
-                    target.write_bytes(b"changed")
-                    self.assertFalse(freshness.rust_lock_is_latest_compatible(self.root))
-                    target.write_bytes(data)
-            self.assertEqual(resolver.call_count, len(contents))
+        runtime_contents = {
+            path: path.as_posix().encode()
+            for path in getattr(freshness, runtime_constant_name)
+        }
+        for path, data in {**rust_contents, **runtime_contents}.items():
+            destination = self.root / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(data)
+        rust_hashes = {
+            path: hashlib.sha256(data).hexdigest() for path, data in rust_contents.items()
+        }
+        runtime_hashes = {
+            path: hashlib.sha256(data).hexdigest() for path, data in runtime_contents.items()
+        }
+
+        with (patch.object(freshness, rust_constant_name, rust_hashes),
+              patch.object(freshness, runtime_constant_name, runtime_hashes)):
+            if verify_rust_resolution:
+                self.assertTrue(freshness._is_verified_frozen_rust_resolution(self.root))
+            self.assertTrue(freshness._is_verified_frozen_runtime_assets(self.root))
+            for path, data in rust_contents.items():
+                with self.subTest(rust_path=path):
+                    (self.root / path).write_bytes(b"changed")
+                    if verify_rust_resolution:
+                        self.assertFalse(freshness._is_verified_frozen_rust_resolution(self.root))
+                    if verify_runtime_on_rust_change:
+                        self.assertFalse(freshness._is_verified_frozen_runtime_assets(self.root))
+                    (self.root / path).write_bytes(data)
+
+            for path, data in runtime_contents.items():
+                with self.subTest(runtime_path=path):
+                    (self.root / path).write_bytes(b"changed")
+                    self.assertFalse(freshness._is_verified_frozen_runtime_assets(self.root))
+                    (self.root / path).write_bytes(data)
 
     def test_frozen_rust_requires_exact_manifests_and_lockfiles(self) -> None:
         contents = {
@@ -1263,66 +1300,20 @@ target-build = "=3.0.0"
                     resolver.reset_mock()
 
     def test_frozen_v0424_inputs_require_exact_rust_and_runtime_closures(self) -> None:
-        rust_contents = {
-            path: path.as_posix().encode() for path in freshness.V0424_FROZEN_RUST_CURRENT
-        }
-        runtime_contents = {
-            path: path.as_posix().encode() for path in freshness.V0424_FROZEN_RUNTIME_CURRENT
-        }
-        for path, data in {**rust_contents, **runtime_contents}.items():
-            destination = self.root / path
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
-        rust_hashes = {
-            path: hashlib.sha256(data).hexdigest() for path, data in rust_contents.items()
-        }
-        runtime_hashes = {
-            path: hashlib.sha256(data).hexdigest() for path, data in runtime_contents.items()
-        }
-
-        with (patch.object(freshness, "V0424_FROZEN_RUST_CURRENT", rust_hashes),
-              patch.object(freshness, "V0424_FROZEN_RUNTIME_CURRENT", runtime_hashes)):
-            self.assertTrue(freshness._is_verified_frozen_rust_resolution(self.root))
-            self.assertTrue(freshness._is_verified_frozen_runtime_assets(self.root))
-            for path, data in rust_contents.items():
-                with self.subTest(rust_path=path):
-                    (self.root / path).write_bytes(b"changed")
-                    self.assertFalse(freshness._is_verified_frozen_rust_resolution(self.root))
-                    self.assertFalse(freshness._is_verified_frozen_runtime_assets(self.root))
-                    (self.root / path).write_bytes(data)
-
-            for path, data in runtime_contents.items():
-                with self.subTest(runtime_path=path):
-                    (self.root / path).write_bytes(b"changed")
-                    self.assertFalse(freshness._is_verified_frozen_runtime_assets(self.root))
-                    (self.root / path).write_bytes(data)
+        self._assert_frozen_rust_and_runtime_require_exact_inputs(
+            "V0424_FROZEN_RUST_CURRENT",
+            "V0424_FROZEN_RUNTIME_CURRENT",
+            verify_rust_resolution=True,
+            verify_runtime_on_rust_change=True,
+        )
 
     def test_frozen_v0426_inputs_require_exact_rust_and_runtime_assets(self) -> None:
-        rust_contents = {
-            path: path.as_posix().encode() for path in freshness.V0426_FROZEN_RUST_CURRENT
-        }
-        runtime_contents = {
-            path: path.as_posix().encode() for path in freshness.V0426_FROZEN_RUNTIME_CURRENT
-        }
-        for path, data in {**rust_contents, **runtime_contents}.items():
-            destination = self.root / path
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
-        rust_hashes = {
-            path: hashlib.sha256(data).hexdigest() for path, data in rust_contents.items()
-        }
-        runtime_hashes = {
-            path: hashlib.sha256(data).hexdigest() for path, data in runtime_contents.items()
-        }
-
-        with (patch.object(freshness, "V0426_FROZEN_RUST_CURRENT", rust_hashes),
-              patch.object(freshness, "V0426_FROZEN_RUNTIME_CURRENT", runtime_hashes)):
-            self.assertTrue(freshness._is_verified_frozen_runtime_assets(self.root))
-            for path, data in {**rust_contents, **runtime_contents}.items():
-                with self.subTest(path=path):
-                    (self.root / path).write_bytes(b"changed")
-                    self.assertFalse(freshness._is_verified_frozen_runtime_assets(self.root))
-                    (self.root / path).write_bytes(data)
+        self._assert_frozen_rust_and_runtime_require_exact_inputs(
+            "V0426_FROZEN_RUST_CURRENT",
+            "V0426_FROZEN_RUNTIME_CURRENT",
+            verify_rust_resolution=False,
+            verify_runtime_on_rust_change=True,
+        )
     def test_frozen_v0424_candidate_skips_direct_and_runtime_latest_queries(self) -> None:
         with (patch.object(freshness, "_is_verified_frozen_rust_resolution", return_value=True),
               patch.object(freshness, "_is_verified_frozen_runtime_assets", return_value=True)):

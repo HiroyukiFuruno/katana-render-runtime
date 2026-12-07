@@ -1,13 +1,11 @@
-use super::{html_browser::HtmlBrowserSource, html_runtime::StaticHtmlRuntime};
-use std::{
-    collections::BTreeMap,
-    fmt::Debug,
-    sync::{Arc, Mutex},
+use super::{
+    html_browser::HtmlBrowserSource, html_diagnostic_test_support::EventCapture,
+    html_runtime::StaticHtmlRuntime,
 };
+use std::{collections::BTreeMap, fmt::Debug};
 use tracing::{
-    Event, Level, Metadata, Subscriber,
+    Level, Metadata,
     field::{Field, Visit},
-    span::{Attributes, Id, Record},
 };
 
 #[derive(Default)]
@@ -23,32 +21,10 @@ impl Visit for DiagnosticFields {
     }
 }
 
-#[derive(Default)]
-struct Diagnostics(Mutex<Vec<DiagnosticFields>>);
+type Diagnostics = EventCapture<DiagnosticFields>;
 
-impl Subscriber for Diagnostics {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.is_event() && matches!(*metadata.level(), Level::WARN | Level::ERROR)
-    }
-
-    fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
-    }
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-    fn enter(&self, _: &Id) {}
-    fn exit(&self, _: &Id) {}
-
-    fn event(&self, event: &Event<'_>) {
-        let mut fields = DiagnosticFields::default();
-        event.record(&mut fields);
-        assert!(
-            self.0
-                .lock()
-                .map(|mut captured| captured.push(fields))
-                .is_ok()
-        );
-    }
+fn captures_diagnostics(metadata: &Metadata<'_>) -> bool {
+    metadata.is_event() && matches!(*metadata.level(), Level::WARN | Level::ERROR)
 }
 
 fn contains_diagnostic(
@@ -74,14 +50,14 @@ fn resource_and_script_failures_report_diagnostics_and_continue_loading() -> Res
         r#"<link rel="stylesheet" href="data:text/css,%FF"><iframe src="data:text/html,%FF"></iframe><p id="status"></p><script>throw new Error('script diagnostic');</script><script>document.getElementById('status').textContent='continued';</script>"#,
         "https://example.test/index.html",
     ).map_err(|error| error.to_string())?;
-    let events = Arc::new(Diagnostics::default());
+    let events = Diagnostics::new(captures_diagnostics, true);
     let session = tracing::subscriber::with_default(events.clone(), || {
         StaticHtmlRuntime.start_interactive(&source)
     })
     .map_err(|error| error.to_string())?;
     let snapshot = session.snapshot().map_err(|error| error.to_string())?;
     assert!(snapshot.contains(r#"<p id="status">continued</p>"#));
-    let captured = events.0.lock().map_err(|error| error.to_string())?;
+    let captured = events.events.lock().map_err(|error| error.to_string())?;
     assert_loading_diagnostics(&captured);
     Ok(())
 }

@@ -8,6 +8,8 @@ mod html_css_rule;
 mod html_css_selector;
 mod html_css_sources;
 mod html_debug_trace;
+#[cfg(test)]
+mod html_diagnostic_test_support;
 mod html_document;
 mod html_document_fragment;
 mod html_document_serialization;

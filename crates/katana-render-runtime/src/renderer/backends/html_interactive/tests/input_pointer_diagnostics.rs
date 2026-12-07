@@ -1,9 +1,9 @@
 use super::support::{TestResult, click_element, start};
-use std::{fmt::Debug, sync::Mutex};
+use crate::renderer::backends::html_diagnostic_test_support::EventCapture;
+use std::fmt::Debug;
 use tracing::{
-    Event, Level, Metadata, Subscriber,
+    Level, Metadata,
     field::{Field, Visit},
-    span::{Attributes, Id, Record},
 };
 
 #[derive(Default)]
@@ -34,34 +34,14 @@ impl Visit for PointerEvent {
     }
 }
 
-#[derive(Default)]
-struct PointerEvents(Mutex<Vec<PointerEvent>>);
+type PointerEvents = EventCapture<PointerEvent>;
 
-impl Subscriber for PointerEvents {
-    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.is_event()
-            && *metadata.level() == Level::DEBUG
-            && metadata
-                .target()
-                .ends_with("::html_interactive::input::dispatch")
-    }
-
-    fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
-    }
-
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-    fn enter(&self, _: &Id) {}
-    fn exit(&self, _: &Id) {}
-
-    fn event(&self, event: &Event<'_>) {
-        let mut fields = PointerEvent::default();
-        event.record(&mut fields);
-        if let Ok(mut captured) = self.0.lock() {
-            captured.push(fields);
-        }
-    }
+fn captures_pointer_diagnostics(metadata: &Metadata<'_>) -> bool {
+    metadata.is_event()
+        && *metadata.level() == Level::DEBUG
+        && metadata
+            .target()
+            .ends_with("::html_interactive::input::dispatch")
 }
 
 #[test]
@@ -71,10 +51,10 @@ fn pointer_diagnostics_record_the_pressed_node_and_same_release_coordinates() ->
         .runtime
         .node_for_element_id("target")
         .ok_or("target input missing")?;
-    let events = std::sync::Arc::new(PointerEvents::default());
+    let events = PointerEvents::new(captures_pointer_diagnostics, false);
     tracing::subscriber::with_default(events.clone(), || click_element(&mut session, "target"))?;
 
-    let captured = events.0.lock().map_err(|error| error.to_string())?;
+    let captured = events.events.lock().map_err(|error| error.to_string())?;
     let [down, up] = captured.as_slice() else {
         return Err("expected one pointer down and one pointer up event".to_owned());
     };
