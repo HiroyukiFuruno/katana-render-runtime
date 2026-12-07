@@ -86,9 +86,8 @@ fn embedded_drawio_text_markup(svg_text: &str) -> Option<String> {
 }
 
 fn embedded_text_svg(node: roxmltree::Node<'_, '_>) -> Option<String> {
-    let href = node
-        .attribute("href")
-        .or_else(|| node.attribute(("http://www.w3.org/1999/xlink", "href")))?;
+    /* WHY: roxmltreeはローカル名の指定でxlink:hrefも取得する。 */
+    let href = node.attribute("href")?;
     let url = data_url::DataUrl::process(href).ok()?;
     if !url.mime_type().matches("image", "svg+xml") {
         return None;
