@@ -3,6 +3,9 @@ use crate::svg_engine::usvg::{GlyphId, Node, Options, Tree};
 use skrifa::MetadataProvider;
 use skrifa::bitmap::{BitmapData, BitmapGlyph};
 
+#[path = "svg_engine_text_flatten_colr_failure_tests.rs"]
+mod colr_failure_tests;
+
 const CBDT_FONT: &[u8] = include_bytes!(
     "../../../tests/fixtures/svg-engine/upstream/resvg/tests/fonts/NotoColorEmojiCBDT.subset.ttf"
 );

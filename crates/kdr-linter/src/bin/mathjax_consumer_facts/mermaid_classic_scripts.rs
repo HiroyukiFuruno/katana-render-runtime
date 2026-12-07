@@ -66,6 +66,16 @@ pub(super) fn run(root: &Path) -> Result<(), String> {
 }
 
 pub(super) fn inspect_root(root: &Path) -> Result<Value, String> {
+    let mut read_source = source::source;
+    let mut read_hash = source::opaque_sha256;
+    inspect_root_with(root, &mut read_source, &mut read_hash)
+}
+
+fn inspect_root_with(
+    root: &Path,
+    read_source: &mut dyn FnMut(&Path, &str) -> Result<source::Source, String>,
+    read_hash: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+) -> Result<Value, String> {
     let root = super::canonical_root(root)?;
     let parser = source::parser_pin(
         &root,
@@ -75,7 +85,7 @@ pub(super) fn inspect_root(root: &Path) -> Result<Value, String> {
     )?;
     let sources = INPUTS[..RUST_INPUT_COUNT]
         .iter()
-        .map(|path| Ok((*path, source::source(&root, path)?)))
+        .map(|path| Ok((*path, read_source(&root, path)?)))
         .collect::<Result<BTreeMap<_, _>, String>>()?;
     let mut facts = Vec::new();
     let manifest = scripts::inspect_scripts(&sources[INPUTS[SCRIPT_INPUT_INDEX]], &mut facts)?;
@@ -83,14 +93,17 @@ pub(super) fn inspect_root(root: &Path) -> Result<Value, String> {
     super::sort_facts(&mut facts);
     let hashes = INPUTS
         .iter()
-        .map(|path| Ok((*path, source::opaque_sha256(&root, path)?)))
+        .map(|path| Ok((*path, read_hash(&root, path)?)))
         .collect::<Result<BTreeMap<_, _>, String>>()?;
-    let before = sources
+    verify_source_snapshots(&source_hashes(&sources), &hashes)?;
+    Ok(static_report(parser, facts, hashes, manifest))
+}
+
+fn source_hashes<'a>(sources: &BTreeMap<&'a str, source::Source>) -> BTreeMap<&'a str, String> {
+    sources
         .iter()
         .map(|(path, source)| (*path, source.sha256.clone()))
-        .collect();
-    verify_source_snapshots(&before, &hashes)?;
-    Ok(static_report(parser, facts, hashes, manifest))
+        .collect()
 }
 
 fn inspect_routes(

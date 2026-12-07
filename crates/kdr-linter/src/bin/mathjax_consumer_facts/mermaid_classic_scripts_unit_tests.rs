@@ -1,7 +1,48 @@
 use super::{literal, verify_source_snapshots};
 use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use syn::Expr;
+
+#[test]
+fn inspection_reads_sources_then_hashes_and_preserves_second_read_error()
+-> Result<(), Box<dyn std::error::Error>> {
+    let fixture = super::super::test_support::Fixture::copy_mermaid_classic_inputs(super::INPUTS)?;
+    let calls = RefCell::new(Vec::new());
+    let failed_path = super::INPUTS[1];
+    let mut read_source = |root: &std::path::Path, path: &str| {
+        calls.borrow_mut().push(("source", path.to_owned()));
+        super::super::source::source(root, path)
+    };
+    let mut read_hash = |root: &std::path::Path, path: &str| {
+        calls.borrow_mut().push(("hash", path.to_owned()));
+        if path == failed_path {
+            Err(format!("deterministic read failure: {path}"))
+        } else {
+            super::super::source::opaque_sha256(root, path)
+        }
+    };
+    let result = super::inspect_root_with(fixture.root(), &mut read_source, &mut read_hash);
+
+    assert!(matches!(
+        result,
+        Err(error) if error == format!("deterministic read failure: {failed_path}")
+    ));
+    assert_eq!(calls.into_inner(), expected_reads_before_failure());
+    Ok(())
+}
+
+fn expected_reads_before_failure() -> Vec<(&'static str, String)> {
+    super::INPUTS[..super::RUST_INPUT_COUNT]
+        .iter()
+        .map(|path| ("source", (*path).to_owned()))
+        .chain(
+            super::INPUTS[..2]
+                .iter()
+                .map(|path| ("hash", (*path).to_owned())),
+        )
+        .collect()
+}
 
 #[test]
 fn malformed_macro_arguments_are_rejected() -> Result<(), String> {

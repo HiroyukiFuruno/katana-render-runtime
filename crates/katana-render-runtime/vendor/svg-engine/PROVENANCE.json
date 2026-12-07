@@ -319,9 +319,9 @@
       "source": "crates/usvg/src/text/flatten.rs",
       "destination": "usvg/text/flatten.rs",
       "sourceSha256": "b27b10e17bcf35fbbae67198451cbc40406276ed916e2e66d45a561a253f7c3b",
-      "transplantedSha256": "c10b9dbb07afe3c8264880fd19aef6d77ab2c1dabb6bb1e9b6a4a1cfd799dbee",
+      "transplantedSha256": "e9549f59bab6f7e7bc3b859d9b4d9812f78b29afa145238b510751fa9d0ceeda",
       "sourceBytes": 16066,
-      "transplantedBytes": 17589,
+      "transplantedBytes": 17816,
       "adaptations": {
         "cratePaths": 9,
         "enabledFeaturePredicates": {},
@@ -692,8 +692,8 @@
   "localFiles": [
     {
       "destination": "resvg/image_sampling.rs",
-      "sha256": "479a06a7595b87b576351d354df0af429d01eb8d5c0ee885f4e319f44849396b",
-      "bytes": 9896
+      "sha256": "851a29abb7590aea5f9e2f36714c80288dad43bfeb21da57265cff87216e3cf1",
+      "bytes": 10519
     }
   ]
 }

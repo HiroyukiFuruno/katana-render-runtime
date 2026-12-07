@@ -21,7 +21,15 @@ type DiagramTryCatchScope<'pin, 'scope, 'object, 'isolate> =
     v8::PinnedRef<'pin, v8::TryCatch<'scope, 'object, v8::HandleScope<'isolate>>>;
 
 fn throw_bridge_error(scope: &mut v8::PinScope, message: &str) {
-    if let Some(message) = v8::String::new(scope, message) {
+    let message = v8::String::new(scope, message);
+    throw_bridge_error_with_message(scope, message);
+}
+
+fn throw_bridge_error_with_message<'scope>(
+    scope: &mut v8::PinScope<'scope, '_>,
+    message: Option<v8::Local<'scope, v8::String>>,
+) {
+    if let Some(message) = message {
         let error = v8::Exception::error(scope, message);
         scope.throw_exception(error);
     }

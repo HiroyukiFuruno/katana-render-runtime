@@ -20,6 +20,13 @@ pub(super) fn image_resolver() -> usvg::ImageHrefResolver<'static> {
 }
 
 fn embedded_background(data: &[u8]) -> Option<Vec<u8>> {
+    embedded_background_with_lookup(data, |value| value.rfind("</"))
+}
+
+fn embedded_background_with_lookup(
+    data: &[u8],
+    find_closing_tag: fn(&str) -> Option<usize>,
+) -> Option<Vec<u8>> {
     let svg = std::str::from_utf8(data).ok()?;
     let document = roxmltree::Document::parse(svg).ok()?;
     let root = document.root_element();
@@ -40,7 +47,7 @@ fn embedded_background(data: &[u8]) -> Option<Vec<u8>> {
                 .collect();
             output.replace_range(range.end - 2..range.end, &format!(">{rect}</{name}>"));
         } else {
-            let closing = svg[range.clone()].rfind("</")?;
+            let closing = find_closing_tag(&svg[range.clone()])?;
             output.insert_str(range.start + closing, &rect);
         }
     }

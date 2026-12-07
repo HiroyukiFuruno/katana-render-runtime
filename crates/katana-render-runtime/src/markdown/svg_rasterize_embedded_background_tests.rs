@@ -1,6 +1,19 @@
-use super::{embedded_background, solid_background};
+use super::{embedded_background, embedded_background_with_lookup, solid_background};
 use crate::markdown::svg_rasterize::SvgRasterizeOps;
 use base64::{Engine, engine::general_purpose::STANDARD};
+
+#[test]
+fn unavailable_closing_tag_preserves_the_original_svg() {
+    const SOURCE: &[u8] = b"<svg style='background:red'></svg>";
+    assert!(embedded_background(SOURCE).is_some());
+    assert!(
+        embedded_background_with_lookup(SOURCE, |value| {
+            assert_eq!(value.as_bytes(), SOURCE);
+            None
+        })
+        .is_none()
+    );
+}
 
 #[test]
 fn embedded_svg_background_is_painted_in_native_image() -> Result<(), Box<dyn std::error::Error>> {

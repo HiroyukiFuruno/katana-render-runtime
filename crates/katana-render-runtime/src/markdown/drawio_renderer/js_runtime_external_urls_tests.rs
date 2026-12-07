@@ -1,6 +1,18 @@
 use super::*;
 
 #[test]
+fn canonical_icon_parser_failure_is_reported() {
+    let result = canonical_icon_url_with_parser(
+        "https://icons.diagrams.net/iconfinder/data/icons/a/b.png",
+        |_| Err(url::ParseError::EmptyHost),
+    );
+    assert_eq!(
+        result.err().as_deref(),
+        Some("Draw.io canonical external icon URL is invalid")
+    );
+}
+
+#[test]
 fn rejects_raw_parent_path_before_url_normalization() {
     assert!(
         canonical_icon_url("https://icons.diagrams.net/iconfinder/data/icons/a/../b.png").is_err()

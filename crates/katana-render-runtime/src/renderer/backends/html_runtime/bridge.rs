@@ -108,7 +108,17 @@ fn mark_native_dom_error<'scope>(
         name.into(),
         v8::PropertyAttribute::NONE,
     );
-    if let Some(key) = native_dom_error_key(scope) {
+    let key = native_dom_error_key(scope);
+    set_native_dom_error_marker(scope, object, key, message);
+}
+
+fn set_native_dom_error_marker<'scope>(
+    scope: &mut v8::PinScope<'scope, '_>,
+    object: v8::Local<'scope, v8::Object>,
+    key: Option<v8::Local<'scope, v8::Private>>,
+    message: v8::Local<'scope, v8::String>,
+) {
+    if let Some(key) = key {
         /* WHY: 印の設定に失敗しても例外はthrowし、非公開の印を確認できない例外はJS例外に留める。 */
         let _marked = object.set_private(scope, key, message.into());
     }

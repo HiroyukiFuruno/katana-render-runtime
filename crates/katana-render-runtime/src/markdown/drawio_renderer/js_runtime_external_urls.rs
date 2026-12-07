@@ -42,6 +42,13 @@ fn is_image_reference(before: &str) -> bool {
 }
 
 fn canonical_icon_url(value: &str) -> Result<Url, String> {
+    canonical_icon_url_with_parser(value, Url::parse)
+}
+
+fn canonical_icon_url_with_parser(
+    value: &str,
+    parse_canonical: fn(&str) -> Result<Url, url::ParseError>,
+) -> Result<Url, String> {
     if value.contains("/../") || value.contains("/./") || value.contains('%') {
         return Err("Draw.io external icon URL path is invalid".to_string());
     }
@@ -54,7 +61,7 @@ fn canonical_icon_url(value: &str) -> Result<Url, String> {
         parsed.path().strip_prefix("/data/icons/")
     }
     .ok_or_else(|| "Draw.io external icon URL path is invalid".to_string())?;
-    Url::parse(&format!("https://{ICON_HOST}{ICON_PREFIX}{suffix}"))
+    parse_canonical(&format!("https://{ICON_HOST}{ICON_PREFIX}{suffix}"))
         .map_err(|_| "Draw.io canonical external icon URL is invalid".to_string())
 }
 

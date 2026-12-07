@@ -49,7 +49,19 @@ fn render_with_skia_sampling(
     if !uses_skia_minification(transform, rendering_mode) {
         return false;
     }
-    let Some((image, scale_x, scale_y)) = scaled_raster(raster, transform) else {
+    render_scaled_image(
+        transform,
+        destination,
+        scaled_raster(raster, transform),
+    )
+}
+
+fn render_scaled_image(
+    transform: tiny_skia::Transform,
+    destination: &mut tiny_skia::PixmapMut,
+    scaled: Option<(Image, f32, f32)>,
+) -> bool {
+    let Some((image, scale_x, scale_y)) = scaled else {
         return false;
     };
     paint_scaled_image(&image, transform, scale_x, scale_y, destination).is_some()
@@ -94,13 +106,24 @@ fn scaled_raster(
 fn resample_image(original: &Image, width: u32, height: u32) -> Option<Image> {
     let target_info = premultiplied_info(width, height);
     let mut pixels = vec![0; target_info.compute_byte_size(target_info.min_row_bytes())];
-    let mut target =
-        skia_safe::Pixmap::new(&target_info, &mut pixels, target_info.min_row_bytes())?;
-    let sampling = SamplingOptions::new(
-        skia_safe::FilterMode::Linear,
-        skia_safe::MipmapMode::Nearest,
-    );
-    if !original.peek_pixels()?.scale_pixels(&mut target, sampling) {
+    let scale_succeeded = {
+        let mut target =
+            skia_safe::Pixmap::new(&target_info, &mut pixels, target_info.min_row_bytes())?;
+        let sampling = SamplingOptions::new(
+            skia_safe::FilterMode::Linear,
+            skia_safe::MipmapMode::Nearest,
+        );
+        original.peek_pixels()?.scale_pixels(&mut target, sampling)
+    };
+    finish_resample(target_info, pixels, scale_succeeded)
+}
+
+fn finish_resample(
+    target_info: ImageInfo,
+    pixels: Vec<u8>,
+    scale_succeeded: bool,
+) -> Option<Image> {
+    if !scale_succeeded {
         return None;
     }
     skia_safe::images::raster_from_data(
@@ -289,3 +312,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+crate::svg_engine::owned_svg_model_tests!("../../../src/svg_engine_image_sampling_failure_tests.rs");
