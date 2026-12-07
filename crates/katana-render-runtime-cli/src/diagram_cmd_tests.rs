@@ -285,3 +285,6 @@ fn assert_drawio_reference_update_marker(
 
 #[path = "diagram_cmd_attestation_tests.rs"]
 mod attestation_tests;
+
+#[path = "diagram_cmd_rasterize_tests.rs"]
+mod rasterize_tests;
