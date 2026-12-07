@@ -1,6 +1,29 @@
 use super::{CssStyle, HtmlDocumentNode, InlineEvent, VerticalInlinePlan};
 
 #[test]
+fn space_after_unicode_line_separator_keeps_advance_without_empty_text() {
+    const INLINE_LIMIT: f32 = 200.0;
+    let style = CssStyle::from_element(
+        "div",
+        &[(
+            "style".into(),
+            "writing-mode:vertical-rl;text-orientation:upright".into(),
+        )],
+        &CssStyle::browser_default(),
+    );
+    let plan = |text: &str| {
+        VerticalInlinePlan::new(&[HtmlDocumentNode::Text(text.into())], &style, INLINE_LIMIT)
+    };
+    let spaced = plan("A\u{2028} B");
+    let adjacent = plan("A\u{2028}B");
+    assert!(spaced.height() > adjacent.height());
+    assert!(spaced.events.iter().all(|event| match event {
+        InlineEvent::Text { text, .. } => !text.trim_matches(' ').is_empty(),
+        _ => true,
+    }));
+}
+
+#[test]
 fn trailing_collapsed_whitespace_is_pending_without_creating_a_fragment() {
     let style = CssStyle::from_element(
         "div",
