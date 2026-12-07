@@ -247,6 +247,9 @@ fn real_v8_x_height_bridge_returns_bundled_font_metric() -> Result<(), String> {
     Ok(())
 }
 
+#[path = "diagram_svg_font_metrics_bridge_tests.rs"]
+mod svg_text_metrics_tests;
+
 #[cfg(target_os = "macos")]
 #[test]
 fn real_v8_x_height_bridge_leaves_metric_undefined_for_symbol_font() -> Result<(), String> {

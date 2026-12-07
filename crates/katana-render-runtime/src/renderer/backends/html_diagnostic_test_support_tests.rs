@@ -48,3 +48,20 @@ fn diagnostic_capture_panics_on_mutex_poison() {
     poison(&capture);
     assert!(catch_unwind(AssertUnwindSafe(|| capture.capture(TestFields))).is_err());
 }
+
+#[test]
+fn subscriber_span_lifecycle_keeps_event_capture_available() -> Result<(), String> {
+    let capture = EventCapture::<TestFields>::new(accepts_all, true);
+    tracing::subscriber::with_default(capture.clone(), || {
+        let parent = tracing::info_span!("diagnostic parent", state = "initial");
+        let child = tracing::debug_span!(parent: &parent, "diagnostic child");
+        parent.record("state", &"updated");
+        child.follows_from(&parent);
+        let _entered = parent.enter();
+        tracing::event!(tracing::Level::INFO, "diagnostic event");
+    });
+
+    let events = capture.events.lock().map_err(|error| error.to_string())?;
+    assert_eq!(events.len(), 1);
+    Ok(())
+}
