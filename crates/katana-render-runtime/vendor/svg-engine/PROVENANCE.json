@@ -557,9 +557,9 @@
       "source": "crates/resvg/src/filter/mod.rs",
       "destination": "resvg/filter/mod.rs",
       "sourceSha256": "478810f477d240503d51881920dba43958d32aab69a8b293b074f132cecd8bf9",
-      "transplantedSha256": "3d546e2dee5897aa2c6b3f26dd79d9e1c55581bc39dc29f00f6d9e0cc9acecf0",
+      "transplantedSha256": "965cfe4e5dd69044292df049901fccfebfd642b562d041c965aecfc3b1f68c17",
       "sourceBytes": 36494,
-      "transplantedBytes": 41440,
+      "transplantedBytes": 41168,
       "adaptations": {
         "cratePaths": 4,
         "enabledFeaturePredicates": {},

@@ -23,19 +23,21 @@ fn source() -> Result<tiny_skia::Pixmap, String> {
 
 #[test]
 fn clear_outside_subregion_clears_right_and_bottom_edges() -> Result<(), String> {
-    let source = source()?;
-    let subregion = tiny_skia::IntRect::from_xywh(1, 1, 2, 2).ok_or("invalid subregion")?;
-    let result = clear_outside_subregion(
-        super::Image::from_image(source, usvg::filter::ColorInterpolation::SRGB),
-        subregion,
-    )
-    .map_err(|error| format!("{error:?}"))?;
-
-    for y in 0..4 {
-        for x in 0..4 {
-            let pixel = result.pixel(x, y).ok_or("pixel missing")?;
-            let inside = (1..3).contains(&x) && (1..3).contains(&y);
-            assert_eq!(pixel.alpha() != 0, inside, "unexpected pixel at ({x}, {y})");
+    for (start, end) in [(0, CANVAS_SIZE), (1, CANVAS_SIZE - 1)] {
+        let size = end - start;
+        let subregion = tiny_skia::IntRect::from_xywh(start as i32, start as i32, size, size)
+            .ok_or("invalid subregion")?;
+        let result = clear_outside_subregion(
+            super::Image::from_image(source()?, usvg::filter::ColorInterpolation::SRGB),
+            subregion,
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        for y in 0..CANVAS_SIZE {
+            for x in 0..CANVAS_SIZE {
+                let pixel = result.pixel(x, y).ok_or("pixel missing")?;
+                let inside = (start..end).contains(&x) && (start..end).contains(&y);
+                assert_eq!(pixel.alpha() != 0, inside, "unexpected pixel at ({x}, {y})");
+            }
         }
     }
     Ok(())
