@@ -8,6 +8,20 @@ use crate::markdown::svg_rasterize::{
 };
 
 #[test]
+fn single_line_middle_requires_uniform_positioned_glyph_sizes() -> Result<(), String> {
+    for (body, expected) in [
+        ("<tspan>AB</tspan><tspan>CD</tspan>", true),
+        ("<tspan>AB</tspan><tspan font-size='12'>CD</tspan>", false),
+    ] {
+        let tree = fixture(body, "dy='1'")?;
+        let text = text(&tree)?;
+        assert_eq!(text.chunks().len(), 1);
+        assert_eq!(super::layout_supported(text), expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn additional_lane_rejects_nonzero_first_dy_with_otherwise_valid_lines() -> Result<(), String> {
     let shifted = MULTILINE.replacen("dy='0'", "dy='1'", 1);
     for (body, first_dy, expected) in [(MULTILINE, 0.0, true), (shifted.as_str(), 1.0, false)] {
