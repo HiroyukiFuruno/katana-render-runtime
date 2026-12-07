@@ -58,10 +58,12 @@ fn immutable_native_ttc_face_is_reused_by_the_physical_cache()
     assert!(snapshot.is_immutable_mapping());
     let rasterizer = HtmlGlyphRasterizer::new(&database);
 
-    assert!(
-        rasterizer
-            .cached_file_face(face_id, &path, index, snapshot)?
-            .is_some()
-    );
+    let first = rasterizer
+        .cached_file_face(face_id, &path, index, Arc::clone(&snapshot))?
+        .ok_or("native TTC face missing")?;
+    let second = rasterizer
+        .cached_file_face(face_id, &path, index, snapshot)?
+        .ok_or("cached native TTC face missing")?;
+    assert_eq!(first.as_skia().unique_id(), second.as_skia().unique_id());
     Ok(())
 }
