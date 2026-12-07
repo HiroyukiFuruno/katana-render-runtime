@@ -147,8 +147,14 @@ fn real_font_outline_and_missing_glyph_have_distinct_clip_results() -> Result<()
 
 #[test]
 fn malformed_glyf_outline_produces_an_empty_colr_clip() -> Result<(), String> {
-    let bytes = truncated_outline_fixture::truncated_outline_font()?;
-    let font = skrifa::FontRef::new(&bytes).map_err(|error| error.to_string())?;
+    let bytes = truncated_outline_fixture::FONT;
+    let original = super::FONT_BYTES;
+    assert_eq!(original.len(), bytes.len());
+    assert_eq!(&original[2278..2282], &[0x37, 0x11, 0x21, 0x11]);
+    assert_eq!(&bytes[2278..2282], &[0, 0, 0, 0]);
+    assert_eq!(&original[..2278], &bytes[..2278]);
+    assert_eq!(&original[2282..], &bytes[2282..]);
+    let font = skrifa::FontRef::new(bytes).map_err(|error| error.to_string())?;
     let glyph = GlyphId::new(VALID_OUTLINE_GLYPH);
     let mut svg = super::writer();
     let mut path = String::new();
