@@ -29,7 +29,8 @@ pub(in crate::markdown::svg_rasterize) fn shaped_svg_text_metrics(
     if text.is_empty() {
         return Some(empty_svg_text_metrics(0.0, 0.0));
     }
-    metrics_for_svg_font_runs(text, family, font)
+    let database = html_font_db_for_measured_text(family, text, font.weight, font.italic);
+    metrics_for_database(&database, family, text, font)
 }
 
 fn empty_svg_text_metrics(ascent: f32, descent: f32) -> SvgTextRunMetrics {
@@ -56,18 +57,28 @@ pub(super) fn validated_svg_font_shape(size: f32, weight: u16, italic: bool) -> 
     Some(font)
 }
 
-fn metrics_for_svg_font_runs(
-    text: &str,
+fn metrics_for_database(
+    database: &std::sync::Arc<resvg::usvg::fontdb::Database>,
     family: &str,
+    text: &str,
     font: FontShape,
 ) -> Option<SvgTextRunMetrics> {
-    let database = html_font_db_for_measured_text(family, text, font.weight, font.italic);
-    let base = matching_font_face(&database, family, font.weight, font.italic)
-        .or_else(|| matching_font_face(&database, "sans-serif", font.weight, font.italic))?;
+    let base = matching_font_face(database, family, font.weight, font.italic)
+        .or_else(|| matching_font_face(database, "sans-serif", font.weight, font.italic))?;
+    metrics_for_resolved_font_runs(database, base, family, text, font)
+}
+
+fn metrics_for_resolved_font_runs(
+    database: &std::sync::Arc<resvg::usvg::fontdb::Database>,
+    base: resvg::usvg::fontdb::ID,
+    family: &str,
+    text: &str,
+    font: FontShape,
+) -> Option<SvgTextRunMetrics> {
     let mut result = empty_svg_text_metrics(f32::NEG_INFINITY, f32::NEG_INFINITY);
     let includes_primary =
-        accumulate_svg_font_run_metrics(&database, base, family, text, font, &mut result)?;
-    include_svg_primary_strut(&database, base, font, includes_primary, &mut result)?;
+        accumulate_svg_font_run_metrics(database, base, family, text, font, &mut result)?;
+    include_svg_primary_strut(database, base, font, includes_primary, &mut result)?;
     validated_svg_run_metrics(result)
 }
 
