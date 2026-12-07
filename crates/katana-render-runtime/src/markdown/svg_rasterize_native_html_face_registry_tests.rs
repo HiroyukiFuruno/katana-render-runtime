@@ -87,11 +87,12 @@ fn glyph_outline_ignores_an_alias_after_its_native_scope_ends() -> Result<(), St
         })
         .map(|candidate| candidate.id)
         .ok_or("registered alias was not added to the database")?;
+    assert_no_saved_outline(&aliased_database, aliased_id);
     drop(scope);
-
-    assert_eq!(
-        glyph_outline(&aliased_database, aliased_id, GlyphId(0), &[]),
-        None
-    );
+    assert_no_saved_outline(&aliased_database, aliased_id);
     Ok(())
+}
+
+fn assert_no_saved_outline(database: &resvg::usvg::fontdb::Database, id: resvg::usvg::fontdb::ID) {
+    assert_eq!(glyph_outline(database, id, GlyphId(0), &[]), None);
 }
