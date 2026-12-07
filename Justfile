@@ -166,6 +166,10 @@ python-lint:
 python-typecheck:
     MYPYPATH={{HTML_PERFORMANCE_TYPING_PATH}} {{HTML_PERFORMANCE_SCIPY_ENV}} uvx --with-requirements {{quote(HTML_PERFORMANCE_PYTHON_REQUIREMENTS)}} --from mypy==2.4.0 mypy --strict scripts
 
+# 未接続のテストを含む所有Rustソースを検出する。
+test-source-reachability:
+    python3 scripts/quality/cargo_shear_unlinked_source_gate.py --root "{{REPO_ROOT}}"
+
 # 所有コードとテストの未承認重複を必須検査として検出する。
 duplication-check:
     bun scripts/quality/duplication-check.ts

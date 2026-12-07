@@ -64,7 +64,7 @@ SCHEDULER_DEPENDENCIES: dict[str, list[str]] = {
     "rust-facts-host-prebuild": ["capacity-admission"],
     "capacity-admission": ["source-static-foundation"],
     "static": ["source-static", "dependency-leak"],
-    "source-static": ["source-static-foundation", "biome"],
+    "source-static": ["source-static-foundation", "biome", "test-source-reachability"],
     "source-static-foundation": [
         "runtime-bundle-check",
         "runtime-asset-check",
@@ -87,6 +87,7 @@ SCHEDULER_DEPENDENCIES: dict[str, list[str]] = {
     "typecheck": [],
     "python-lint": [],
     "python-typecheck": [],
+    "test-source-reachability": [],
     "shell-lint": [],
     "duplication-check": [],
     "html-harness-contract-check": [],

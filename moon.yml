@@ -71,6 +71,10 @@ tasks:
     command: ['just', 'python-typecheck']
     inputs: *quality-inputs
 
+  test-source-reachability:
+    command: ['just', 'test-source-reachability']
+    inputs: *quality-inputs
+
   shell-lint:
     command: ['just', 'shell-lint']
     inputs: *quality-inputs
@@ -108,7 +112,7 @@ tasks:
   source-static:
     command: noop
     inputs: *quality-inputs
-    deps: ['source-static-foundation', 'biome']
+    deps: ['source-static-foundation', 'biome', 'test-source-reachability']
 
   mathjax-import-pin-preflight:
     command: ['just', 'mathjax-import-pin-preflight']
