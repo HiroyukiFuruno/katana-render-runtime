@@ -38,6 +38,21 @@ fn overflow_paint_without_an_element_owner_records_layout_error() {
 }
 
 #[test]
+fn anonymous_vertical_container_paints_without_recording_an_owner_box() {
+    const WIDTH: f32 = 100.0;
+    let mut renderer = test_renderer();
+    let mut style = CssStyle::browser_default();
+    style.apply("writing-mode", "vertical-rl");
+    let children = [HtmlDocumentNode::Text("縦".into())];
+    let bottom =
+        renderer.render_container(&children, 0.0, 0.0, WIDTH, &style, DetailsContext::NONE);
+    assert!(bottom > 0.0);
+    assert!(renderer.svg.contains("縦"));
+    assert!(renderer.element_boxes.is_empty());
+    assert!(renderer.layout_error.is_none());
+}
+
+#[test]
 fn premeasured_auto_height_is_consumed_once_by_its_sticky_owner() {
     let mut renderer = test_renderer();
     let style = relative_style();
