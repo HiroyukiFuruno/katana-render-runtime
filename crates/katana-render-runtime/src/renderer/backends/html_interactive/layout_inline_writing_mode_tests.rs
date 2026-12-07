@@ -52,6 +52,23 @@ fn stretched_flex_child_uses_its_used_height_for_vertical_wrapping() -> Result<(
     Ok(())
 }
 
+#[test]
+fn auto_height_vertical_container_keeps_text_in_flow() -> Result<(), String> {
+    let html = "<style>html,body{margin:0}</style><div id=vertical style='writing-mode:vertical-rl;text-orientation:upright;width:160px;font-size:20px;line-height:20px'><span id=a>日</span><span id=b>本</span><span id=c>語</span><span id=d>文</span></div>";
+    let positions = positions_for_source(html)?;
+    const TOLERANCE: f32 = 1.0;
+    for pair in positions.windows(2) {
+        assert!((pair[1].x - pair[0].x).abs() < TOLERANCE, "{positions:?}");
+        assert!(pair[1].y > pair[0].y, "{positions:?}");
+    }
+
+    let (width, height, svg) = vertical_container_output(html)?;
+    assert_eq!(width, 160.0);
+    assert!(height >= positions[3].y - positions[0].y + 20.0);
+    assert!(svg.contains("<text "), "vertical text should be painted");
+    Ok(())
+}
+
 fn viewport() -> HtmlBrowserViewport {
     HtmlBrowserViewport {
         width: VIEWPORT_WIDTH,
@@ -158,9 +175,15 @@ fn parse_text_position(text: &str) -> Option<(f32, f32)> {
 
 #[test]
 fn vertical_auto_width_is_reported_to_the_consumer() -> Result<(), String> {
-    let mut document = HtmlDocument::parse(
+    let (width, height, _) = vertical_container_output(
         "<style>body{margin:0}</style><div id=vertical style='writing-mode:vertical-rl;text-orientation:upright;height:40px;padding:8px;border:1px solid;font-size:20px;line-height:20px'>日本語文</div>",
-    );
+    )?;
+    assert_eq!((width, height), (VERTICAL_BOX_WIDTH, VERTICAL_BOX_HEIGHT));
+    Ok(())
+}
+
+fn vertical_container_output(html: &str) -> Result<(f32, f32, String), String> {
+    let mut document = HtmlDocument::parse(html);
     let id = document
         .get_element_by_id("vertical")
         .ok_or("missing container")?;
@@ -171,9 +194,5 @@ fn vertical_auto_width_is_reported_to_the_consumer() -> Result<(), String> {
         .iter()
         .find(|entry| entry.node_id == id)
         .ok_or("missing rendered container")?;
-    assert_eq!(
-        (bounds.width, bounds.height),
-        (VERTICAL_BOX_WIDTH, VERTICAL_BOX_HEIGHT)
-    );
-    Ok(())
+    Ok((bounds.width, bounds.height, layout.svg))
 }

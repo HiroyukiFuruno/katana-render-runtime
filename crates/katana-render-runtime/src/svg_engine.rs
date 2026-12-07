@@ -66,6 +66,10 @@ pub(crate) mod usvg;
 mod writer_tests;
 
 #[cfg(test)]
+#[path = "svg_engine_truncated_outline_fixture.rs"]
+mod truncated_outline_fixture;
+
+#[cfg(test)]
 #[path = "svg_engine_parser_boundary_tests.rs"]
 mod parser_boundary_tests;
 

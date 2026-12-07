@@ -196,6 +196,9 @@ fn shared_svg_font_rejects_a_missing_glyph_id_and_malformed_document() -> TestRe
     assert_shared_svg_rejection(&malformed, None)
 }
 
+#[path = "svg_engine_text_flatten_malformed_tests.rs"]
+mod malformed_tests;
+
 #[test]
 fn svg_in_ot_emoji_flattens_and_renders_through_the_text_route() -> TestResult<()> {
     let options = bitmap_options(SVG_FONT)?;
