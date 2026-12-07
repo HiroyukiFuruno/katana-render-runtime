@@ -23,10 +23,11 @@ fn source() -> Result<tiny_skia::Pixmap, String> {
 
 #[test]
 fn clear_outside_subregion_clears_right_and_bottom_edges() -> Result<(), String> {
-    for (start, end) in [(0, CANVAS_SIZE), (1, CANVAS_SIZE - 1)] {
-        let size = end - start;
-        let subregion = tiny_skia::IntRect::from_xywh(start as i32, start as i32, size, size)
-            .ok_or("invalid subregion")?;
+    let canvas_end = CANVAS_SIZE as i32;
+    for (start, end) in [(0, canvas_end), (1, canvas_end - 1), (-1, 1)] {
+        let size = (end - start) as u32;
+        let subregion =
+            tiny_skia::IntRect::from_xywh(start, start, size, size).ok_or("invalid subregion")?;
         let result = clear_outside_subregion(
             super::Image::from_image(source()?, usvg::filter::ColorInterpolation::SRGB),
             subregion,
@@ -35,7 +36,8 @@ fn clear_outside_subregion_clears_right_and_bottom_edges() -> Result<(), String>
         for y in 0..CANVAS_SIZE {
             for x in 0..CANVAS_SIZE {
                 let pixel = result.pixel(x, y).ok_or("pixel missing")?;
-                let inside = (start..end).contains(&x) && (start..end).contains(&y);
+                let inside =
+                    (start..end).contains(&(x as i32)) && (start..end).contains(&(y as i32));
                 assert_eq!(pixel.alpha() != 0, inside, "unexpected pixel at ({x}, {y})");
             }
         }
