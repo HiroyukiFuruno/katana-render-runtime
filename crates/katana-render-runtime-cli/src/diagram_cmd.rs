@@ -69,7 +69,7 @@ impl DiagramCommand {
             attestation.capture_input(&input)?;
         }
         let output = match &mut attestation {
-            Some(attestation) => attestation.capture_render(&input.source, || {
+            Some(attestation) => attestation.capture_render(&input.source, &mut || {
                 renderer.render(&input).map_err(anyhow::Error::from)
             })?,
             None => renderer.render(&input).map_err(anyhow::Error::from)?,

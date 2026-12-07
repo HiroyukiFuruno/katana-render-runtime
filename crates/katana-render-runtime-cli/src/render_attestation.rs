@@ -108,7 +108,7 @@ impl RenderAttestation {
     pub(super) fn capture_render(
         &mut self,
         source: &str,
-        render: impl FnOnce() -> anyhow::Result<RenderOutput>,
+        render: &mut dyn FnMut() -> anyhow::Result<RenderOutput>,
     ) -> anyhow::Result<RenderOutput> {
         ensure!(
             self.classic.is_none(),

@@ -34,7 +34,7 @@ impl ClassicCapture {
 pub(super) fn capture(
     artifacts: &Path,
     source: &str,
-    render: impl FnOnce() -> anyhow::Result<RenderOutput>,
+    render: &mut dyn FnMut() -> anyhow::Result<RenderOutput>,
 ) -> anyhow::Result<(RenderOutput, ClassicCapture)> {
     let state = Arc::new(Mutex::new(CaptureState::new()));
     let subscriber = CaptureSubscriber {

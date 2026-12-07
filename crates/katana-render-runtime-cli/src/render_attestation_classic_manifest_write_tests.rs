@@ -116,7 +116,7 @@ fn capture_state() -> anyhow::Result<CaptureState> {
 #[test]
 fn capture_without_runtime_events_is_rejected_before_writing() -> anyhow::Result<()> {
     let artifacts = unit_tempdir()?;
-    let error = capture(artifacts.path(), SOURCE, || Ok(unit_output()))
+    let error = capture(artifacts.path(), SOURCE, &mut || Ok(unit_output()))
         .err()
         .context("capture accepted a render without runtime events")?;
     ensure!(
@@ -133,7 +133,7 @@ fn capture_without_runtime_events_is_rejected_before_writing() -> anyhow::Result
 #[test]
 fn capture_rejects_a_poisoned_runtime_subscriber_before_writing() -> anyhow::Result<()> {
     let artifacts = unit_tempdir()?;
-    let error = capture(artifacts.path(), SOURCE, || {
+    let error = capture(artifacts.path(), SOURCE, &mut || {
         tracing::dispatcher::get_default(|dispatch| {
             let subscriber = dispatch
                 .downcast_ref::<CaptureSubscriber>()
@@ -159,7 +159,7 @@ fn capture_rejects_a_poisoned_runtime_subscriber_before_writing() -> anyhow::Res
 fn capture_rejects_a_subscriber_retained_after_render() -> anyhow::Result<()> {
     let artifacts = unit_tempdir()?;
     let mut escaped_dispatch = None;
-    let error = capture(artifacts.path(), SOURCE, || {
+    let error = capture(artifacts.path(), SOURCE, &mut || {
         tracing::dispatcher::get_default(|dispatch| escaped_dispatch = Some(dispatch.clone()));
         Ok(unit_output())
     })
