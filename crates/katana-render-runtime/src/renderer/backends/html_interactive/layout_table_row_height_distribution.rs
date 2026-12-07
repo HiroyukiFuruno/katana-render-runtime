@@ -66,9 +66,8 @@ fn distribute_proportional(heights: &mut [f32], extra: f32) {
         heights[index] += rounded;
         distributed += rounded;
     }
-    if let Some(last) = heights.last_mut() {
-        *last += extra - distributed;
-    }
+    let last_index = heights.len() - 1;
+    heights[last_index] += extra - distributed;
 }
 
 #[cfg(test)]
