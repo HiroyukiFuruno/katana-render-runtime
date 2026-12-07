@@ -49,6 +49,11 @@ fn reports_kdr_supplemental_rule_families() -> TestResult<()> {
         "crates/katana-render-runtime-cli/src/bad.rs",
         cli_duplicate_source(),
     )?;
+    write_file(
+        &root,
+        "crates/katana-render-runtime/src/markdown/svg_rasterize_text_font_family.rs",
+        "#[cfg(all(test, target_os = \"linux\"))] fn font_choice() {}",
+    )?;
 
     let violations = KdrLinter::lint_workspace(&root)?;
     let report = ViolationReport::format(&violations);
@@ -70,7 +75,7 @@ fn required_kal_messages() -> [&'static str; 7] {
     ]
 }
 
-fn required_supplemental_rules() -> [&'static str; 8] {
+fn required_supplemental_rules() -> [&'static str; 9] {
     [
         "function-length",
         "prohibited-method",
@@ -80,6 +85,7 @@ fn required_supplemental_rules() -> [&'static str; 8] {
         "renderer-boundary",
         "cli-renderer-duplication",
         "runtime-bundle-boundary",
+        "font-platform-boundary",
     ]
 }
 
