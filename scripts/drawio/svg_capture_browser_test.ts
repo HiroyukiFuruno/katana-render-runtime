@@ -1,10 +1,21 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PlaywrightLoader } from "../mermaid/official-renderer";
-import type { PageHandle } from "../mermaid/official-renderer-types";
+import type { BrowserHandle, PageHandle } from "../mermaid/official-renderer-types";
 import { captureDrawioSvg, drawioCaptureHtml } from "./svg-capture";
+
+let browser: BrowserHandle | undefined;
+
+beforeAll(async () => {
+  const { chromium } = await new PlaywrightLoader().load();
+  browser = await chromium.launch({ headless: true });
+});
+
+afterAll(async () => {
+  await browser?.close();
+});
 
 function pngWidth(filePath: string): number {
   const png = fs.readFileSync(filePath);
@@ -28,22 +39,17 @@ async function captureWidth(page: PageHandle, outputDir: string, width: number):
 }
 
 async function withCapturePage(run: (page: PageHandle, outputDir: string) => Promise<void>) {
+  if (!browser) throw new Error("Draw.io capture browser is not initialized");
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-svg-capture-"));
   try {
-    const { chromium } = await new PlaywrightLoader().load();
-    const browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({
+      viewport: { width: 1520, height: 845 },
+      deviceScaleFactor: 1,
+    });
     try {
-      const page = await browser.newPage({
-        viewport: { width: 1520, height: 845 },
-        deviceScaleFactor: 1,
-      });
-      try {
-        await run(page, outputDir);
-      } finally {
-        await page.close();
-      }
+      await run(page, outputDir);
     } finally {
-      await browser.close();
+      await page.close();
     }
   } finally {
     fs.rmSync(outputDir, { recursive: true, force: true });
