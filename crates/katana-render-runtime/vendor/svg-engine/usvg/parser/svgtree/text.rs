@@ -9,6 +9,9 @@ use super::{AId, Document, EId, NodeId, NodeKind, SvgNode};
 
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
 
+#[cfg(test)]
+crate::svg_engine::owned_svg_model_tests!("../../../../../src/svg_engine_svgtree_text_edge_tests.rs");
+
 pub(crate) fn parse_svg_text_element<'input>(
     parent: roxmltree::Node<'_, 'input>,
     parent_id: NodeId,

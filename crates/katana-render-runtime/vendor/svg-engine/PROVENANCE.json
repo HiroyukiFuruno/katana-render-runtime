@@ -239,9 +239,9 @@
       "source": "crates/usvg/src/parser/svgtree/text.rs",
       "destination": "usvg/parser/svgtree/text.rs",
       "sourceSha256": "418b73948d1a819a8f3bf09f0a7f3c139707080a8cc76ef863d7c79402b25a41",
-      "transplantedSha256": "1328e03fe617394346c4d47048e1e94fe193884993cd6d44b6779345495bf8f3",
+      "transplantedSha256": "21f992d4117206c7e057c0670e98325aa2ac5cea524dcacea8e52d79b581c3bf",
       "sourceBytes": 12133,
-      "transplantedBytes": 10236,
+      "transplantedBytes": 10353,
       "adaptations": {
         "cratePaths": 0,
         "enabledFeaturePredicates": {},
