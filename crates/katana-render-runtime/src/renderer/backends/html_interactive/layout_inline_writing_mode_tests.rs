@@ -70,6 +70,20 @@ fn auto_height_vertical_container_keeps_text_in_flow() -> Result<(), String> {
 }
 
 #[test]
+fn absolute_auto_height_vertical_container_uses_its_positioned_box() -> Result<(), String> {
+    let (width, height, svg) = vertical_container_output(
+        "<style>html,body{margin:0}</style><div style='position:relative;width:120px;height:100px'><div id=vertical style='position:absolute;left:0;right:0;top:0;writing-mode:vertical-rl;text-orientation:upright;font-size:20px;line-height:20px'>日本語文</div></div>",
+    )?;
+    assert_eq!(width, 120.0);
+    assert!(height > 0.0);
+    assert!(
+        svg.contains("<text "),
+        "absolute vertical text should be painted"
+    );
+    Ok(())
+}
+
+#[test]
 fn nested_vertical_wrapper_height_constrains_intrinsic_plan() -> Result<(), String> {
     let html = "<style>html,body{margin:0}</style><div id=vertical style='writing-mode:vertical-rl;font-size:20px;line-height:20px'><div><div style='height:40px'><span>日本語文</span></div></div></div>";
     let (width, height, svg) = vertical_container_output(html)?;
