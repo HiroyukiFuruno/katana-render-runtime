@@ -39,6 +39,7 @@ on:
         type: choice
         options:
           - both
+          - release26-spot
           - linux
           - linux-assets
           - linux-browser
@@ -2631,3 +2632,70 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: just VERSION="${{ steps.version.outputs.version }}" release-preflight-check
+
+  verify-linux-contract:
+    name: Linux targeted coverage contract
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e35fff83ca026e6d413fb9176517d048e12f6a9b
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: "1.100.1"
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
+        with:
+          tool: cargo-nextest@0.9.148
+      - name: Confirm fixed candidate and run relevant three contracts
+        run: |
+          test "$(git rev-parse HEAD)" = "e35fff83ca026e6d413fb9176517d048e12f6a9b"
+          cargo --version
+          cargo llvm-cov --version
+          python3 -m unittest discover -s scripts/release -p native_nextest_retry_library_contract_test.py
+  verify-windows-regressions:
+    name: Windows targeted render regressions
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e35fff83ca026e6d413fb9176517d048e12f6a9b
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: "1.100.1"
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: ci-v2-windows-latest-stable-default
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
+        with:
+          tool: cargo-nextest@0.9.148
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
+        with:
+          tool: just
+      - name: Rebuild V8 static archive on Windows
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne "e35fff83ca026e6d413fb9176517d048e12f6a9b") { throw "Wrong source commit" }
+          cargo clean -p katana-render-runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build -p katana-render-runtime-cli --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run only four Windows regression cases
+        shell: pwsh
+        run: |
+          just plantuml-install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          just --command cargo nextest run --workspace --all-targets --all-features --locked --no-fail-fast --retries 0 --user-config-file scripts/release/nextest-local-user.toml --test-threads 1 -E 'test(~fake_bundle_pads_aws_left_label_overflow) | test(~packaged_drawio_preserves_official_export_bounds::case_6_multiline_left_label) | test(~attestation_rejects_noncanonical_destination_parent) | test(~embedded_svg_helvetica_uses_the_platform_compatible_face)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
