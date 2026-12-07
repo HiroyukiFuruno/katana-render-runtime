@@ -222,13 +222,20 @@ fn drawio_reference_update_dispatches_to_drawio_recipe() -> Result<(), Box<dyn s
 fn run_drawio_reference_update_child(
     fixtures: std::ffi::OsString,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    const MIN_SCORE: f32 = 99.0;
+    let fixtures = PathBuf::from(fixtures);
     let result = DiagramCommand::new(DiagramKind::Drawio).run(DiagramAction::ReferenceUpdate {
-        fixtures: fixtures.into(),
+        fixtures: fixtures.clone(),
     });
     assert!(
         result.is_ok(),
         "Draw.io reference update failed: {result:?}"
     );
+    DiagramCommand::new(DiagramKind::Drawio).run(DiagramAction::Compare {
+        fixtures: fixtures.clone(),
+        min_score: MIN_SCORE,
+    })?;
+    DiagramCommand::new(DiagramKind::Drawio).run(DiagramAction::Bench { fixtures })?;
     Ok(())
 }
 
@@ -242,7 +249,11 @@ fn drawio_reference_update_project() -> Result<(TempDir, PathBuf), Box<dyn std::
     )?;
     std::fs::write(
         project.path().join("Justfile"),
-        "drawio-reference fixtures:\n    @echo drawio-reference > \"{{fixtures}}/invocation.log\"\n",
+        concat!(
+            "drawio-reference fixtures:\n    @echo drawio-reference > \"{{fixtures}}/invocation.log\"\n",
+            "drawio-compare fixtures min_score:\n    @echo drawio-compare {{min_score}} >> \"{{fixtures}}/invocation.log\"\n",
+            "drawio-bench fixtures:\n    @echo drawio-bench >> \"{{fixtures}}/invocation.log\"\n",
+        ),
     )?;
     Ok((project, fixtures))
 }
@@ -265,7 +276,10 @@ fn assert_drawio_reference_update_marker(
     fixtures: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let marker = std::fs::read_to_string(fixtures.join("invocation.log"))?;
-    assert_eq!(marker.trim(), "drawio-reference");
+    assert_eq!(
+        marker.lines().collect::<Vec<_>>(),
+        ["drawio-reference", "drawio-compare 99", "drawio-bench"]
+    );
     Ok(())
 }
 
