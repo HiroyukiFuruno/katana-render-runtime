@@ -1763,7 +1763,7 @@ def _coverage_visit_stamp(path: Path, target: Path,
 
 def coverage_cleanup_preflight(root: Path, target: Path, selected: Path,
                                protected_refs: list[str]) -> None:
-    # 公式0.9.1のworkspace cleanとrunの暗黙cleanはmetadata targetの共有出力も消す。
+    # workspace cleanとrunの暗黙cleanからmetadata targetの共有出力を保護する。
     footprint = (selected, target / "llvm-cov/html", target / "llvm-cov/text", target / "ui",
                  target / "tests/trybuild", target / "tests/target")
     _coverage_cleanup_preflight(root, target, footprint, protected_refs)
@@ -1869,8 +1869,8 @@ def coverage_tool_version(root: Path, command: list[str]) -> JsonObject:
         result = subprocess.run(query, cwd=root, env=os.environ.copy(), capture_output=True,
                                 timeout=30, check=False)
         evidence.update(stdout_hex=result.stdout.hex(), stderr_hex=result.stderr.hex(), exit=result.returncode)
-        if result.returncode != 0 or result.stdout.strip() != b"cargo-llvm-cov 0.9.1":
-            raise RuntimeError("coverage cleanup requires admitted cargo-llvm-cov 0.9.1")
+        if result.returncode != 0 or result.stdout.strip() != b"cargo-llvm-cov 0.9.4":
+            raise RuntimeError("coverage cleanup requires admitted cargo-llvm-cov 0.9.4")
     except subprocess.TimeoutExpired as error:
         evidence["failure"] = "timeout"
         for name, value in (("stdout_hex", error.stdout), ("stderr_hex", error.stderr)):

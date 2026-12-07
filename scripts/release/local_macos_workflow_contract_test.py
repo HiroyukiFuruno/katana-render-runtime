@@ -466,6 +466,7 @@ class LocalMacOSWorkflowContractTest(unittest.TestCase):
 
     def test_previous_workflow_hash_cannot_satisfy_the_current_scope(self) -> None:
         previous_hashes = (
+            "abb4783fe6442cb41afe87d699eed779c9af840fad4089c409912cd0099ccda6",
             "90af766fe88afe6b31e957248c2e3aa3d66b4c3505d0b7a6ffc6e4d649c35c27",
             "3001411b004161561ddc1ef97bcada596271597df40b58656e3669a010cbb7d1",
             "0910109559adc7c9ee68cc6a7d2001996c732ec70670b2df0a061d354a2d1cc5",

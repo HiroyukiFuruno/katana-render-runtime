@@ -4262,7 +4262,7 @@ class CoverageDomainUnitTests(unittest.TestCase):
             yield root, args, environment
 
     def execute(self, root: Path, args: argparse.Namespace, environment: dict[str, str],
-                version: bytes = b"cargo-llvm-cov 0.9.1\n", code: int = 0,
+                version: bytes = b"cargo-llvm-cov 0.9.4\n", code: int = 0,
                 configuration: Path | None = None, worker: Callable[[], None] | None = None) -> int:
         def child(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
             self.calls.append(command)
@@ -4346,7 +4346,7 @@ class CoverageDomainUnitTests(unittest.TestCase):
                     self.assertEqual(self.calls[-1], args.command)
                     self.assertEqual(state.read_bytes(), before)
                     evidence = json.loads(self.errors.getvalue())['coverage_tool_query']
-                    self.assertEqual(bytes.fromhex(evidence['stdout_hex']), b"cargo-llvm-cov 0.9.1\n")
+                    self.assertEqual(bytes.fromhex(evidence['stdout_hex']), b"cargo-llvm-cov 0.9.4\n")
                     self.assertEqual(bytes.fromhex(evidence['stderr_hex']), b"tool-raw\n")
 
     def test_root_coverage_recovers_a_closed_profile_after_finite_eviction_shortfall(self) -> None:
@@ -5038,7 +5038,7 @@ class CoverageDomainUnitTests(unittest.TestCase):
 
     def test_coverage_unknown_tool_version_refuses_and_keeps_raw_query(self) -> None:
         with self.fixture() as (root, args, environment):
-            with self.assertRaisesRegex(RuntimeError, "0.9.1"):
+            with self.assertRaisesRegex(RuntimeError, "0.9.4"):
                 self.execute(root, args, environment, version=b"cargo-llvm-cov 0.9.2\n")
             self.assert_no_worker()
             evidence = json.loads(self.errors.getvalue())['coverage_tool_query']

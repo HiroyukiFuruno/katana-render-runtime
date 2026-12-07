@@ -99,6 +99,9 @@ class NativeNextestRetryLibraryContractTests(unittest.TestCase):
         self.target = self.root / "target"
         self.cov_target = self.target / "llvm-cov-target"
         self.nextest_state = self.target / "nextest-root-state"
+        self.fixture_toolchain = subprocess.check_output(
+            ["rustup", "show", "active-toolchain"], cwd=REPO, text=True,
+        ).split()[0]
         self._write_fixture()
 
     def _write_fixture(self) -> None:
@@ -110,6 +113,9 @@ class NativeNextestRetryLibraryContractTests(unittest.TestCase):
     def _environment(self, attempt: str) -> dict[str, str]:
         environment = dict(os.environ)
         environment.pop("LLVM_PROFILE_FILE", None)
+        environment["RUSTUP_TOOLCHAIN"] = self.fixture_toolchain
+        environment.pop("CARGO_BUILD_BUILD_DIR", None)
+        environment.pop("CARGO_LLVM_COV_BUILD_DIR", None)
         environment["CARGO_TARGET_DIR"] = str(self.target)
         environment["CARGO_LLVM_COV_TARGET_DIR"] = str(self.cov_target)
         environment["NEXTEST_STATE_DIR"] = str(self.nextest_state)
@@ -165,11 +171,12 @@ class NativeNextestRetryLibraryContractTests(unittest.TestCase):
         }
 
     def _compiled_test_hashes(self) -> dict[Path, str]:
-        dependencies = self.cov_target / "krr-coverage" / "deps"
+        # Cargoの中間成果物の配置はツールchainとtargetで異なる。
+        # 使い捨てfixtureのcoverage出力だけから同名の実行ファイルを取得する。
         return {
             path.relative_to(self.cov_target): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in dependencies.glob("native_nextest_retry_fixture-*")
-            if path.is_file() and os.access(path, os.X_OK)
+            for path in sorted(self.cov_target.rglob("native_nextest_retry_fixture-*"))
+            if path.is_file() and os.access(path, os.X_OK) and path.suffix in {"", ".exe"}
         }
 
     def _run_initial_failed_attempt(self) -> tuple[str, dict[str, object], dict[Path, bytes]]:
@@ -190,6 +197,8 @@ class NativeNextestRetryLibraryContractTests(unittest.TestCase):
         ):
             result = self._execute(arguments, name, REPO, dict(os.environ))
             self.assertEqual(result.returncode, 0, result.stderr)
+            if name == "llvm-cov-version":
+                self.assertEqual(result.stdout.strip(), "cargo-llvm-cov 0.9.4")
 
     def _assert_fixture_counts(self, passed: str, failed: str) -> None:
         self.assertEqual((self.state / "passed-count").read_text(), passed)
@@ -356,10 +365,10 @@ fn executes_cli() {
         self._require_tools()
         old = self._run([*self._nextest_arguments(None), "-E", "none()"], "compile-stale")
         self.assertEqual(old.returncode, 4, old.stderr)
-        binaries = [self.cov_target / name for name in self._compiled_test_hashes()
-                    if name.suffix in {"", ".exe"}]
+        binaries = {digest: self.cov_target / name
+                    for name, digest in self._compiled_test_hashes().items()}
         self.assertEqual(len(binaries), 1)
-        stale = binaries[0]
+        stale = next(iter(binaries.values()))
         saved = self.root / f"native_nextest_retry_fixture-abcdef1234500000{stale.suffix}"
         shutil.copy2(stale, saved)
         archive = self._archive_fixture_with_cli()
