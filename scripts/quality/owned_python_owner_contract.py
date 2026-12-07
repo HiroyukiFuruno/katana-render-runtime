@@ -16,7 +16,7 @@ LIMITATIONS = [
 
 
 # 実 owner のレビュー済み AST。更新には owner のレビューと実回帰が必要。
-OWNER_AST_SHA256 = "98b7267fa9e7fafdb276b024684a958592f05cbb73be34911b7db693490ec01c"
+OWNER_AST_SHA256 = "c7f798597124bff52d45689c0f13bdafeeb9167dca91facf920c51c416e485a1"
 SCHEDULER_LEAVES = {
     "biome": "biome-run",
     "runtime-asset-script-test": "runtime-asset-script-aggregate-run",

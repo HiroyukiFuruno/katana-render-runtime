@@ -329,6 +329,18 @@ class MoonOwnerAstContractTests(unittest.TestCase):
                 moved.insert(0, phase)
                 self.assertIs(validate(moved), False)
 
+    def test_source_reachability_is_required_before_static_completion(self) -> None:
+        module, phases = self.scheduler_owner_phases()
+        phase = "test-source-reachability"
+        omitted = [item for item in phases if item != phase]
+        self.assertIs(module.scheduler_success_order_valid(omitted), False)
+        moved = list(omitted)
+        moved.insert(moved.index("static") + 1, phase)
+        self.assertIs(module.scheduler_success_order_valid(moved), False)
+        moved = list(omitted)
+        moved.insert(moved.index("static"), phase)
+        self.assertIs(module.scheduler_success_order_valid(moved), True)
+
     def test_quality_producers_remain_independently_schedulable(self) -> None:
         module, phases = self.scheduler_owner_phases()
         first = phases.index("runtime-quality-owned-source-inventory-producer")
