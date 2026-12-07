@@ -219,6 +219,10 @@ fn plain_label_rejects_ambiguous_fallback_siblings() -> TestResult {
         source.replace("<text><tspan>", "<text>unexpected<tspan>"),
         source.replace("<tspan>Label</tspan>", "<path/>"),
         source.replace("<foreignObject>", "<path/><foreignObject>"),
+        source
+            .replace("<switch>", "<g>")
+            .replace("</switch>", "</g>"),
+        source.replace("<text><tspan>Label</tspan></text>", "<path/>"),
     ] {
         assert_eq!(materialize_rich_labels(changed.clone())?, changed);
     }
