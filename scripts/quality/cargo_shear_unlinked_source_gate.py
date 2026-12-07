@@ -21,7 +21,23 @@ KNOWN_CODES = {
     "shear/test_enabled_without_tests",
     "shear/unlinked_files",
 }
-VENDOR_PREFIXES = ("vendor/private-v8/", "vendor/svg-engine/")
+KNOWN_VENDOR_UNLINKED_BY_PACKAGE = {
+    "katana-render-runtime": frozenset({
+        "vendor/private-v8/src/inspector_remote_object.rs",
+        "vendor/private-v8/src/scope/tests/scope_deref_tests.rs",
+        "vendor/svg-engine/resvg/clip.rs",
+        "vendor/svg-engine/resvg/filter/mod.rs",
+        "vendor/svg-engine/resvg/geom.rs",
+        "vendor/svg-engine/resvg/image.rs",
+        "vendor/svg-engine/resvg/mask.rs",
+        "vendor/svg-engine/resvg/path.rs",
+        "vendor/svg-engine/resvg/render.rs",
+        "vendor/svg-engine/usvg/parser/mod.rs",
+        "vendor/svg-engine/usvg/text/mod.rs",
+        "vendor/svg-engine/usvg/tree/mod.rs",
+        "vendor/svg-engine/usvg/writer.rs",
+    }),
+}
 OWNED_TARGET_PREFIXES = ("src/", "tests/", "examples/", "benches/")
 UNLINKED_HEADER = re.compile(r"^(?P<count>[0-9]+) unlinked files? in `(?P<package>[^`]+)`$")
 
@@ -197,7 +213,7 @@ def evaluate_report(root: Path, payload: object, package_roots: dict[str, Path],
             item = {"package": package, "path": path}
             if path.startswith(OWNED_TARGET_PREFIXES):
                 owned_src.append(item)
-            elif path.startswith(VENDOR_PREFIXES):
+            elif path in KNOWN_VENDOR_UNLINKED_BY_PACKAGE.get(package, frozenset()):
                 vendor.append(item)
             elif path.startswith("vendor/"):
                 raise GateError(f"unapproved vendor path: {path}")

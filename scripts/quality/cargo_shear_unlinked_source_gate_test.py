@@ -56,25 +56,41 @@ class CargoShearUnlinkedSourceGateTest(unittest.TestCase):
             root = Path(directory).resolve()
             crate = root / "crates" / "runtime"
             (crate / "src").mkdir(parents=True)
-            (crate / "Cargo.toml").write_text("[package]\nname = \"runtime\"\n", encoding="utf-8")
+            (crate / "Cargo.toml").write_text("[package]\nname = \"katana-render-runtime\"\n", encoding="utf-8")
             (crate / "src" / "orphan_tests.rs").write_text("#[test] fn orphan() {}\n", encoding="utf-8")
-            vendor = crate / "vendor" / "private-v8" / "src" / "scope.rs"
+            vendor = crate / "vendor" / "private-v8" / "src" / "inspector_remote_object.rs"
             vendor.parent.mkdir(parents=True)
             vendor.write_text("// linked through a macro/path boundary\n", encoding="utf-8")
             result = self.gate.evaluate_report(
                 root,
                 report(
-                    "2 unlinked files in `fixture`\n"
+                    "2 unlinked files in `katana-render-runtime`\n"
                     "src/orphan_tests.rs\n"
-                    "vendor/private-v8/src/scope.rs"
+                    "vendor/private-v8/src/inspector_remote_object.rs"
                 ),
-                {"fixture": crate},
+                {"katana-render-runtime": crate},
                 tool_exit=1,
             )
-            self.assertEqual(result["ownedTargetUnlinked"], [{"package": "fixture", "path": "src/orphan_tests.rs"}])
-            self.assertEqual(result["approvedVendorUnlinked"], [{"package": "fixture", "path": "vendor/private-v8/src/scope.rs"}])
+            self.assertEqual(result["ownedTargetUnlinked"], [{"package": "katana-render-runtime", "path": "src/orphan_tests.rs"}])
+            self.assertEqual(result["approvedVendorUnlinked"], [{"package": "katana-render-runtime", "path": "vendor/private-v8/src/inspector_remote_object.rs"}])
             self.assertEqual(result["status"], "fail")
             self.assertEqual(result["toolExit"], 1)
+
+    def test_unknown_vendor_test_file_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            crate = root / "crate"
+            crate.mkdir()
+            (crate / "Cargo.toml").write_text("[package]\nname = \"katana-render-runtime\"\n", encoding="utf-8")
+            orphan = crate / "vendor" / "svg-engine" / "new_test.rs"
+            orphan.parent.mkdir(parents=True)
+            orphan.write_text("#[test] fn orphan() {}\n", encoding="utf-8")
+            with self.assertRaises(self.gate.GateError):
+                self.gate.evaluate_report(
+                    root,
+                    report("1 unlinked file in `katana-render-runtime`\nvendor/svg-engine/new_test.rs"),
+                    {"katana-render-runtime": crate},
+                )
 
     def test_linked_report_has_no_unlinked_finding(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
