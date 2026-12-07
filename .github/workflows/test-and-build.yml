@@ -2635,7 +2635,7 @@ jobs:
 
   verify-linux-contract:
     name: Linux targeted coverage contract
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && inputs.verify_filter != 'windows'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2660,9 +2660,14 @@ jobs:
           python3 -m unittest discover -s scripts/release -p native_nextest_retry_library_contract_test.py
   verify-windows-regressions:
     name: Windows targeted render regressions
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && inputs.verify_filter != 'linux'
     runs-on: windows-latest
     steps:
+      - name: Prepare Windows Git checkout
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+          git config --global core.eol lf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: e35fff83ca026e6d413fb9176517d048e12f6a9b
