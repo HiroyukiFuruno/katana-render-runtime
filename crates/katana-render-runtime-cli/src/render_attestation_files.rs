@@ -42,7 +42,29 @@ pub(super) struct FileRecord {
     pub(super) size: u64,
 }
 
+pub(super) enum ContentCheck {
+    Hash,
+    HashAndSize,
+}
+
 impl FileRecord {
+    pub(super) fn verify_content(
+        &self,
+        bytes: &[u8],
+        check: ContentCheck,
+        message: &'static str,
+    ) -> anyhow::Result<()> {
+        ensure!(
+            self.sha256 == sha256(bytes)
+                && match check {
+                    ContentCheck::Hash => true,
+                    ContentCheck::HashAndSize => self.size == u64::try_from(bytes.len())?,
+                },
+            "{message}"
+        );
+        Ok(())
+    }
+
     pub(super) fn read(path: &Path) -> anyhow::Result<Self> {
         validate_existing(path)?;
         let mut file = File::open(path)?;

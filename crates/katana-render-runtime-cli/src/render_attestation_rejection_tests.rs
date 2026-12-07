@@ -1,3 +1,4 @@
+use super::super::files::ContentCheck;
 use super::super::{FileRecord, create_artifacts, validate_destination};
 use super::{AttestationPaths, Fixture, RenderAttestation, unit_output};
 use crate::canonical_path::CanonicalPath;
@@ -10,6 +11,23 @@ const ATTESTATION_INPUT_FILES: &[&str] = &[
     "render-input.json",
     "raw-input.bin",
 ];
+
+#[test]
+fn content_verification_keeps_the_callers_rejection_message() -> anyhow::Result<()> {
+    const MESSAGE: &str = "file content differs";
+    let fixture = Fixture::new("original")?;
+    let record = FileRecord::read(&fixture.input)?;
+    record.verify_content(b"original", ContentCheck::Hash, MESSAGE)?;
+    record.verify_content(b"original", ContentCheck::HashAndSize, MESSAGE)?;
+    for check in [ContentCheck::Hash, ContentCheck::HashAndSize] {
+        let error = record.verify_content(b"different", check, MESSAGE).err();
+        assert_eq!(
+            error.as_ref().map(ToString::to_string).as_deref(),
+            Some(MESSAGE)
+        );
+    }
+    Ok(())
+}
 
 #[test]
 fn stale_read_and_existing_destinations_fail_without_overwrite() -> anyhow::Result<()> {

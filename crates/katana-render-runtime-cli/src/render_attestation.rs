@@ -12,7 +12,7 @@ mod files;
 mod receipt;
 
 use files::{
-    FileRecord, create_artifacts, input_snapshots, sha256, validate_destination, write_new,
+    ContentCheck, FileRecord, create_artifacts, input_snapshots, validate_destination, write_new,
 };
 
 pub(super) struct AttestationPaths<'a> {
@@ -72,11 +72,11 @@ impl RenderAttestation {
         let token = validate_token(token)?;
         let output = paths.validate()?;
         let input_before = FileRecord::read(paths.input)?;
-        ensure!(
-            input_before.sha256 == sha256(raw_source)
-                && input_before.size == u64::try_from(raw_source.len())?,
-            "input changed after the CLI read"
-        );
+        input_before.verify_content(
+            raw_source,
+            ContentCheck::HashAndSize,
+            "input changed after the CLI read",
+        )?;
         let runtime_before = FileRecord::read(paths.runtime)?;
         let executable_before = FileRecord::read(&std::env::current_exe()?)?;
         let artifacts = create_artifacts(paths.receipt, raw_source)?;
@@ -134,10 +134,11 @@ impl RenderAttestation {
         }
         write_new(&self.output, output.svg.as_bytes())?;
         let written_output = FileRecord::read(&self.output)?;
-        ensure!(
-            written_output.sha256 == sha256(output.svg.as_bytes()),
-            "written output differs from rendered SVG"
-        );
+        written_output.verify_content(
+            output.svg.as_bytes(),
+            ContentCheck::Hash,
+            "written output differs from rendered SVG",
+        )?;
         write_new(&self.artifacts.join("output.svg"), output.svg.as_bytes())?;
         let output_snapshot = FileRecord::read(&self.artifacts.join("output.svg"))?;
         artifacts["output"] = output_snapshot.value();

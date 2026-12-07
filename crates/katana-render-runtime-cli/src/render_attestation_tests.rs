@@ -248,7 +248,7 @@ fn assert_artifact_hashes(receipt: &serde_json::Value) -> anyhow::Result<()> {
         let path = record["path"]
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("missing artifact path"))?;
-        assert_eq!(record["sha256"], super::sha256(&fs::read(path)?));
+        assert_eq!(record["sha256"], super::files::sha256(&fs::read(path)?));
     }
     Ok(())
 }
@@ -256,7 +256,7 @@ fn assert_artifact_hashes(receipt: &serde_json::Value) -> anyhow::Result<()> {
 #[test]
 fn sha256_matches_standard_known_answer() {
     assert_eq!(
-        super::sha256(b"abc"),
+        super::files::sha256(b"abc"),
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     );
 }
