@@ -2,7 +2,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use objc2_core_foundation::CFString;
 use objc2_core_text::CTFont;
-use resvg::usvg::GlyphId;
+use resvg::usvg::{FontVariation, GlyphId};
 
 use super::{
     MAX_FACES, OutlineInstance, RegisteredFace, Scope, apply, canonical_system_face, glyph_outline,
@@ -10,6 +10,8 @@ use super::{
 };
 
 const OUTLINE_TEST_POINT_SIZE: f64 = 12.0;
+const EXPECTED_OUTLINE_CAPACITY: u16 = 32;
+const OUTLINE_KEY_WEIGHT_START: u16 = 400;
 
 fn system_face() -> Result<resvg::usvg::fontdb::FaceInfo, String> {
     let mut database = resvg::usvg::fontdb::Database::new();
@@ -87,6 +89,44 @@ fn glyph_outline_ignores_an_alias_after_its_native_scope_ends() -> Result<(), St
         None
     );
     Ok(())
+}
+
+#[test]
+fn native_registry_rejects_new_outline_keys_at_capacity() -> Result<(), String> {
+    let face = system_face()?;
+    let (instance, _) = real_outline_instance(&face)?;
+    let _scope = Scope::enter();
+    let alias = register(&face, None).ok_or("system face was not registered")?;
+    for key in 0..EXPECTED_OUTLINE_CAPACITY {
+        assert_eq!(
+            register(&face, Some(outline_with_key(&instance, key))),
+            Some(alias.clone())
+        );
+    }
+    assert!(
+        register(
+            &face,
+            Some(outline_with_key(&instance, EXPECTED_OUTLINE_CAPACITY))
+        )
+        .is_none()
+    );
+    assert_eq!(
+        register(&face, Some(outline_with_key(&instance, 0))),
+        Some(alias)
+    );
+    Ok(())
+}
+
+fn outline_with_key(instance: &OutlineInstance, key: u16) -> OutlineInstance {
+    /* WHY: 描画結果ではなく、独立したvariation keyの容量と再利用を検証する。 */
+    OutlineInstance {
+        font: instance.font.clone(),
+        variations: vec![FontVariation::new(
+            *b"wght",
+            f32::from(OUTLINE_KEY_WEIGHT_START + key),
+        )],
+        units_per_em: instance.units_per_em,
+    }
 }
 
 fn aliased_face(
