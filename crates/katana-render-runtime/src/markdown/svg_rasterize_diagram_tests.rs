@@ -38,6 +38,8 @@ fn embedded_text_detection_checks_document_and_image_types() {
         let invalid = format!(r#"<image href="data:image/svg+xml;base64,{payload}"/>"#);
         assert!(embedded_drawio_text_markup(&wrap("drawio", &invalid)).is_none());
     }
+    let invalid_url = r#"<image href="not-a-data-url"/>"#;
+    assert!(embedded_drawio_text_markup(&wrap("drawio", invalid_url)).is_none());
     assert!(
         embedded_drawio_text_markup(
             "<svg aria-roledescription=\"drawio\"><image href=\"data:image/svg+xml"
@@ -56,6 +58,7 @@ fn portable_names_reject_unknown_internal_aliases() {
     );
     let missing = r#"<svg><text font-family="__krr_native_html_face_missing">x</text></svg>"#;
     assert!(super::portable_font_names(missing.to_owned()).is_err());
+    assert!(super::portable_font_names("<svg>".to_owned()).is_err());
 }
 
 #[test]
