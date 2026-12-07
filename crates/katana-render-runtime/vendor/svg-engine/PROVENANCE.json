@@ -88,9 +88,9 @@
       "source": "crates/usvg/src/parser/image.rs",
       "destination": "usvg/parser/image.rs",
       "sourceSha256": "8b25d3be7b87818db7bd28745f9d816a72a60463f08f00530fbf7cad12979be1",
-      "transplantedSha256": "9093136457d3f89ccbe7f7f221a4bc908d50b041bd583e0cb102ce1d78ae9543",
+      "transplantedSha256": "42810f0dce4d1800ba3fd9e4fb8fc38354b2ba5f9c286550046438537408f95f",
       "sourceBytes": 12821,
-      "transplantedBytes": 15273,
+      "transplantedBytes": 15395,
       "adaptations": {
         "cratePaths": 4,
         "enabledFeaturePredicates": {},
