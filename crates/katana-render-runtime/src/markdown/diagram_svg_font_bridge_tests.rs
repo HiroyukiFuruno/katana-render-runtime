@@ -119,7 +119,10 @@ fn rejected_metric_dictionary_throws_and_cannot_be_returned() {
             Some(true)
         );
         let written = super::set_svg_metric_properties(scope, object, metric_fixture(true));
-        assert!(super::completed_bridge_object(scope, object, written).is_none());
+        assert!(
+            super::super::diagram_bridge_result::completed_bridge_object(scope, object, written)
+                .is_none()
+        );
         assert!(scope.exception().is_some_and(|error| {
             error
                 .to_rust_string_lossy(scope)
