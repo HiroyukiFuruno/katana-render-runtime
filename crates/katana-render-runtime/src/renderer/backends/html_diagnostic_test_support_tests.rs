@@ -1,6 +1,7 @@
 use super::*;
 use std::fmt::Debug;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
 use tracing::field::Field;
 
 #[derive(Default)]
@@ -14,16 +15,24 @@ fn accepts_all(_: &Metadata<'_>) -> bool {
     true
 }
 
-fn poison<V>(capture: &EventCapture<V>)
+fn poison<V>(capture: &Arc<EventCapture<V>>)
 where
     V: Visit + Default + Send + 'static,
 {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        let Ok(_guard) = capture.events.lock() else {
-            return;
-        };
-        panic!("poison test mutex");
-    }));
+    let capture = Arc::clone(capture);
+    let handle = std::thread::Builder::new()
+        .name("poison-test".to_owned())
+        .spawn(move || {
+            let Ok(_guard) = capture.events.lock() else {
+                return;
+            };
+            assert!(std::thread::current().name().is_none());
+        });
+    assert!(handle.is_ok());
+    let Ok(handle) = handle else {
+        return;
+    };
+    let _ = handle.join();
 }
 
 #[test]
