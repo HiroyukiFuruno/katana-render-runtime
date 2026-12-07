@@ -36,6 +36,7 @@ fn reports_kal_shared_rule_families() -> TestResult<()> {
 
 #[test]
 fn reports_kdr_supplemental_rule_families() -> TestResult<()> {
+    const EXPECTED_PLATFORM_VIOLATIONS: usize = 3;
     let root = temp_root("supplemental-rules");
     write_manifests(&root)?;
     write_file(
@@ -48,18 +49,33 @@ fn reports_kdr_supplemental_rule_families() -> TestResult<()> {
         "crates/katana-render-runtime-cli/src/bad.rs",
         cli_duplicate_source(),
     )?;
-    write_file(
-        &root,
-        "crates/katana-render-runtime/src/markdown/svg_rasterize_text_font_family.rs",
-        "#[cfg(all(test, target_os = \"linux\"))] fn font_choice() {}",
-    )?;
+    write_font_platform_fixture(&root)?;
 
     let violations = KdrLinter::lint_workspace(&root)?;
+    assert_eq!(
+        violations
+            .iter()
+            .filter(|violation| violation.rule == "font-platform-boundary")
+            .count(),
+        EXPECTED_PLATFORM_VIOLATIONS,
+    );
     let report = ViolationReport::format(&violations);
     for rule in required_supplemental_rules() {
         assert!(report.contains(rule), "{report}");
     }
     Ok(())
+}
+
+fn write_font_platform_fixture(root: &Path) -> TestResult<()> {
+    write_file(
+        root,
+        "crates/katana-render-runtime/src/markdown/svg_rasterize_text_font_family.rs",
+        concat!(
+            "#[cfg(all(test, target_os = \"linux\"))] fn font_choice() {}\n",
+            "#[cfg_attr(unix, inline)] fn font_attributes() {}\n",
+            "fn font_configuration() { let _ = cfg!(target_family = \"windows\"); }\n",
+        ),
+    )
 }
 
 fn required_kal_messages() -> [&'static str; 7] {
@@ -74,7 +90,7 @@ fn required_kal_messages() -> [&'static str; 7] {
     ]
 }
 
-fn required_supplemental_rules() -> [&'static str; 9] {
+fn required_supplemental_rules() -> [&'static str; 8] {
     [
         "function-length",
         "prohibited-method",
@@ -84,7 +100,6 @@ fn required_supplemental_rules() -> [&'static str; 9] {
         "renderer-boundary",
         "cli-renderer-duplication",
         "runtime-bundle-boundary",
-        "font-platform-boundary",
     ]
 }
 
