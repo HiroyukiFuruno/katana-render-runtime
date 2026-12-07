@@ -73,7 +73,10 @@ OWNED_SVG_TEST_ROOTS := "crates/katana-render-runtime/src/svg_engine_*_model_tes
     " crates/katana-render-runtime/src/svg_engine_component_transfer_identity_tests.rs" + \
     " crates/katana-render-runtime/src/svg_engine_converter_id_collision_tests.rs" + \
     " crates/katana-render-runtime/src/svg_engine_filter_internal_boundary_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_writer_dispatch_boundary_tests.rs"
+    " crates/katana-render-runtime/src/svg_engine_writer_dispatch_boundary_tests.rs" + \
+    " crates/katana-render-runtime/src/svg_engine_image_sampling_failure_tests.rs" + \
+    " crates/katana-render-runtime/src/svg_engine_parser_image_slice_bounds_tests.rs" + \
+    " crates/katana-render-runtime/src/svg_engine_svgtree_text_edge_tests.rs"
 
 default: help
 
