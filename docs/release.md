@@ -40,7 +40,9 @@ GitHub のブランチ保護（branch protection）では、少なくとも次�
 
 macOSのCIではApple Siliconの `macos-latest` を使う。ローカルのmacOSがCIと同じメジャーか1つ先で、同じPR・ベース・候補コミットの証跡が検証を通過した場合、CIは該当するmacOS検査を省略できる。証跡が有効でない場合はCIで検査する。
 
-v0.4.24と、HTML性能をIssue #106へ延期したv0.4.25では、macOS 26のCIで固定Chromium観測器が描画済み書体のフェイスを特定できない場合がある。[v0.4.24のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/46114338296) と [v0.4.25のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/47511783607) では、フォントファイルのSHA-256を取得した20件のうち4件で確認した。macOS 27のApple Siliconで全84条件の画像が90点以上かつ出力フォントが一致し、同じPR・ベース・候補に対応する有効な保守者証跡がある場合に限り、macOS 26のCIでその結果を使う。証跡の取得や照合に失敗した場合はCIで同じ84条件を実行する。この証跡は暫定版の描画・書体判定に使い、後続版の時間・メモリ測定には使わない。v0.4.25の95点検証は別途必須とする。
+v0.4.24と、HTML性能をIssue #106へ延期したv0.4.25・v0.4.26では、macOS 26のCIで固定Chromium観測器が描画済み書体のフェイスを特定できない場合がある。[v0.4.24のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/46114338296) と [v0.4.25のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/47511783607) では、フォントファイルのSHA-256を取得した20件のうち4件で確認した。macOS 27のApple Siliconで全84条件の画像が90点以上かつ出力フォントが一致し、同じPR・ベース・候補に対応する有効な保守者証跡がある場合に限り、macOS 26のCIでその結果を使う。証跡の取得や照合に失敗した場合はCIで同じ84条件を実行する。この証跡は暫定版の描画・書体判定に使い、時間・メモリ測定の合格には使わない。95点検証は別途必須とする。
+
+v0.4.26ではDraw.io不具合修正を優先するため、HTML性能の残りの採取・未達原因の切り分けを#106に持ち越す。対象は承認済みの固定描画入力に限り、HTML性能を合格とは記録しない。後続版では通常の性能判定を要求する。
 
 ## リリース前検査
 

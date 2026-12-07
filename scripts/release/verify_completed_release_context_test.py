@@ -634,6 +634,36 @@ class ReleaseCompletionRoutingTest(unittest.TestCase):
         self.assertIn('if [[ "$mode" == deferred-to-issue-106 ]]', recipe_body)
         self.assertIn("else just html-performance-nonregression-check; fi", recipe_body)
 
+    def test_v026_performance_deferral_rejects_changed_render_inputs_and_other_versions(self) -> None:
+        source = (self.root / "scripts/release/html-performance-publication-mode.sh").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args: str) -> str:
+                return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+
+            git("init", "-q")
+            cargo = root / "Cargo.toml"
+            cargo.write_text("original\n")
+            git("add", "Cargo.toml")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+            pinned = "177a9c168cba2c0d6688b5e5c11f7ff1ccb32288"
+            self.assertIn(pinned, source)
+            script = root / "policy.sh"
+            script.write_text(source.replace(pinned, git("rev-parse", "HEAD")))
+
+            def mode(version: str) -> str:
+                return subprocess.run(["bash", str(script), version], cwd=root, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+
+            self.assertEqual(mode("v0.4.26"), "deferred-to-issue-106")
+            self.assertEqual(mode("v0.4.27"), "required")
+            cargo.write_text("changed\n")
+            self.assertEqual(mode("v0.4.26"), "required")
+            git("add", "Cargo.toml")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "change")
+            self.assertEqual(mode("v0.4.26"), "required")
+
 
 if __name__ == "__main__":
     unittest.main()

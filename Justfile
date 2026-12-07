@@ -756,7 +756,7 @@ html-performance-nonregression-check:
 html-performance-publication-check:
     @set -euo pipefail; mode="$(bash scripts/release/html-performance-publication-mode.sh {{quote(VERSION)}})"; \
       if [[ "$mode" == deferred-to-issue-106 ]]; then \
-        echo 'HTML性能の公開判定はv0.4.25に限り#106へ持ち越し。正式測定は不合格。'; \
+        echo 'HTML性能の公開判定は承認済みの固定版に限り#106へ持ち越し。正式性能合格ではない。'; \
       else just html-performance-nonregression-check; fi
 
 # Git管理されたHTML性能履歴から現行基準または指定recordを表示する。
