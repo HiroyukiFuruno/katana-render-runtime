@@ -27,10 +27,11 @@ fn packaged_drawio_preserves_rich_title_and_multiline_label_geometry() -> TestRe
 }
 
 #[rstest::rstest]
+// WHY: Linuxの公式Chromeとの比較は99.79075点・寸法一致で、左端の差はアンチエイリアスの5画素。
 #[case::rich_inline_fallback(
     include_str!("../../../tests/fixtures/drawio/official/blog/concept-maps.drawio"),
     (924, 638),
-    0
+    1
 )]
 #[case::disabled_page_infographic(
     include_str!("../../../tests/fixtures/drawio/official/blog/feature-flag-incremental-rollout.drawio"),
