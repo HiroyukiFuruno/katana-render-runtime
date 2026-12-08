@@ -8,6 +8,6 @@ uv run --no-project --with-requirements scripts/release/html-performance-require
   local_html_performance_evidence_test local_macos_workflow_contract_test \
   native_coverage_reuse_test publish_crates_test release_workflow_contract_test \
   verify_ci_quality_evidence_test verify_completed_release_context_test \
-  native_cli_build_producer_test \
+  native_cli_build_producer_test.AttemptCleanupTests \
   produce_html_performance_evidence_test.CatalogProducerOperationTest.test_full_cli_holds_canonical_locks_during_production \
   produce_html_performance_evidence_test.CatalogProducerOperationTest.test_candidate_build_cli_rejects_existing_review_lock
