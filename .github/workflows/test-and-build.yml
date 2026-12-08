@@ -2703,7 +2703,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d8b9799f8102953dc288df6aa109c7effbee1b13
+          ref: ${{ inputs.verify_filter == 'linux-coverage-four' && '699ee14e89f9af81554bb3bdb4135cde7f81e61e' || 'd8b9799f8102953dc288df6aa109c7effbee1b13' }}
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
@@ -2731,8 +2731,10 @@ jobs:
           tool: cargo-shear@1.14.1
           fallback: none
       - name: Install the native validation prerequisites
+        env:
+          EXPECTED_VERIFY_HEAD: ${{ inputs.verify_filter == 'linux-coverage-four' && '699ee14e89f9af81554bb3bdb4135cde7f81e61e' || 'd8b9799f8102953dc288df6aa109c7effbee1b13' }}
         run: |
-          test "$(git rev-parse HEAD)" = "d8b9799f8102953dc288df6aa109c7effbee1b13"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_VERIFY_HEAD"
           bun install --frozen-lockfile
           cargo install cargo-sweep --version 0.8.0 --locked
           bash scripts/release/install-linux-runtime-prerequisites.sh

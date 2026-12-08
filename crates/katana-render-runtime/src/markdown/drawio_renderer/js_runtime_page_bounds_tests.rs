@@ -188,6 +188,8 @@ GraphViewer.createViewerForElement = function createViewerForElement(_container,
   text.setAttribute("x", "1364.42");
   text.setAttribute("y", "294");
   text.textContent = "Cells on membrane";
+  /* WHY: 原点回帰は文字のOS依存計測ではなく固定された描画境界を検査する。 */
+  text.getBBox = () => ({ x: 1364.42, y: 276, width: 155, height: 22 });
   group.appendChild(text);
   return group;
 }
