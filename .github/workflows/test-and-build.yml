@@ -2669,6 +2669,8 @@ jobs:
             python3 -m unittest discover -s scripts/build -p "cargo_capacity_guard_${suite}_test.py"
           done
           python3 -m unittest discover -s scripts/release -p native_nextest_retry_library_contract_test.py
+      - name: Install Linux runtime test prerequisites
+        run: bash scripts/release/install-linux-runtime-prerequisites.sh
       - name: Run only the Draw.io export-bound regression cases
         run: just --command cargo test -p katana-render-runtime --test drawio_katana_transfer --all-features --locked packaged_drawio_keeps_complete_export_bounds -- --nocapture --test-threads=1
   verify-windows-regressions:
