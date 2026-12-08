@@ -81,4 +81,40 @@ mod tests {
         );
         assert_eq!(visual[1].family, "Latin");
     }
+
+    #[test]
+    fn contiguous_rtl_font_runs_reverse_their_visual_fragments() {
+        let runs = vec![
+            HtmlPaintFontRun::plain("Arabic first".into(), "لكن".into()),
+            HtmlPaintFontRun::plain("Arabic second".into(), "أوضح".into()),
+        ];
+        let visual = visual_font_runs(runs);
+        assert_eq!(
+            visual
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<Vec<_>>(),
+            ["أوضح", "لكن"]
+        );
+        assert_eq!(
+            visual
+                .iter()
+                .map(|run| run.family.as_str())
+                .collect::<Vec<_>>(),
+            ["Arabic second", "Arabic first"]
+        );
+    }
+
+    #[test]
+    fn visual_fragment_omits_font_runs_outside_its_range() {
+        let runs = vec![
+            HtmlPaintFontRun::plain("first".into(), "abc".into()),
+            HtmlPaintFontRun::plain("second".into(), "def".into()),
+        ];
+        let ranges = font_run_ranges(&runs);
+        let fragments = intersecting_runs(&runs, &ranges, &(3..6));
+        assert_eq!(fragments.len(), 1);
+        assert_eq!(fragments[0].family, "second");
+        assert_eq!(fragments[0].text, "def");
+    }
 }

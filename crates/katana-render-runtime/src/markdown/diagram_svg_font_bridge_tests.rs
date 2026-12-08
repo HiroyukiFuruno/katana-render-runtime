@@ -9,6 +9,10 @@ mod registration_tests;
 #[path = "diagram_svg_font_bridge_property_rejection_tests.rs"]
 mod property_rejection_tests;
 
+#[cfg(target_os = "linux")]
+#[path = "diagram_svg_font_bridge_linux_symbol_tests.rs"]
+mod linux_symbol_tests;
+
 const BASE_METRICS: SvgTextRunMetrics = SvgTextRunMetrics {
     advance: 11.5,
     ascent: 8.25,

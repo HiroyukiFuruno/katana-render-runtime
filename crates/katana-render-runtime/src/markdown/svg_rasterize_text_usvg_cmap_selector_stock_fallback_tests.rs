@@ -21,6 +21,28 @@ fn svg_fallback_skips_the_first_supporting_face_only_when_all_attributes_differ(
     Ok(())
 }
 
+#[test]
+fn svg_text_preserves_numeric_light_font_weight() -> Result<(), String> {
+    let mut database = Database::new();
+    database.load_font_data(FONT_BYTES.to_vec());
+    let options = usvg::Options {
+        fontdb: Arc::new(database),
+        ..usvg::Options::default()
+    };
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><text id="run" font-family="Noto Sans" font-size="16" font-weight="300">A</text></svg>"#;
+    let tree = usvg::Tree::from_str(svg, &options).map_err(|error| error.to_string())?;
+    let Some(usvg::Node::Text(text)) = tree.node_by_id("run") else {
+        return Err("SVG text node missing".to_owned());
+    };
+    let span = text
+        .chunks()
+        .first()
+        .and_then(|chunk| chunk.spans().first())
+        .ok_or("SVG text span missing")?;
+    assert_eq!(span.font().weight(), 300);
+    Ok(())
+}
+
 fn registered_fonts(stretch: Stretch) -> Result<(Database, ID, ID, ID), String> {
     let mut database = Database::new();
     database.load_font_data(FONT_BYTES.to_vec());

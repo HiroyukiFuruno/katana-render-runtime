@@ -151,6 +151,19 @@ fn macos_system_aliases_load_the_system_font_source() {
 }
 
 #[test]
+fn interface_and_emoji_family_names_select_their_platform_candidates() {
+    let interface = paths_for_font_family(".hiragino kaku gothic interface");
+    assert!(interface.contains(&"/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc"));
+    assert!(interface.contains(&"/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"));
+    for family in ["apple color emoji", "segoe ui emoji", "noto color emoji"] {
+        let paths = paths_for_font_family(family);
+        assert!(paths.contains(&"/System/Library/Fonts/Apple Color Emoji.ttc"));
+        assert!(paths.contains(&"/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"));
+        assert!(paths.contains(&"C:/Windows/Fonts/seguiemj.ttf"));
+    }
+}
+
+#[test]
 fn generic_monospace_includes_bold_and_italic_candidates() {
     let paths = paths_for_font_family("monospace");
 
