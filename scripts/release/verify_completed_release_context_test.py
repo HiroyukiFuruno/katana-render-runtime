@@ -647,7 +647,7 @@ class ReleaseCompletionRoutingTest(unittest.TestCase):
             cargo.write_text("original\n")
             git("add", "Cargo.toml")
             git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
-            pinned = "a85ab78885d35850a100dcf089766f439cd881d2"
+            pinned = "5598eb2c9e9f90a5b91ee0c5143b5e4fcc45dbd6"
             self.assertIn(pinned, source)
             script = root / "policy.sh"
             script.write_text(source.replace(pinned, git("rev-parse", "HEAD")))
