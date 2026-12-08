@@ -29,6 +29,8 @@ REJECTED_STALE_V0425_VALIDATION_SNAPSHOT = "536658729364519837b50b10e1fb2ad8139c
 REJECTED_V0425_VALIDATION_SNAPSHOT = "db20e187c39e56589dadb2356da150bd3e820987"
 PUBLISHED_V0423_SNAPSHOT = "8654789f69d24401b8ae67036db1cdb3e7f4294e"
 PUBLISHED_V0425_SNAPSHOT = "23146392c72e320737b30f964e438f828f0ef203"
+PUBLISHED_V0426_SNAPSHOT = "e48463b05508d2562193407d2147633b5e546f5c"
+PUBLISHED_V0426_RELEASE_MANIFEST = "ecbfdf2f9f13a6e8347a2b576b7859f73163d934538eec16ae263b01b0c8b27c"
 PUBLISHED_V0422_SNAPSHOT = "185d056de67282a4056729296e57c164a6a343d6"
 PUBLISHED_V0422_RELEASE_BASE = "7f984d16400fe3e097a3380dd7641d78c5852352"
 PUBLISHED_V0422_RELEASE_MANIFEST = "1ddeddc37c0735a7278755f26f8985aee9176fc978b437766d57be7d0e342d9e"
@@ -174,7 +176,11 @@ class VerifyReleaseTargetTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), PUBLISHED_V0422_RELEASE_MANIFEST)
 
     def test_accepts_v0426_after_published_v0425(self) -> None:
-        result = self.run_check("v0.4.26", "v0.4.25")
+        # Exercise the reviewed release candidate, not an unrelated current
+        # development HEAD. The actual release recipe still checks its HEAD.
+        result = self.run_check(
+            "v0.4.26", "v0.4.25", VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_current_release_validation_snapshot_passes_release_content_contract(self) -> None:
@@ -184,8 +190,65 @@ class VerifyReleaseTargetTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_allows_idempotent_retry_after_v0426(self) -> None:
-        result = self.run_check("v0.4.26", "v0.4.26")
+        result = self.run_check(
+            "v0.4.26", "v0.4.26", VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_published_v0426_snapshot_preserves_historical_manifest(self) -> None:
+        source = self.source_git(
+            "show",
+            f"{PUBLISHED_V0426_SNAPSHOT}:scripts/release/verify-release-target.py",
+        )
+        self.assertIn(
+            f'REQUIRED_RELEASE_MANIFEST_SHA256 = "{PUBLISHED_V0426_RELEASE_MANIFEST}"',
+            source,
+        )
+        for latest in ("v0.4.25", "v0.4.26"):
+            result = self.run_historical_check(
+                source, "v0.4.26", latest, PUBLISHED_V0426_SNAPSHOT
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_snapshot_fixture_does_not_allow_changed_release_candidate(self) -> None:
+        snapshot = VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
+        accepted = self.run_check("v0.4.26", "v0.4.25", snapshot)
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        # Isolated Git objects + read-only history alternate avoid copying the
+        # entire repository. No refs or objects in the checkout are mutated.
+        source_objects = Path(self.source_git(
+            "rev-parse", "--path-format=absolute", "--git-common-dir"
+        )) / "objects"
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory)
+
+            def git(*args: str, data: bytes | None = None) -> str:
+                return subprocess.run(
+                    ["git", *args],
+                    cwd=repository,
+                    check=True,
+                    capture_output=True,
+                    input=data,
+                    env=isolated_git_environment(),
+                ).stdout.decode("utf-8").strip()
+
+            git("init", "--bare", "-q")
+            (repository / "objects/info/alternates").write_text(
+                str(source_objects) + "\n", encoding="utf-8"
+            )
+            git("read-tree", f"{snapshot}^{{tree}}")
+            changed_blob = git("hash-object", "-w", "--stdin", data=b"# Changed README\n")
+            git("update-index", "--cacheinfo", f"100644,{changed_blob},README.md")
+            tree = git("write-tree")
+            candidate = git(
+                "-c", "user.name=Release Fixture",
+                "-c", "user.email=fixture@example.invalid",
+                "commit-tree", tree, "-p", snapshot, "-m", "changed release candidate",
+            )
+            git("update-ref", "refs/heads/candidate", candidate)
+            result = self.run_check("v0.4.26", "v0.4.25", candidate, repository)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("required release content manifest", result.stderr)
 
     def test_rejects_v0426_before_v0425_is_published(self) -> None:
         result = self.run_check("v0.4.26", "v0.4.24")
@@ -303,7 +366,7 @@ class VerifyReleaseTargetTests(unittest.TestCase):
                 "fetch",
                 "-q",
                 source_repository,
-                f"{self.source_git('rev-parse', 'HEAD')}:refs/heads/release",
+                f"{VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT}:refs/heads/release",
             )
             release_head = git("rev-parse", "refs/heads/release")
             git(
