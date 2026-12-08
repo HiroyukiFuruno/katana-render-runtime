@@ -95,6 +95,12 @@ class ManagedValidationOutputTest(unittest.TestCase):
                 self.execute("drawio-ci", output, "raise SystemExit(0)")
         self.assertFalse(output.exists())
 
+    def test_successful_scratch_is_removed_with_its_marker(self) -> None:
+        output = self.root / "tmp/validation-scratch/probe"
+        self.assertEqual(self.execute("scratch", output, "from pathlib import Path; Path('tmp/validation-scratch/probe').mkdir()"), 0)
+        self.assertFalse(output.exists())
+        self.assertFalse((output.parent / ".probe.managed.json").exists())
+
     def test_failed_stage_preserves_only_resume_pair_until_replacement(self) -> None:
         old = self.root / "tmp/html-performance-stage90/old"
         code = ("from pathlib import Path; p=Path('tmp/html-performance-stage90/old/captures'); "

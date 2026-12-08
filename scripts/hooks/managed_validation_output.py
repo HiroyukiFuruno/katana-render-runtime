@@ -21,7 +21,9 @@ FAMILIES = {
     "drawio-ci": "krr-drawio-ci",
     "html-fidelity": "html-fidelity-runs",
     "html-stage90": "html-performance-stage90",
+    "scratch": "validation-scratch",
 }
+NESTED_FAMILIES = frozenset({"html-fidelity", "html-stage90", "scratch"})
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -51,15 +53,15 @@ def validate_output(family: str, value: str, root: Path = ROOT) -> Path:
     output = _canonical(output)
     if (root / "tmp").is_symlink() or not output.is_relative_to(tmp):
         raise ValueError("output must be below the repository tmp directory")
-    if family in ("html-fidelity", "html-stage90"):
+    if family in NESTED_FAMILIES:
         namespace = tmp / FAMILIES[family]
     else:
         namespace = tmp
     if output.parent != namespace:
         raise ValueError("output is outside the family namespace")
     expected = FAMILIES[family]
-    identifier = output.name if family in ("html-fidelity", "html-stage90") else output.name.removeprefix(expected + ".")
-    if not ID_RE.fullmatch(identifier) or (family not in ("html-fidelity", "html-stage90") and not output.name.startswith(expected + ".")):
+    identifier = output.name if family in NESTED_FAMILIES else output.name.removeprefix(expected + ".")
+    if not ID_RE.fullmatch(identifier) or (family not in NESTED_FAMILIES and not output.name.startswith(expected + ".")):
         raise ValueError("output name is not a managed unique run name")
     if _is_symlinked(output.parent, tmp) or output.exists() or output.is_symlink():
         raise ValueError("output must be a new, non-symlink path")
@@ -268,8 +270,11 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
             _dispose_unless_resumable(family, output, info, references)
             return status
         info["status"] = "success"
-        _write_marker(output, info)
-        if not keep_previous:
+        if family == "scratch":
+            _dispose(output, info, _references(root))
+        else:
+            _write_marker(output, info)
+        if family != "scratch" and not keep_previous:
             _retire_previous(family, namespace, output, _references(root))
         return 0
 
