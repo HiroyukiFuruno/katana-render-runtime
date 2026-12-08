@@ -775,7 +775,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 709486ee29286bafb88b6a93116732d3a8da3e61
+          ref: ${{ inputs.verify_filter == 'linux-root-six' && 'd9d70fbb1c0d4cb8b970ae906b1b2cce2a6d65d4' || '709486ee29286bafb88b6a93116732d3a8da3e61' }}
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -801,8 +801,10 @@ jobs:
           tool: just,cargo-llvm-cov@0.9.4,cargo-nextest@0.9.148
       - name: Prepare Linux root coverage environment
         shell: bash
+        env:
+          EXPECTED_VERIFY_HEAD: ${{ inputs.verify_filter == 'linux-root-six' && 'd9d70fbb1c0d4cb8b970ae906b1b2cce2a6d65d4' || '709486ee29286bafb88b6a93116732d3a8da3e61' }}
         run: |
-          test "$(git rev-parse HEAD)" = "709486ee29286bafb88b6a93116732d3a8da3e61"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_VERIFY_HEAD"
           bun install --frozen-lockfile
           bash scripts/release/install-linux-runtime-prerequisites.sh
           bunx playwright install --with-deps chrome chromium
@@ -821,10 +823,54 @@ jobs:
           python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
           just plantuml-install
       - name: Run the exact Linux root coverage producer
+        if: inputs.verify_filter != 'linux-root-six'
         id: root_coverage
         timeout-minutes: 45
         run: just root-test-and-coverage
+      - name: Run exact five Linux regressions for six uncovered lines
+        if: inputs.verify_filter == 'linux-root-six'
+        env:
+          KRR_CASES: >-
+            test(=markdown::diagram_js_runtime::diagram_svg_font_bridge::tests::linux_symbol_tests::real_v8_x_height_bridge_leaves_metric_undefined_for_isolated_symbol_font) |
+            test(=markdown::svg_rasterize::font::html::sources::tests::interface_and_emoji_family_names_select_their_platform_candidates) |
+            test(=markdown::svg_rasterize::text_shaping::usvg_cmap::selector::stock_fallback_tests::svg_text_preserves_numeric_light_font_weight) |
+            test(=renderer::backends::html_interactive::layout_paint::paint_text::font_runs::bidi_runs::tests::contiguous_rtl_font_runs_reverse_their_visual_fragments) |
+            test(=renderer::backends::html_interactive::layout_paint::paint_text::font_runs::bidi_runs::tests::visual_fragment_omits_font_runs_outside_its_range)
+        run: just native-nextest-diagnostic "$KRR_CASES"
+      - name: Confirm exact six lines executed by the restricted test set
+        if: inputs.verify_filter == 'linux-root-six'
+        run: |
+          CARGO_TARGET_DIR="$PWD/target" CARGO_LLVM_COV_TARGET_DIR="$PWD/target/llvm-cov-target" cargo llvm-cov report --workspace --profile krr-coverage --locked --text --output-path "$RUNNER_TEMP/targeted-coverage.txt"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          targets = {
+            ('crates/katana-render-runtime/vendor/svg-engine/usvg/parser/text.rs', 693),
+            ('crates/katana-render-runtime/src/markdown/diagram_svg_font_bridge.rs', 80),
+            ('crates/katana-render-runtime/src/markdown/svg_rasterize_html_font_family_paths.rs', 39),
+            ('crates/katana-render-runtime/src/markdown/svg_rasterize_html_font_family_paths.rs', 49),
+            ('crates/katana-render-runtime/src/renderer/backends/html_interactive/layout_paint_text_bidi_runs.rs', 22),
+            ('crates/katana-render-runtime/src/renderer/backends/html_interactive/layout_paint_text_bidi_runs.rs', 52),
+          }
+          root = Path.cwd()
+          current = None
+          reached = set()
+          for row in (Path(os.environ['RUNNER_TEMP']) / 'targeted-coverage.txt').open():
+              header = re.fullmatch(r'([^|]+\.rs):', row.strip())
+              if header:
+                  source = Path(os.path.normpath(root / header[1]))
+                  current = str(source.relative_to(root)) if source.is_relative_to(root) else None
+                  continue
+              match = re.match(r'^\s*(\d+)\|\s*([^|]*)\|', row)
+              if match and (current, int(match[1])) in targets:
+                  count = match[2].strip()
+                  print(f'{current}:{match[1]} executions={count}')
+                  if count and count != '0': reached.add((current, int(match[1])))
+          assert reached == targets, f'Unreached: {sorted(targets - reached)}'
+          print('All six previously uncovered lines executed')
+          PY
       - name: Verify collected Linux line totals
+        if: inputs.verify_filter != 'linux-root-six'
         env:
           PYTHONPATH: scripts/release
         run: |
