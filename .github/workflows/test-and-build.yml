@@ -2642,7 +2642,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 994cd13ca798cce972f6c45884d7cf871f1c0ff0
+          ref: 247c9d3c8960f9e0e974f1ca659cb2fb79b1c03c
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
@@ -2663,7 +2663,7 @@ jobs:
       - name: Confirm fixed candidate and run capacity and coverage contracts
         if: inputs.verify_filter != 'linux-geometry'
         run: |
-          test "$(git rev-parse HEAD)" = "994cd13ca798cce972f6c45884d7cf871f1c0ff0"
+          test "$(git rev-parse HEAD)" = "247c9d3c8960f9e0e974f1ca659cb2fb79b1c03c"
           cargo --version
           cargo llvm-cov --version
           for suite in active_profile build_profile split_build; do
