@@ -101,6 +101,15 @@ class ManagedValidationOutputTest(unittest.TestCase):
         self.assertFalse(output.exists())
         self.assertFalse((output.parent / ".probe.managed.json").exists())
 
+    def test_released_protection_does_not_keep_old_run_forever(self) -> None:
+        old = self.output("drawio-ci", "krr-drawio-ci.first")
+        new = self.output("drawio-ci", "krr-drawio-ci.second")
+        with patch.dict(os.environ, {"CARGO_CAPACITY_PROTECTED_REFS": json.dumps([str(old)])}):
+            self.assertEqual(self.execute("drawio-ci", old, "from pathlib import Path; Path('tmp/krr-drawio-ci.first').mkdir()"), 0)
+        self.assertEqual(self.execute("drawio-ci", new, "from pathlib import Path; Path('tmp/krr-drawio-ci.second').mkdir()"), 0)
+        self.assertFalse(old.exists())
+        self.assertFalse((old.parent / ".krr-drawio-ci.first.managed.json").exists())
+
     def test_failed_stage_preserves_only_resume_pair_until_replacement(self) -> None:
         old = self.root / "tmp/html-performance-stage90/old"
         code = ("from pathlib import Path; p=Path('tmp/html-performance-stage90/old/captures'); "

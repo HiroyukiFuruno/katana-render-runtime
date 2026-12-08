@@ -46,6 +46,19 @@ AUTOMATION_FILES = frozenset(
 )
 SHA = re.compile(r"[0-9a-f]{40}")
 
+# #157の検証出力ライフサイクル変更だけを限定laneで扱う。
+# Justfileや正式証跡producerの任意の将来変更まで認めないよう、変更前後のblobを固定する。
+REVIEWED_AUTOMATION_BLOBS = {
+    "AGENTS.md": ("2ebb3895520ecb9995227777e437617b3fc92b60", "4306d4757c75d8efbba999f018ec30ac00c0ec7a"),
+    "Justfile": ("fb6d85136b7c27baf48aba1e32493036512fa93a", "58f8486a43e13812229ecb2e1f4d0e6881335627"),
+    "scripts/mermaid/native_cli_build_producer_test.py": (
+        "7aae1296dabc448fb687639443f2a6e4a79fad1d", "bfa702db1ad808ce1647db07daf8647bd457757d"),
+    "scripts/mermaid/produce_native_cli_build_receipt.py": (
+        "b750b9269d4d457f0a1c3b8409880dddc9440e6a", "c1a6006cd99d59575d0d21e41e095fbf7f74e8b0"),
+    "scripts/release/produce_html_performance_evidence.py": (
+        "130e87394cbc14d34109480e16898abc63264007", "c0cb233e062759243f7631c83cea7d29fb7a5fb5"),
+}
+
 
 def scope(repo: Path, base: str, head: str) -> str:
     if SHA.fullmatch(base) is None or SHA.fullmatch(head) is None:
@@ -59,17 +72,20 @@ def scope(repo: Path, base: str, head: str) -> str:
         return "full"
     ancestor.check_returncode()
     raw = subprocess.check_output(
-        [*git, "diff", "--raw", "--no-ext-diff", "--no-renames", "-z", base, head, "--"],
+        [*git, "diff", "--raw", "--no-abbrev", "--no-ext-diff", "--no-renames", "-z", base, head, "--"],
     )
     rows = raw.removesuffix(b"\0").split(b"\0")
     if not raw:
         return "full"
     for meta, path in zip(rows[::2], rows[1::2], strict=True):
-        old_mode, new_mode, _, _, status = meta[1:].split()
+        old_mode, new_mode, old_blob, new_blob, status = meta[1:].split()
         filename = path.decode("utf-8", "surrogateescape")
         if status not in {b"A", b"M"} or new_mode not in {b"100644", b"100755"}:
             return "full"
-        if old_mode not in {b"000000", new_mode} or filename not in AUTOMATION_FILES:
+        if old_mode not in {b"000000", new_mode}:
+            return "full"
+        reviewed_pair = REVIEWED_AUTOMATION_BLOBS.get(filename)
+        if filename not in AUTOMATION_FILES and reviewed_pair != (old_blob.decode("ascii"), new_blob.decode("ascii")):
             return "full"
     return "automation"
 

@@ -207,11 +207,19 @@ def _retire_previous(family: str, namespace: Path, current: Path, references: li
         output = Path(raw_output)
         if output == current or output.parent != namespace or _marker(output) != marker or _overlaps(output, references):
             continue
-        raw_retained = info.get("protected_refs", [])
-        retained = [Path(item).resolve(strict=False) for item in raw_retained if isinstance(item, str)] if isinstance(raw_retained, list) else []
-        if _overlaps(output, retained):
-            continue
         _dispose(output, info, references)
+
+
+def _child_group_alive(child: subprocess.Popen[bytes]) -> bool:
+    if os.name == "nt":
+        return child.poll() is None
+    try:
+        os.killpg(child.pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
 
 
 def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT, *, keep_previous: bool = False) -> int:
@@ -221,10 +229,10 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
     namespace.mkdir(parents=True, exist_ok=True)
     lock_path = root / "tmp" / f".managed-validation-output.{family}.lock"
     with review_lock(lock_path):
+        validate_output(family, str(output), root)
         references = _references(root)
         _recover_abandoned(family, namespace, references)
-        refs = [str(item) for item in references]
-        info: dict[str, object] = {"family": family, "output": str(output), "pid": os.getpid(), "status": "running", "protected_refs": refs}
+        info: dict[str, object] = {"family": family, "output": str(output), "pid": os.getpid(), "status": "running"}
         with _marker(output).open("x", encoding="utf-8") as marker:
             json.dump(info, marker, sort_keys=True)
         child: subprocess.Popen[bytes] | None = None
@@ -234,10 +242,13 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
             nonlocal interrupted
             interrupted = signum
             if child is not None and child.poll() is None:
-                if os.name != "nt":
-                    os.killpg(child.pid, signal.SIGTERM)
-                else:
-                    child.terminate()
+                try:
+                    if os.name != "nt":
+                        os.killpg(child.pid, signal.SIGTERM)
+                    else:
+                        child.terminate()
+                except ProcessLookupError:
+                    pass
 
         signals: list[signal.Signals] = [signal.SIGINT, signal.SIGTERM]
         if hasattr(signal, "SIGHUP"):
@@ -253,11 +264,22 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
                 if interrupted is not None:
                     stop(interrupted, None)
                 status = child.wait()
-            except OSError:
+            except OSError as error:
+                print(f"managed validation output: {error}", file=sys.stderr)
+                if child is not None and child.poll() is None:
+                    stop(int(signal.SIGTERM), None)
+                    try:
+                        child.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass
                 status = 127
         finally:
             for sig, handler in old.items():
                 signal.signal(sig, handler)
+        if child is not None and (_child_group_alive(child) or (os.name == "nt" and interrupted is not None)):
+            print("managed validation output: child process tree may still be active; preserving output", file=sys.stderr)
+            # 子の終了が確認できない間は、次回の所有者確認まで物理出力を残す。
+            return 128 + interrupted if interrupted is not None else status or 2
         if interrupted is not None:
             info["status"] = "interrupted"
             _dispose_unless_resumable(family, output, info, references)
