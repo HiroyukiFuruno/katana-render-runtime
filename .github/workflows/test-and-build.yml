@@ -2695,7 +2695,7 @@ jobs:
           if-no-files-found: error
   verify-linux-assets-current:
     name: Linux targeted runtime asset validation
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && (inputs.verify_filter == 'linux-assets-current' || inputs.verify_filter == 'linux-coverage-four')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && (inputs.verify_filter == 'linux-assets-current' || inputs.verify_filter == 'linux-coverage-four' || inputs.verify_filter == 'linux-toc-light')
     runs-on: ubuntu-latest
     env:
       __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
@@ -2703,7 +2703,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.verify_filter == 'linux-coverage-four' && '699ee14e89f9af81554bb3bdb4135cde7f81e61e' || 'd8b9799f8102953dc288df6aa109c7effbee1b13' }}
+          ref: ${{ inputs.verify_filter == 'linux-toc-light' && '709486ee29286bafb88b6a93116732d3a8da3e61' || inputs.verify_filter == 'linux-coverage-four' && '699ee14e89f9af81554bb3bdb4135cde7f81e61e' || 'd8b9799f8102953dc288df6aa109c7effbee1b13' }}
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
@@ -2732,7 +2732,7 @@ jobs:
           fallback: none
       - name: Install the native validation prerequisites
         env:
-          EXPECTED_VERIFY_HEAD: ${{ inputs.verify_filter == 'linux-coverage-four' && '699ee14e89f9af81554bb3bdb4135cde7f81e61e' || 'd8b9799f8102953dc288df6aa109c7effbee1b13' }}
+          EXPECTED_VERIFY_HEAD: ${{ inputs.verify_filter == 'linux-toc-light' && '709486ee29286bafb88b6a93116732d3a8da3e61' || inputs.verify_filter == 'linux-coverage-four' && '699ee14e89f9af81554bb3bdb4135cde7f81e61e' || 'd8b9799f8102953dc288df6aa109c7effbee1b13' }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_VERIFY_HEAD"
           bun install --frozen-lockfile
@@ -2775,6 +2775,13 @@ jobs:
         run: |
           python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
           just native-nextest-diagnostic "$KRR_CASES"
+      - name: Verify all TOC evidence tests and timing margin
+        if: inputs.verify_filter == 'linux-toc-light'
+        run: |
+          bun test --path-ignore-patterns 'tmp/**' ./scripts/html/compare-toc-evidence_test.ts
+          for attempt in 1 2 3; do
+            bun test --path-ignore-patterns 'tmp/**' ./scripts/html/compare-toc-evidence_test.ts -t 'scores a different capture separately'
+          done
   verify-windows-regressions:
     name: Windows targeted render regressions
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && (inputs.verify_filter == '' || inputs.verify_filter == 'windows')
