@@ -85,8 +85,10 @@ mod tests {
     #[test]
     fn contiguous_rtl_font_runs_reverse_their_visual_fragments() {
         let runs = vec![
+            HtmlPaintFontRun::plain("Latin first".into(), "ABC".into()),
             HtmlPaintFontRun::plain("Arabic first".into(), "لكن".into()),
             HtmlPaintFontRun::plain("Arabic second".into(), "أوضح".into()),
+            HtmlPaintFontRun::plain("Latin second".into(), "DEF".into()),
         ];
         let visual = visual_font_runs(runs);
         assert_eq!(
@@ -94,14 +96,19 @@ mod tests {
                 .iter()
                 .map(|run| run.text.as_str())
                 .collect::<Vec<_>>(),
-            ["أوضح", "لكن"]
+            ["ABC", "أوضح", "لكن", "DEF"]
         );
         assert_eq!(
             visual
                 .iter()
                 .map(|run| run.family.as_str())
                 .collect::<Vec<_>>(),
-            ["Arabic second", "Arabic first"]
+            [
+                "Latin first",
+                "Arabic second",
+                "Arabic first",
+                "Latin second"
+            ]
         );
     }
 
