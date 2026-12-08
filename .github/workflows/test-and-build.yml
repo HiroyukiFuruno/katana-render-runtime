@@ -775,7 +775,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.verify_filter == 'linux-root-six' && 'd9d70fbb1c0d4cb8b970ae906b1b2cce2a6d65d4' || '709486ee29286bafb88b6a93116732d3a8da3e61' }}
+          ref: ${{ inputs.verify_filter == 'linux-root-six' && '76ac4dfd9cdbf3e3a389c050945e197aa276ade7' || '709486ee29286bafb88b6a93116732d3a8da3e61' }}
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -802,7 +802,7 @@ jobs:
       - name: Prepare Linux root coverage environment
         shell: bash
         env:
-          EXPECTED_VERIFY_HEAD: ${{ inputs.verify_filter == 'linux-root-six' && 'd9d70fbb1c0d4cb8b970ae906b1b2cce2a6d65d4' || '709486ee29286bafb88b6a93116732d3a8da3e61' }}
+          EXPECTED_VERIFY_HEAD: ${{ inputs.verify_filter == 'linux-root-six' && '76ac4dfd9cdbf3e3a389c050945e197aa276ade7' || '709486ee29286bafb88b6a93116732d3a8da3e61' }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_VERIFY_HEAD"
           bun install --frozen-lockfile
