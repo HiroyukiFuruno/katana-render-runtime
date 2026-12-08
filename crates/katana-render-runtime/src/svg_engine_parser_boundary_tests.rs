@@ -112,6 +112,9 @@ fn switch_matches_system_language_prefix_and_uses_fallback_when_unmatched() -> R
     Ok(())
 }
 
+#[path = "svg_engine_parser_switch_boundary_tests.rs"]
+mod switch_boundary_tests;
+
 #[rstest]
 #[case::rx_sets_ry("rx='4'")]
 #[case::ry_sets_rx("ry='4'")]

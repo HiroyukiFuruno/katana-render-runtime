@@ -16,28 +16,22 @@ pub(super) fn table_cell_height(
     let style = table_cell_style(cell, row_index, inherited);
     let horizontal_inset = table_cell_horizontal_inset(&style);
     let vertical_inset = table_cell_vertical_inset(&style, row_index, previous_bottom_border);
-    wrap_text_with_style(
+    let content_height = wrap_text_with_style(
         &measured_cell_text(cell),
         (column_width - horizontal_inset).max(0.0),
         &style,
     )
     .len() as f32
-        * style.line_height
-        + vertical_inset
+        * style.line_height;
+    content_height + vertical_inset
 }
 
 fn measured_cell_text(cell: &TableCell) -> String {
-    if !cell
-        .children
-        .iter()
-        .all(|node| matches!(node, HtmlDocumentNode::Text(_)))
-    {
-        return node_text(&cell.children);
-    }
     let mut raw = String::new();
     for child in &cell.children {
-        if let HtmlDocumentNode::Text(value) = child {
-            raw.push_str(value);
+        match child {
+            HtmlDocumentNode::Text(value) => raw.push_str(value),
+            HtmlDocumentNode::Element { .. } => return node_text(&cell.children),
         }
     }
     collapsed_anonymous_text(&raw)
@@ -74,10 +68,11 @@ pub(super) fn table_cell_vertical_inset(
 fn apply_header_style(style: &mut CssStyle, cell: &TableCell) {
     style.font_weight = style.font_weight.max(TABLE_HEADER_FONT_WEIGHT);
     let has_text_align = cell.attributes.iter().any(|(name, value)| {
-        name.eq_ignore_ascii_case("style")
-            && value
-                .split(';')
-                .any(|declaration| declaration.trim_start().starts_with("text-align"))
+        name.eq_ignore_ascii_case("align")
+            || (name.eq_ignore_ascii_case("style")
+                && value
+                    .split(';')
+                    .any(|declaration| declaration.trim_start().starts_with("text-align")))
     });
     if !has_text_align {
         style.text_align = CssTextAlign::Center;
@@ -98,6 +93,23 @@ pub(super) fn table_cell_styles(
     inherited: &CssStyle,
 ) -> (Option<CssStyle>, CssStyle, CssStyle) {
     let is_header = row_index == 0 && cell.tag == "th";
+    let (group_style, row_style) = table_row_styles(cell, inherited);
+    let mut style = CssStyle::from_element(&cell.tag, &cell.attributes, &row_style);
+    apply_default_cell_border(&mut style, inherited);
+    style.border_collapse = inherited.border_collapse;
+    apply_collapsed_row_borders(&mut style, &row_style);
+    if is_header {
+        apply_header_style(&mut style, cell);
+    }
+    style.resolve_text_line_height(&cell.children);
+    apply_cell_colors(&mut style, &row_style, inherited);
+    (group_style, row_style, style)
+}
+
+pub(super) fn table_row_styles(
+    cell: &TableCell,
+    inherited: &CssStyle,
+) -> (Option<CssStyle>, CssStyle) {
     let group_style = cell
         .row_group_tag
         .as_deref()
@@ -107,33 +119,24 @@ pub(super) fn table_cell_styles(
     if cell.row_group_tag.is_none() && cell.row_attributes.is_empty() {
         row_style.vertical_align = super::super::style::CssVerticalAlign::Middle;
     }
-    let mut style = CssStyle::from_element(&cell.tag, &cell.attributes, &row_style);
-    if !style.has_border_edge_overrides() {
-        style.border_width = 0.0;
-    }
-    style.border_collapse = inherited.border_collapse;
-    apply_collapsed_row_borders(&mut style, &row_style);
-    if is_header {
-        apply_header_style(&mut style, cell);
-    }
-    style.resolve_text_line_height(&cell.children);
-    apply_cell_colors(&mut style, &row_style, inherited, is_header);
-    (group_style, row_style, style)
+    (group_style, row_style)
 }
 
-fn apply_cell_colors(style: &mut CssStyle, row: &CssStyle, inherited: &CssStyle, is_header: bool) {
-    let uses_header_background = is_header
-        && !style.explicit_background
-        && !row.explicit_background
-        && !inherited.explicit_background;
-    if uses_header_background {
-        style.background = Some("#0b74c7".to_string());
+fn apply_default_cell_border(style: &mut CssStyle, inherited: &CssStyle) {
+    if style.has_border_edge_overrides() {
+        return;
     }
+    if inherited.legacy_table_border {
+        /* WHY: HTML の border 属性は currentColor の境界線を全セルへ適用する。 */
+        style.apply("border", &format!("1px solid {}", inherited.color));
+    } else {
+        style.border_width = 0.0;
+    }
+}
+
+fn apply_cell_colors(style: &mut CssStyle, row: &CssStyle, inherited: &CssStyle) {
     if !style.explicit_background && row.explicit_background {
         style.background = row.background.clone();
-    }
-    if !style.explicit_color && uses_header_background {
-        style.color = "#ffffff".to_string();
     }
     if !style.explicit_background && !row.explicit_background && inherited.explicit_background {
         style.background = inherited.background.clone();
@@ -223,6 +226,21 @@ mod tests {
     }
 
     #[test]
+    fn legacy_table_border_reaches_cells_without_cell_css() {
+        let cell = bordered_cell("", "");
+        let mut table = CssStyle::browser_default();
+        table.border_collapse = true;
+        table.legacy_table_border = true;
+        table.apply("border", "1px solid");
+        let style = table_cell_style(&cell, 0, &table);
+        assert_eq!(style.border_top_width(), 1.0);
+        assert_eq!(style.border_right_width(), 1.0);
+        assert_eq!(style.border_bottom_width(), 1.0);
+        assert_eq!(style.border_left_width(), 1.0);
+        assert_eq!(style.border.as_deref(), Some("#000000"));
+    }
+
+    #[test]
     fn measured_text_preserves_nbsp_for_text_only_cells() {
         let cell = TableCell {
             tag: "td".to_string(),
@@ -265,3 +283,7 @@ mod tests {
         assert_eq!(measured_cell_text(&cell), "AB\nC");
     }
 }
+
+#[cfg(test)]
+#[path = "layout_table_cell_legacy_padding_tests.rs"]
+mod legacy_padding_tests;

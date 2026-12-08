@@ -253,6 +253,15 @@ fn run_origin_snap_handles_empty_and_nonfinite_positions() {
     }
 }
 
+#[test]
+fn synthetic_italic_uses_browser_slant_only_for_unstyled_face() {
+    let mut span = trial_span(None);
+    let face = span.typeface.as_skia().clone();
+    assert_eq!(text_font(&span, &face, 1.0).skew_x(), 0.0);
+    span.synthetic_italic = true;
+    assert_eq!(text_font(&span, &face, 1.0).skew_x(), -0.25);
+}
+
 fn origin_snap_span(css_scale: f32) -> PreparedSpan {
     trial_span(Some(XAlignment {
         anchor_x: 0.0,
@@ -270,6 +279,7 @@ fn trial_span(alignment: Option<XAlignment>) -> PreparedSpan {
         glyph_ids: Vec::new(),
         upem: TEST_FONT_UNITS_PER_EM,
         font_size: SOURCE_FONT_SIZE,
+        synthetic_italic: false,
         baseline_shift: 0.0,
         x_alignment: alignment,
         chunk_alignment: None,

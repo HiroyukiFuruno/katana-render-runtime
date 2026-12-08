@@ -1538,6 +1538,7 @@ pub struct Image {
     pub(crate) visible: bool,
     pub(crate) size: Size,
     pub(crate) rendering_mode: ImageRendering,
+    pub(crate) is_bitmap_glyph: bool,
     pub(crate) kind: ImageKind,
     pub(crate) abs_transform: Transform,
     pub(crate) abs_bounding_box: NonZeroRect,
@@ -1614,6 +1615,7 @@ impl Image {
 #[derive(Clone, Debug)]
 pub struct Tree {
     pub(crate) size: Size,
+    pub(crate) has_explicit_view_box: bool,
     pub(crate) root: Group,
     pub(crate) linear_gradients: Vec<Arc<LinearGradient>>,
     pub(crate) radial_gradients: Vec<Arc<RadialGradient>>,

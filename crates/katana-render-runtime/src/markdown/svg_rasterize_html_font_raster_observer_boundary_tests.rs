@@ -12,6 +12,32 @@ use std::sync::{Arc, Weak};
 type FontBytesWeak = Weak<dyn AsRef<[u8]> + Send + Sync>;
 type RealDatabase = (Arc<Database>, ID, FontBytesWeak);
 
+#[test]
+fn late_frame_and_attempt_drops_do_not_reactivate_a_closed_observer() {
+    let observer = Scope::enter();
+    let frame = super::FrameScope::enter();
+    let attempt = super::AttemptScope::enter();
+    drop(observer);
+    drop(frame);
+    drop(attempt);
+    assert!(!super::enabled());
+    let next = Scope::enter();
+    assert!(next.snapshot().complete());
+}
+
+#[test]
+fn enabled_observer_does_not_record_an_absent_frame() -> Result<(), String> {
+    let source = crate::HtmlBrowserSource::new("<p>ready</p>", "https://example.test/")
+        .map_err(|error| error.to_string())?;
+    let observer = Scope::enter();
+    let before = observer.snapshot();
+    crate::markdown::svg_rasterize::SvgRasterizeOps::observe_font_frame(None, &source);
+    let after = observer.snapshot();
+    assert_eq!(after.events, before.events);
+    assert_eq!(after.operation_counters(), before.operation_counters());
+    Ok(())
+}
+
 #[path = "svg_rasterize_html_font_raster_observer_styled_tests.rs"]
 mod styled_tests;
 

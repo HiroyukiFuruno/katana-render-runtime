@@ -83,11 +83,11 @@ fn scriptless_observation_keeps_the_real_session_in_sync() -> Result<(), String>
 #[test]
 fn scriptless_observation_reports_an_invalid_initial_url() -> Result<(), String> {
     let mut session = start("<p>Plain</p>")?;
-    let observer = session
-        .scriptless_observer
+    let state = session
+        .scriptless
         .as_mut()
-        .ok_or("missing observer")?;
-    "invalid URL".clone_into(&mut observer.document_url);
+        .ok_or("missing scriptless session")?;
+    "invalid URL".clone_into(&mut state.observer.document_url);
 
     let result = session.observe_feature_state("document.readyState");
     assert!(matches!(result, Err(message) if message.contains("invalid document URL")));

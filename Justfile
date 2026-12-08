@@ -11,6 +11,8 @@ CHECK_JOBS := env_var_or_default("CHECK_JOBS", "3")
 FIXTURE_JOBS := env_var_or_default("FIXTURE_JOBS", JOBS)
 export TEST_THREADS := env_var_or_default("TEST_THREADS", "2")
 export CARGO_BUILD_JOBS := JOBS
+# WHY: Cargo 1.100の新配置に容量管理が対応するまで、上流の移行用設定で安全な既存配置を使用する（#148）。
+export __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT := "1"
 TEST_THREAD_ARGS := if TEST_THREADS == "" { "" } else { " -- --test-threads=" + TEST_THREADS }
 NEXTEST_THREAD_ARGS := if TEST_THREADS == "" { "" } else { " --test-threads=" + TEST_THREADS }
 MACOS_BROWSER_CONTRACT_RUN := if os() == "macos" { "node node_modules/playwright/cli.js test --config scripts/html/playwright.macos.config.ts" } else { "true" }
@@ -73,7 +75,10 @@ OWNED_SVG_TEST_ROOTS := "crates/katana-render-runtime/src/svg_engine_*_model_tes
     " crates/katana-render-runtime/src/svg_engine_component_transfer_identity_tests.rs" + \
     " crates/katana-render-runtime/src/svg_engine_converter_id_collision_tests.rs" + \
     " crates/katana-render-runtime/src/svg_engine_filter_internal_boundary_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_writer_dispatch_boundary_tests.rs"
+    " crates/katana-render-runtime/src/svg_engine_writer_dispatch_boundary_tests.rs" + \
+    " crates/katana-render-runtime/src/svg_engine_image_sampling_failure_tests.rs" + \
+    " crates/katana-render-runtime/src/svg_engine_parser_image_slice_bounds_tests.rs" + \
+    " crates/katana-render-runtime/src/svg_engine_svgtree_text_edge_tests.rs"
 
 default: help
 
@@ -165,6 +170,10 @@ python-lint:
 
 python-typecheck:
     MYPYPATH={{HTML_PERFORMANCE_TYPING_PATH}} {{HTML_PERFORMANCE_SCIPY_ENV}} uvx --with-requirements {{quote(HTML_PERFORMANCE_PYTHON_REQUIREMENTS)}} --from mypy==2.4.0 mypy --strict scripts
+
+# 未接続のテストを含む所有Rustソースを検出する。
+test-source-reachability:
+    python3 scripts/quality/cargo_shear_unlinked_source_gate.py --root "{{REPO_ROOT}}"
 
 # 所有コードとテストの未承認重複を必須検査として検出する。
 duplication-check:
@@ -349,6 +358,7 @@ runtime-asset-script-other-run:
     bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-rust-facts-host_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-freshness_test.ts ./scripts/runtime-bundles/runtime-mathjax-audit-evidence_test.ts
     python3 scripts/quality/moon_cache_contract_test.py --moon bun run moon
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference_score_test.ts ./scripts/drawio/official-runtime-determinism_test.ts ./scripts/drawio/official-source-fonts_test.ts
+    bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/official-renderer_source_test.ts ./scripts/drawio/official-resource-resolver_test.ts ./scripts/drawio/resource_image_validation_test.ts
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/svg_capture_test.ts ./scripts/drawio/full_compare_inventory_test.ts
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/svg_capture_browser_test.ts
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference-pairs_test.ts
@@ -748,7 +758,7 @@ html-performance-nonregression-check:
 html-performance-publication-check:
     @set -euo pipefail; mode="$(bash scripts/release/html-performance-publication-mode.sh {{quote(VERSION)}})"; \
       if [[ "$mode" == deferred-to-issue-106 ]]; then \
-        echo 'HTML性能の公開判定はv0.4.25に限り#106へ持ち越し。正式測定は不合格。'; \
+        echo 'HTML性能の公開判定は承認済みの固定版に限り#106へ持ち越し。正式性能合格ではない。'; \
       else just html-performance-nonregression-check; fi
 
 # Git管理されたHTML性能履歴から現行基準または指定recordを表示する。
@@ -1048,7 +1058,7 @@ drawio-render fixtures output='tmp/krr-drawio-rendered':
 drawio-render-prebuilt fixtures output='tmp/krr-drawio-rendered':
     @rm -rf "{{output}}"
     @mkdir -p "{{output}}"
-    @for file in "{{fixtures}}"/*.drawio; do \
+    @set -e; for file in "{{fixtures}}"/*.drawio; do \
       slug=$(basename "$file" .drawio); \
       "{{KRR_BIN}}" drawio render --input "$file" --output "{{output}}/$slug.svg"; \
     done
@@ -1099,25 +1109,19 @@ drawio-reference-all:
 # Compare fresh official Draw.io capture with krr rendering through ImageMagick score
 drawio-compare fixtures min_score='99' output='tmp/krr-drawio' baseline='':
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
-    just drawio-render "{{fixtures}}" "{{output}}/rendered"
-    just drawio-reference-output "{{fixtures}}" "{{output}}/official"
-    bun run scripts/drawio/candidate-svg-rasterize.ts --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-browser"
-    @if [ -n "{{baseline}}" ]; then \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
-    else \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
-    fi
+    just krr-build
+    just drawio-compare-prebuilt "{{fixtures}}" "{{min_score}}" "{{output}}" "{{baseline}}"
 
 # Compare a Draw.io domain with fresh official references using the prebuilt krr binary
 drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline='':
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
     just drawio-render-prebuilt "{{fixtures}}" "{{output}}/rendered"
     just drawio-reference-output "{{fixtures}}" "{{output}}/official"
-    bun run scripts/drawio/candidate-svg-rasterize.ts --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-browser"
+    bun run scripts/drawio/candidate-svg-rasterize.ts --binary "{{KRR_BIN}}" --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-native"
     @if [ -n "{{baseline}}" ]; then \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
+      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
     else \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-browser" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
+      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
     fi
 
 # Compare representative Draw.io patterns for CI/CD

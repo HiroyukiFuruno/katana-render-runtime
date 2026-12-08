@@ -64,9 +64,9 @@ fn store_selection(cache: &mut Cache, context_index: usize, character: char, sel
         let Some(oldest) = context.insertion_order.pop_front() else {
             return false;
         };
-        if context.selections.remove(&oldest).is_some() {
-            cache.total_entries -= 1;
-        }
+        /* WHY: 両方の集合へ同時に追加し、選択の削除はこのFIFO経路でのみ行う。 */
+        context.selections.remove(&oldest);
+        cache.total_entries -= 1;
     }
     if cache.total_entries >= super::MAX_TOTAL_ENTRIES {
         return false;

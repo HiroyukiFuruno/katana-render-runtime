@@ -14,6 +14,7 @@ mod layout_controls;
 mod layout_dispatch;
 mod layout_element;
 mod layout_flow;
+mod layout_flow_axis;
 mod layout_flow_item;
 mod layout_flow_measure;
 mod layout_grid_measure;
@@ -45,6 +46,7 @@ mod session_geometry;
 mod session_render;
 mod session_render_layout;
 mod session_scroll_geometry;
+mod static_fragment;
 mod style;
 mod style_declaration_cache;
 mod svg;
@@ -57,6 +59,7 @@ mod types;
 use super::html_browser::HtmlBrowserError;
 
 pub(super) use session::HtmlInteractiveSession;
+pub(crate) use static_fragment::StaticHtmlFragmentRenderer;
 
 fn runtime_failure(error: impl ToString) -> HtmlBrowserError {
     HtmlBrowserError::RuntimeFailure {

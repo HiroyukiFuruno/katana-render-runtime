@@ -175,6 +175,36 @@ fn coordinate_pairs_parse_real_corefoundation_values_and_reject_bad_types() {
 }
 
 #[test]
+fn coordinates_sort_multiple_real_corefoundation_values() -> Result<(), String> {
+    use core_text::font_descriptor::new_from_attributes;
+
+    let width_axis = u32::from_be_bytes(*b"wdth");
+    let weight_key = CFNumber::from(i64::from(WEIGHT_AXIS));
+    let width_key = CFNumber::from(i64::from(width_axis));
+    let weight_value = CFNumber::from(WEIGHT.value);
+    let width_value = CFNumber::from(AXIS.minimum_value);
+    let coordinates = CFDictionary::from_CFType_pairs(&[
+        (width_key.as_CFType(), width_value.as_CFType()),
+        (weight_key.as_CFType(), weight_value.as_CFType()),
+    ]);
+    let attributes = CFDictionary::from_CFType_pairs(&[(
+        super::variation_attribute_key(),
+        coordinates.as_CFType(),
+    )]);
+    let descriptor = new_from_attributes(&attributes);
+
+    let parsed = super::coordinates(&descriptor)?;
+    assert_eq!(
+        parsed
+            .iter()
+            .map(|coordinate| coordinate.identifier)
+            .collect::<Vec<_>>(),
+        [width_axis, WEIGHT_AXIS]
+    );
+    Ok(())
+}
+
+#[test]
 fn coordinate_parser_rejects_null_dictionary_entries_before_dereferencing() {
     let coordinate = CFNumber::from(WEIGHT.value);
     for null_key in [true, false] {

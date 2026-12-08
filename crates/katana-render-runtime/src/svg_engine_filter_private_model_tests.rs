@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use super::super::{Options, svgtree};
 use super::{
-    Color, EId, FilterChildContext, FilterResults, Kind, LightSource, NonZeroRect, Size, SvgNode,
-    Units, append_filter_child, collect_children, convert_filter_function, convert_light_source,
-    convert_lighting_child, converter,
+    Color, EId, FilterChildContext, FilterOperation, FilterResults, Kind, LightSource, NonZeroRect,
+    Size, SvgNode, Units, append_filter_child, collect_children, convert_filter_function,
+    convert_light_source, convert_lighting_child, converter,
 };
 
 #[path = "svg_engine_filter_id_transfer_tests.rs"]
@@ -54,17 +54,17 @@ fn region() -> Result<NonZeroRect, String> {
 }
 
 #[test]
-fn filter_function_rejects_url_and_accepts_saturate() -> Result<(), String> {
+fn filter_function_distinguishes_url_and_saturate() -> Result<(), String> {
     with_fixture(
         r#"<svg xmlns="http://www.w3.org/2000/svg"><rect id="target"/></svg>"#,
         |node, state, _| {
-            assert!(
-                convert_filter_function(node, state, svgtypes::FilterValue::Url("sample"))
-                    .is_none()
-            );
+            assert!(matches!(
+                convert_filter_function(node, state, svgtypes::FilterValue::Url("sample")),
+                FilterOperation::Url("sample")
+            ));
             assert!(matches!(
                 convert_filter_function(node, state, svgtypes::FilterValue::Saturate(1.0)),
-                Some(Kind::ColorMatrix(_))
+                FilterOperation::Primitive(Kind::ColorMatrix(_))
             ));
             Ok(())
         },

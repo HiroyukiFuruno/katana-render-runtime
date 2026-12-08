@@ -1,4 +1,5 @@
 use super::{AttestationPaths, RenderAttestation};
+use crate::canonical_path::CanonicalPath;
 use crate::commands::DiagramInputFormat;
 use crate::diagram_cmd::RenderInputFactory;
 use katana_render_runtime::{
@@ -7,6 +8,8 @@ use katana_render_runtime::{
 use std::fs;
 use std::path::PathBuf;
 use tempfile::TempDir;
+
+const TEST_CLASSIC_PROGRAM_COUNT: u64 = 4;
 
 struct Fixture {
     _tempdir: TempDir,
@@ -121,6 +124,117 @@ fn receipt_binds_actual_input_output_files_and_needs_external_exit() -> anyhow::
     Ok(())
 }
 
+#[test]
+fn attestation_rejects_aliased_output_and_receipt() -> anyhow::Result<()> {
+    let fixture = Fixture::new("graph TD")?;
+    let paths = AttestationPaths {
+        input: &fixture.input,
+        output: Some(&fixture.output),
+        runtime: &fixture.runtime,
+        receipt: &fixture.output,
+    };
+    let error = paths
+        .validate()
+        .err()
+        .ok_or_else(|| anyhow::anyhow!("aliased paths must fail"))?;
+    assert!(error.to_string().contains("paths must differ"));
+    Ok(())
+}
+
+#[test]
+fn attestation_rejects_noncanonical_destination_parent() -> anyhow::Result<()> {
+    let fixture = Fixture::new("graph TD")?;
+    let directory = CanonicalPath::for_comparison(&fixture.root).join("nested");
+    fs::create_dir(&directory)?;
+    let parent = directory.join("..");
+    assert!(parent.is_dir(), "noncanonical parent must exist");
+    let destination = parent.join("output.svg");
+    let error = super::files::validate_destination(&destination)
+        .err()
+        .ok_or_else(|| anyhow::anyhow!("noncanonical parent must fail"))?;
+    assert!(error.to_string().contains("parent must be canonical"));
+    assert!(!fixture.output.exists());
+    Ok(())
+}
+
+#[test]
+fn attestation_rejects_diagnostics_and_empty_svg() -> anyhow::Result<()> {
+    for kind in ["warning", "error", "svg"] {
+        let fixture = Fixture::new("graph TD")?;
+        let (attestation, input) = fixture.begin_with_captured_input("graph TD")?;
+        let mut output = unit_output();
+        match kind {
+            "warning" => output.diagnostics.warnings.push("warning".into()),
+            "error" => output.diagnostics.errors.push("error".into()),
+            _ => output.svg.clear(),
+        }
+        assert!(attestation.complete(&input, &output).is_err());
+        assert!(!fixture.output.exists());
+        assert!(!fixture.receipt.exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn attestation_rejects_runtime_changed_during_render() -> anyhow::Result<()> {
+    let fixture = Fixture::new("graph TD")?;
+    let (attestation, input) = fixture.begin_with_captured_input("graph TD")?;
+    fs::write(&fixture.runtime, "changed")?;
+    let error = attestation
+        .complete(&input, &unit_output())
+        .err()
+        .ok_or_else(|| anyhow::anyhow!("changed runtime"))?;
+    assert!(error.to_string().contains("changed during rendering"));
+    assert!(!fixture.output.exists());
+    assert!(!fixture.receipt.exists());
+    Ok(())
+}
+
+#[test]
+fn attestation_rejects_duplicate_classic_capture() -> anyhow::Result<()> {
+    let source = "graph TD";
+    let fixture = Fixture::new(source)?;
+    let mut attestation = fixture.begin(source)?;
+    attestation.capture_render(source, &mut || capture_classic_events(source))?;
+    let mut invocation_count = 0;
+    let error = attestation
+        .capture_render(source, &mut || {
+            invocation_count += 1;
+            Ok(unit_output())
+        })
+        .err()
+        .ok_or_else(|| anyhow::anyhow!("duplicate capture must fail"))?;
+    assert!(error.to_string().contains("already captured"));
+    assert_eq!(invocation_count, 0);
+    Ok(())
+}
+
+fn capture_classic_events(source: &str) -> anyhow::Result<RenderOutput> {
+    let request = serde_json::json!({"source":source,"svgId":"test","theme":"default",
+        "background":"white","fill":"white","text":"black","stroke":"black",
+        "arrow":"black","diagramType":"flowchart"})
+    .to_string();
+    tracing::event!(target: "katana_render_runtime::mermaid_classic_capture", tracing::Level::TRACE,
+        phase = "request", request_json = request.as_str(), script_count = TEST_CLASSIC_PROGRAM_COUNT);
+    for name in [
+        "mermaid-runtime.min.js",
+        "mermaid.min.js",
+        "mermaid-zenuml.min.js",
+        "render-mermaid.js",
+    ] {
+        let code = if name == "render-mermaid.js" {
+            format!("katanaRunMermaidRuntime({request});")
+        } else {
+            "test program".to_string()
+        };
+        tracing::event!(target: "katana_render_runtime::mermaid_classic_capture", tracing::Level::TRACE,
+            phase = "script", name = name, code = code.as_str());
+        tracing::event!(target: "katana_render_runtime::mermaid_classic_capture", tracing::Level::TRACE,
+            phase = "complete");
+    }
+    Ok(unit_output())
+}
+
 fn assert_receipt_identity(receipt: &serde_json::Value, source: &str) {
     assert_eq!(receipt["schema"], "katana-native-render-attestation-v1");
     assert_eq!(receipt["actualRenderInput"]["source"], source);
@@ -142,7 +256,7 @@ fn assert_artifact_hashes(receipt: &serde_json::Value) -> anyhow::Result<()> {
         let path = record["path"]
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("missing artifact path"))?;
-        assert_eq!(record["sha256"], super::sha256(&fs::read(path)?));
+        assert_eq!(record["sha256"], super::files::sha256(&fs::read(path)?));
     }
     Ok(())
 }
@@ -150,7 +264,7 @@ fn assert_artifact_hashes(receipt: &serde_json::Value) -> anyhow::Result<()> {
 #[test]
 fn sha256_matches_standard_known_answer() {
     assert_eq!(
-        super::sha256(b"abc"),
+        super::files::sha256(b"abc"),
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     );
 }

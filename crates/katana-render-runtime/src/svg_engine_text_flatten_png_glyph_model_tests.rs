@@ -1,6 +1,10 @@
-use super::png_glyph_image;
+use super::{png_glyph_image, svg_document_glyph};
+use crate::svg_engine::usvg::{GlyphId, Node, Options, Tree};
 use skrifa::MetadataProvider;
 use skrifa::bitmap::{BitmapData, BitmapGlyph};
+
+#[path = "svg_engine_text_flatten_colr_failure_tests.rs"]
+mod colr_failure_tests;
 
 const CBDT_FONT: &[u8] = include_bytes!(
     "../../../tests/fixtures/svg-engine/upstream/resvg/tests/fonts/NotoColorEmojiCBDT.subset.ttf"
@@ -11,6 +15,21 @@ const SBIX_FONT: &[u8] = include_bytes!(
 const CBDT_CHARACTER: char = '😀';
 const SBIX_CHARACTER: char = 'A';
 const ZERO_DIMENSION: u32 = 0;
+
+#[test]
+fn svg_document_glyph_handles_single_and_missing_nodes() -> Result<(), String> {
+    let tree = Tree::from_str(
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><path id="glyph7" d="M0 0h1v1z"/></svg>"#,
+        &Options::default(),
+    )
+    .map_err(|error| error.to_string())?;
+    assert!(matches!(
+        svg_document_glyph(tree.clone(), GlyphId(7), true),
+        Some(Node::Group(_))
+    ));
+    assert!(svg_document_glyph(tree, GlyphId(8), false).is_none());
+    Ok(())
+}
 
 #[test]
 fn cbdt_and_sbix_png_glyphs_reject_zero_dimensions() -> Result<(), String> {
@@ -52,6 +71,7 @@ fn assert_png_glyph_zero_dimensions_rejected(bytes: &[u8], character: char) -> R
 
 fn assert_png_glyph_bounds(bitmap: &BitmapGlyph<'_>, data: &[u8]) -> Result<(), String> {
     let image = png_glyph_image(bitmap, data).ok_or("valid bitmap image missing")?;
+    assert!(image.is_bitmap_glyph);
     let bounds = image.abs_bounding_box;
     assert_eq!((bounds.x(), bounds.y()), (0.0, 0.0));
     assert_eq!(bounds.width(), bitmap.width as f32);

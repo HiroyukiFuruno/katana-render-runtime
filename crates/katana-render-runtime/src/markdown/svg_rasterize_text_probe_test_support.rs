@@ -89,7 +89,7 @@ pub(in crate::markdown::svg_rasterize) fn write_fresh_file(
 
 #[cfg(test)]
 mod io_contract_tests {
-    use super::{TempProbeDirectory, write_fresh_file};
+    use super::{TempProbeDirectory, write_fresh, write_fresh_file};
     use std::{error::Error, io::ErrorKind};
 
     type ProbeResult<T> = Result<T, Box<dyn Error>>;
@@ -122,6 +122,19 @@ mod io_contract_tests {
         assert_io_error_kind(error, ErrorKind::NotFound)?;
         assert!(!parent.exists());
         assert!(!path.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn fresh_probe_rejects_missing_parent_before_creating_output() -> ProbeResult<()> {
+        let directory = TempProbeDirectory::create()?;
+        let parent = directory.file("missing-probe-parent");
+        let path = parent.join("output.json");
+        let error = write_fresh(&path, b"{}")
+            .err()
+            .ok_or("missing parent accepted")?;
+        assert_io_error_kind(error, ErrorKind::NotFound)?;
+        assert!(!parent.exists());
         Ok(())
     }
 

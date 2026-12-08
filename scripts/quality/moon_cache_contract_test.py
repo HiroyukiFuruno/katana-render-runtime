@@ -64,7 +64,7 @@ SCHEDULER_DEPENDENCIES: dict[str, list[str]] = {
     "rust-facts-host-prebuild": ["capacity-admission"],
     "capacity-admission": ["source-static-foundation"],
     "static": ["source-static", "dependency-leak"],
-    "source-static": ["source-static-foundation", "biome"],
+    "source-static": ["source-static-foundation", "biome", "test-source-reachability"],
     "source-static-foundation": [
         "runtime-bundle-check",
         "runtime-asset-check",
@@ -87,6 +87,7 @@ SCHEDULER_DEPENDENCIES: dict[str, list[str]] = {
     "typecheck": [],
     "python-lint": [],
     "python-typecheck": [],
+    "test-source-reachability": [],
     "shell-lint": [],
     "duplication-check": [],
     "html-harness-contract-check": [],
@@ -121,6 +122,7 @@ SCHEDULER_EVENT_PHASES = (
     "html-harness-contract-check",
     "owned-validation-contract-check",
     "mathjax-import-pin-preflight",
+    "test-source-reachability",
     "capacity-admission",
     "rust-facts-host-prebuild",
     "static",
@@ -138,7 +140,7 @@ SCHEDULER_EVENT_PHASES = (
     "unit-test",
 )
 SCHEDULER_FOUNDATION_PHASES = SCHEDULER_EVENT_PHASES[:12]
-SCHEDULER_PRE_LINT_PHASES = SCHEDULER_EVENT_PHASES[:15]
+SCHEDULER_PRE_LINT_PHASES = SCHEDULER_EVENT_PHASES[:16]
 SCHEDULER_BARRIER_PHASES = (
     "lint",
     "ast-lint",
@@ -331,8 +333,13 @@ def production_task_input_binding(
     declared_path = evidence_dir / "production-declared-inputs.json"
     declared_path.write_text(declared_output)
     declared = moon_json_object(json.loads(declared_output))
-    assert len(declared) == 55, "Production Moon task count changed"
+    assert len(declared) == 56, "Production Moon task count changed"
     validate_root_test_coverage_contract(declared)
+    reachability = moon_json_object(declared.get("test-source-reachability"))
+    assert reachability.get("command") == ["just", "test-source-reachability"]
+    assert reachability.get("deps", []) == []
+    source_static = moon_json_object(declared.get("source-static"))
+    assert source_static.get("deps") == SCHEDULER_DEPENDENCIES["source-static"]
     runtime_preflight = moon_json_object(declared.get("runtime-asset-script-preflight"))
     classic_evidence = moon_json_object(
         declared.get("runtime-classic-generation-evidence")
@@ -596,6 +603,7 @@ def scheduler_success_order_valid(phases: list[str]) -> bool:
             positions[phase] < positions["capacity-admission"]
             for phase in SCHEDULER_FOUNDATION_PHASES
         )
+        and positions["test-source-reachability"] < positions["static"]
         and positions["capacity-admission"] < positions["rust-facts-host-prebuild"]
         and positions["rust-facts-host-prebuild"]
         < positions["static"]

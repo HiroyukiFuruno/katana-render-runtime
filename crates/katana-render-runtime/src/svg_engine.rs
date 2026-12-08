@@ -43,27 +43,12 @@ mod logger_tests {
     #[test]
     fn accepts_an_existing_warn_logger() -> Result<(), Box<dyn std::error::Error>> {
         /* WHY: プロセス全体のロガーを並行テストと共有しない。 */
-        if std::env::var(LOGGER_CHILD).as_deref() == Ok("1") {
+        if crate::system::ProcessService::enter_isolated_test_child(LOGGER_CHILD, TEST_CASE)? {
             env_logger::Builder::new()
                 .filter_level(log::LevelFilter::Warn)
                 .try_init()?;
             super::init_test_logger();
-            return Ok(());
         }
-
-        let output = crate::system::ProcessService::create_command(std::env::current_exe()?)
-            .args(["--exact", TEST_CASE, "--color=never"])
-            .env(LOGGER_CHILD, "1")
-            .output()?;
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "{stdout}\n{stderr}");
-        let passed = format!("test {TEST_CASE} ... ok");
-        assert_eq!(
-            stdout.lines().filter(|line| *line == passed).count(),
-            1,
-            "{stdout}"
-        );
         Ok(())
     }
 }
@@ -81,12 +66,20 @@ pub(crate) mod usvg;
 mod writer_tests;
 
 #[cfg(test)]
+#[path = "svg_engine_truncated_outline_fixture.rs"]
+mod truncated_outline_fixture;
+
+#[cfg(test)]
 #[path = "svg_engine_parser_boundary_tests.rs"]
 mod parser_boundary_tests;
 
 #[cfg(test)]
 #[path = "svg_engine_parser_image_tests.rs"]
 mod parser_image_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_parser_image_zero_size_tests.rs"]
+mod parser_image_zero_size_tests;
 
 #[cfg(test)]
 #[path = "svg_engine_parser_converter_tests.rs"]

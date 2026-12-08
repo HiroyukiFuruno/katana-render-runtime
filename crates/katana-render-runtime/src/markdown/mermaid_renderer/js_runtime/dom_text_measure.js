@@ -4,7 +4,7 @@ function katanaAnchoredTextNodeBox(node, text, x, y, parts) {
   if (
     !parts?.length &&
     isSvgText &&
-    katanaMermaidNativeAdvanceRuntime() &&
+    katanaDiagramNativeTextWidthRuntime() &&
     typeof globalThis.__katanaMeasureSvgTextMetrics === "function"
   ) {
     const metrics = katanaNativeSvgRunMetrics(node, text, font);
@@ -62,6 +62,7 @@ function katanaLineHeight(node) {
   const resolvedFontSize = katanaFiniteFontSize(fontSize);
   return (
     katanaExplicitHtmlLineHeight(node, resolvedFontSize) ??
+    katanaDrawioInheritedHtmlLineHeight(node, resolvedFontSize) ??
     katanaBrowserTextBoxHeight(resolvedFontSize)
   );
 }
@@ -77,6 +78,21 @@ function katanaExplicitHtmlLineHeight(node, fontSize) {
   }
   const value = Number(match[1]);
   return match[2] === "px" ? value : value * fontSize;
+}
+
+function katanaDrawioInheritedHtmlLineHeight(node, fontSize) {
+  if (globalThis.__katanaDrawioRequest === undefined || !katanaDrawioLabelInForeignObject(node))
+    return null;
+  for (
+    let current = node.parentNode;
+    current?.namespaceURI === KATANA_HTML_NAMESPACE;
+    current = current.parentNode
+  ) {
+    const raw = String(current.style?.getPropertyValue?.("line-height") ?? "").trim();
+    if (!raw || raw === "inherit" || raw === "unset") continue;
+    return katanaExplicitHtmlLineHeight(current, fontSize);
+  }
+  return null;
 }
 
 function katanaBrowserTextBoxHeight(fontSize) {
@@ -129,7 +145,7 @@ function katanaTextNodeWidth(node, text, font) {
 function katanaNativeTextWidth(node, text, font) {
   if (
     typeof globalThis.__katanaMeasureText !== "function" ||
-    !katanaMermaidNativeAdvanceRuntime()
+    !katanaDiagramNativeTextWidthRuntime()
   ) {
     return null;
   }
@@ -154,9 +170,13 @@ function katanaMermaidNativeAdvanceRuntime() {
   return (
     typeof type === "string" &&
     type.length > 0 &&
-    type !== "zenuml" &&
-    globalThis.__katanaDrawioRequest === undefined
+    globalThis.__katanaDrawioRequest === undefined &&
+    type !== "zenuml"
   );
+}
+
+function katanaDiagramNativeTextWidthRuntime() {
+  return katanaMermaidNativeAdvanceRuntime() || globalThis.__katanaDrawioRequest !== undefined;
 }
 
 function katanaC4TextWidth(node, text) {
@@ -405,7 +425,7 @@ function katanaNativeSvgComputedLength(node, width) {
 function katanaNativeSvgRunMetrics(node, text, font) {
   if (
     node?.namespaceURI !== "http://www.w3.org/2000/svg" ||
-    !katanaMermaidNativeAdvanceRuntime() ||
+    !katanaDiagramNativeTextWidthRuntime() ||
     typeof globalThis.__katanaMeasureSvgTextMetrics !== "function"
   )
     return null;

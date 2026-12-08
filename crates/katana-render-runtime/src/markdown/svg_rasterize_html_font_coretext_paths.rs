@@ -1,7 +1,7 @@
-use objc2_core_foundation::{CFArray, CFDictionary, CFRetained, CFSet, CFString, CFURL};
+use crate::markdown::svg_rasterize::coretext_descriptor::{descriptor_name, descriptor_path};
+use objc2_core_foundation::{CFArray, CFDictionary, CFRetained, CFSet, CFString};
 use objc2_core_text::{
     CTFont, CTFontDescriptor, CTFontSymbolicTraits, CTFontUIFontType, kCTFontFamilyNameAttribute,
-    kCTFontNameAttribute, kCTFontURLAttribute,
 };
 use std::{
     collections::BTreeSet,
@@ -87,11 +87,7 @@ fn system_ui_font_path(
 ) -> Option<PathBuf> {
     /* SAFETY: CoreText fontから公開descriptorを取得する。 */
     let descriptor = unsafe { font.font_descriptor() };
-    /* SAFETY: name属性をCFStringへ型検査し、system UI生成名だけを受理する。 */
-    let postscript_name = unsafe { descriptor.attribute(kCTFontNameAttribute) }?
-        .downcast::<CFString>()
-        .ok()?
-        .to_string();
+    let postscript_name = descriptor_name(&descriptor)?;
     if postscript_name != expected_name {
         return None;
     }
@@ -141,12 +137,6 @@ fn mandatory_family_key(key: &CFString) -> Option<CFRetained<CFSet>> {
             &objc2_core_foundation::kCFTypeSetCallBacks,
         )
     }
-}
-
-fn descriptor_path(descriptor: &CTFontDescriptor) -> Option<PathBuf> {
-    /* SAFETY: CoreTextから取得した所有済み属性をCFURLへ型検査してから扱う。 */
-    let url = unsafe { descriptor.attribute(kCTFontURLAttribute) }?;
-    url.downcast::<CFURL>().ok()?.to_file_path()
 }
 
 #[cfg(test)]

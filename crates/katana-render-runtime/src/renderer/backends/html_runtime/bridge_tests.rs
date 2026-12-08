@@ -1,5 +1,6 @@
 use super::{HtmlDomBridgeState, MISSING_DOM_STATE_ERROR};
 use crate::markdown::diagram_js_runtime::DiagramV8Runtime;
+use crate::private_v8 as v8;
 use crate::renderer::backends::html_document::HtmlDocument;
 use crate::renderer::backends::html_runtime::script::HtmlTryCatchScope;
 use crate::renderer::backends::html_runtime::script::check_bridge_error;
@@ -20,6 +21,9 @@ macro_rules! with_v8_context {
         $body
     }};
 }
+
+#[path = "bridge_fault_tests.rs"]
+mod fault_tests;
 
 #[path = "bridge_test_support_tests.rs"]
 mod support;
@@ -281,5 +285,3 @@ fn callback_coercion_cannot_use_host_timeout_allowance() -> Result<(), String> {
     }
     Ok(())
 }
-
-use crate::private_v8 as v8;

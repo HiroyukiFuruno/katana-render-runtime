@@ -87,12 +87,8 @@ impl CssStyle {
             let Some(values) = self.inset_override_sides(value) else {
                 return;
             };
-            if values
-                .iter()
-                .any(|value| matches!(value, CssTaffyLengthAuto::Length(CssLength::Percent(_))))
-            {
-                self.taffy_box_overrides.inset = values.map(Some);
-            }
+            /* WHY: 通常解析が失敗しoverride解析が成功する場合は百分率を含む。 */
+            self.taffy_box_overrides.inset = values.map(Some);
             return;
         }
         match name {

@@ -150,21 +150,23 @@ fn parse_operation_plan(
     height: u32,
     scale: f32,
 ) -> Result<OperationPlan, Box<dyn std::error::Error>> {
-    let operation_plan: OperationPlan = serde_json::from_slice(&fs::read(path)?)?;
-    if let OperationPlan::Catalog(plan) = &operation_plan {
-        if plan.profile != "catalog-plan84"
-            || plan.condition_id.is_empty()
-            || plan.case_id.is_empty()
-            || plan.state.is_empty()
-            || plan.operation_kind.is_empty()
-            || plan.viewport.width != width
-            || plan.viewport.height != height
-            || plan.viewport.scale != scale
+    let bytes = fs::read(path)?;
+    let operation_plan: OperationPlan = serde_json::from_slice(&bytes)?;
+    match &operation_plan {
+        OperationPlan::Catalog(plan)
+            if plan.profile != "catalog-plan84"
+                || plan.condition_id.is_empty()
+                || plan.case_id.is_empty()
+                || plan.state.is_empty()
+                || plan.operation_kind.is_empty()
+                || plan.viewport.width != width
+                || plan.viewport.height != height
+                || plan.viewport.scale != scale =>
         {
-            return Err("catalog operation plan does not match the worker viewport".into());
+            Err("catalog operation plan does not match the worker viewport".into())
         }
+        OperationPlan::Catalog(_) | OperationPlan::Legacy(_) => Ok(operation_plan),
     }
-    Ok(operation_plan)
 }
 
 fn required_path(

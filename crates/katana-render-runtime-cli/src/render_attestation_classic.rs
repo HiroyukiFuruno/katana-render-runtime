@@ -1,4 +1,4 @@
-use super::files::{FileRecord, sha256, write_new};
+use super::files::{ContentCheck, FileRecord, write_verified_record};
 use anyhow::ensure;
 use katana_render_runtime::RenderOutput;
 use serde_json::{Value, json};
@@ -34,7 +34,7 @@ impl ClassicCapture {
 pub(super) fn capture(
     artifacts: &Path,
     source: &str,
-    render: impl FnOnce() -> anyhow::Result<RenderOutput>,
+    render: &mut dyn FnMut() -> anyhow::Result<RenderOutput>,
 ) -> anyhow::Result<(RenderOutput, ClassicCapture)> {
     let state = Arc::new(Mutex::new(CaptureState::new()));
     let subscriber = CaptureSubscriber {
@@ -53,13 +53,12 @@ pub(super) fn capture(
 }
 
 fn write_record(path: &Path, bytes: &[u8]) -> anyhow::Result<FileRecord> {
-    write_new(path, bytes)?;
-    let record = FileRecord::read(path)?;
-    ensure!(
-        record.sha256 == sha256(bytes) && record.size == u64::try_from(bytes.len())?,
-        "classic written artifact differs from captured bytes"
-    );
-    Ok(record)
+    write_verified_record(
+        path,
+        bytes,
+        ContentCheck::HashAndSize,
+        "classic written artifact differs from captured bytes",
+    )
 }
 
 fn write_capture(

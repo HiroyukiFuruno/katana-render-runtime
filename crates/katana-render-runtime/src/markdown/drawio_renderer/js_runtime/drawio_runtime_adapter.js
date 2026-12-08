@@ -1,3 +1,5 @@
+let KATANA_DRAWIO_RUNTIME_CONTEXT;
+
 function katanaInstallDrawioRuntimeAdapter() {
   globalThis.__katanaDrawioMissingResources = [];
   globalThis.__katanaDrawioResourceErrors = [];
@@ -11,6 +13,7 @@ function katanaInstallDrawioRuntimeAdapter() {
   katanaInstallDrawioImageBundles(context);
   katanaInstallDrawioSvgImages(context);
   katanaInstallDrawioOwnerSvgElement();
+  KATANA_DRAWIO_RUNTIME_CONTEXT = context;
 }
 
 katanaInstallDrawioRuntimeAdapter();

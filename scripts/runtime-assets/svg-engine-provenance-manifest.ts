@@ -2,6 +2,7 @@ import {
   EXCLUDED,
   FEATURES,
   LICENSE_FILE_COUNT,
+  LOCAL_FILES,
   type Provenance,
   SOURCE_COMMIT,
   SOURCE_FILE_COUNT,
@@ -139,6 +140,12 @@ export function validateManifest(provenance: Provenance): Set<string> {
   const destinations = new Set<string>();
   for (const [index, entry] of provenance.files.entries()) {
     validateManifestEntry(entry, index, destinations);
+  }
+  for (const entry of provenance.localFiles) {
+    if (!LOCAL_FILES.includes(entry.destination) || destinations.has(entry.destination)) {
+      fail(`invalid or duplicate local source: ${entry.destination}`);
+    }
+    destinations.add(entry.destination);
   }
   return destinations;
 }

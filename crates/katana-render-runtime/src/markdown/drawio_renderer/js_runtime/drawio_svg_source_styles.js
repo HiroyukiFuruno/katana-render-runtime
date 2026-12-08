@@ -141,7 +141,9 @@ function katanaDrawioSourceCellStyle(attributes) {
 }
 
 function katanaDrawioSourceStyleRequestSource() {
-  return String(globalThis.__katanaDrawioRequest?.source ?? "");
+  const source = String(globalThis.__katanaDrawioRequest?.source ?? "");
+  // WHY: cell IDはページ内でのみ一意。viewerが出力する先頭ページのstyleを参照する。
+  return katanaDrawioFirstUncompressedModel(source) ?? source;
 }
 
 function katanaDrawioSourceStyleXmlAttributes(source) {

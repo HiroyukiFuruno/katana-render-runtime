@@ -1,7 +1,9 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::layout::HtmlLayoutRenderer;
-use super::super::layout_flow_measure::{item_style, leaf_style_for_flow, measured_widths};
+use super::super::layout_flow_measure::{
+    automatic_row_min_width, item_style, leaf_style_for_flow, measured_widths,
+};
 use super::super::style::CssStyle;
 use super::super::types::{DetailsContext, LayoutContext, UsedBorderBox};
 use super::compute::layout_error;
@@ -70,12 +72,15 @@ impl HtmlLayoutRenderer {
     ) -> Result<taffy::tree::NodeId, String> {
         self.measure_flow_item_height(item, measure_width, layout, &item_style, list_mode)
             .and_then(|height| {
+                let automatic_min_width =
+                    automatic_row_min_width(item, &item_style, layout.style, layout.width);
                 tree.new_leaf(leaf_style_for_flow(
                     item_style,
                     measure_width,
                     height,
                     layout.width,
                     layout.style,
+                    automatic_min_width,
                 ))
                 .map_err(layout_error)
             })

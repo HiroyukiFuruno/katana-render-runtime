@@ -19,6 +19,7 @@ fn font_variations_preserve_explicit_axes(
     #[case] weight: f32,
     #[case] width: Option<f32>,
 ) -> Result<(), String> {
+    crate::svg_engine::init_test_logger();
     let tree = parse(&format!("font-variation-settings=\"{settings}\""), "H")?;
     let span = text(&tree)?
         .chunks()

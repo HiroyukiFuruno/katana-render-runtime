@@ -31,6 +31,8 @@ mod marker_legacy_aa;
 mod morphology_color_tests;
 #[path = "svg_engine_render_morphology_contract_tests.rs"]
 mod morphology_contract;
+#[path = "svg_engine_render_pattern_correction_tests.rs"]
+mod pattern_correction;
 #[path = "svg_engine_public_getter_tests.rs"]
 mod public_getters;
 const NORMAL_WIDTH: u32 = 300;
@@ -105,6 +107,11 @@ enum Mode<'a> {
 }
 
 fn assert_reference(input: &Path, mode: Mode<'_>) -> Result<(), String> {
+    if pattern_correction::is_member(input) {
+        let bytes = std::fs::read(input).map_err(|error| error.to_string())?;
+        let pixmap = render(&parse_source(input, &bytes)?, mode)?;
+        return pattern_correction::assert_corrected(input, &pixmap);
+    }
     let (pixmap, differences) = compare_reference(input, mode)?;
     let reference_path = browser_reference_tests::reference_png_path(input)?;
     if differences > 0 {

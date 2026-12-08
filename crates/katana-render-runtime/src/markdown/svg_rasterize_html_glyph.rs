@@ -170,6 +170,7 @@ struct PreparedSpan {
     glyph_ids: Vec<u16>,
     upem: f32,
     font_size: f32,
+    synthetic_italic: bool,
     baseline_shift: f32,
     x_alignment: Option<XAlignment>,
     chunk_alignment: Option<chunk::SpanAlignment>,

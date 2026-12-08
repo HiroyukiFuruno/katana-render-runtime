@@ -143,7 +143,9 @@ pub(in super::super) fn check_aggregate_faces_and_metrics() -> Result<(), String
 
 #[cfg(test)]
 mod tests {
-    use super::{Database, diagnostic_lf_coverage, diagnostic_resolved_runs};
+    use super::{
+        Database, diagnostic_lf_coverage, diagnostic_resolved_runs, diagnostic_run_reports,
+    };
     use resvg::usvg::fontdb::Source;
     use std::sync::Arc;
 
@@ -155,6 +157,23 @@ mod tests {
             result.err().as_deref(),
             Some("could not resolve the diagnostic base face and runs")
         );
+    }
+
+    #[test]
+    fn repeated_font_runs_share_line_metrics_but_keep_each_text_run() -> Result<(), String> {
+        let mut database = Database::new();
+        database.load_font_data(include_bytes!("../../assets/fonts/NotoSans-Regular.ttf").to_vec());
+        let id = database.faces().next().ok_or("fixture has no face")?.id;
+        let (single, faces, ascent, descent) =
+            diagnostic_run_reports(&database, vec![(id, "A".into())])?;
+        let (repeated, repeated_faces, repeated_ascent, repeated_descent) =
+            diagnostic_run_reports(&database, vec![(id, "A".into()), (id, "B".into())])?;
+        assert_eq!(single.len(), 1);
+        assert_eq!(repeated.len(), 2);
+        assert_eq!(repeated[1]["text"], "B");
+        assert_eq!(faces, repeated_faces);
+        assert_eq!((ascent, descent), (repeated_ascent, repeated_descent));
+        Ok(())
     }
 
     #[test]

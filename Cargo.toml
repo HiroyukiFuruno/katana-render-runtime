@@ -28,7 +28,7 @@ debug = 0
 incremental = false
 
 [workspace.package]
-version = "0.4.25"
+version = "0.4.26"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/HiroyukiFuruno/katana-render-runtime"
@@ -38,8 +38,8 @@ description = "Versioned render runtime for KatanA diagrams and math (Mermaid, D
 
 [workspace.dependencies]
 moka = { version = "0.12.16", features = ["sync"] }
-katana-render-runtime = { path = "crates/katana-render-runtime", version = "0.4.25" }
-katana-render-runtime-assets = { path = "crates/katana-render-runtime-assets", version = "=0.4.25" }
+katana-render-runtime = { path = "crates/katana-render-runtime", version = "0.4.26" }
+katana-render-runtime-assets = { path = "crates/katana-render-runtime-assets", version = "=0.4.26" }
 katana-ast-lint = "=0.5.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -54,20 +54,21 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
 toml = "1.2"
 base64 = "0.23"
-brotli-decompressor = "6.4.1"
+brotli-decompressor = "6.4.2"
 include_dir = "0.7.4"
 jni = { version = "0.22.4", features = ["invocation"] }
 rustybuzz = "0.20.1"
 harfrust = "0.16.0"
 sha2 = "0.11"
 tiny-skia = "0.12"
-ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 html5ever = "0.40"
 markup5ever = "0.40"
 tendril = "0.5"
 xml5ever = "0.40"
 xmltree = "0.12"
 icu_properties = "2.4.0"
+icu_segmenter = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 percent-encoding = "2.3"
 cssparser = "0.38"
 cssparser-color = "0.6.0"

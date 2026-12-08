@@ -106,11 +106,9 @@ mod test_support {
         id: &str,
         action: impl FnOnce(String),
     ) {
-        let node_id = state.document.borrow_mut().get_element_by_id(id);
-        assert!(node_id.is_some(), "fixture element #{id} must be indexed");
-        if let Some(node_id) = node_id {
-            action(node_id.to_string());
-        }
+        let resolved = state.document.borrow_mut().get_element_by_id(id);
+        let executed = resolved.map(|node_id| action(node_id.to_string()));
+        assert!(executed.is_some(), "fixture element #{id} must be indexed");
     }
 }
 

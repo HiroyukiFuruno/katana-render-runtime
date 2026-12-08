@@ -4,6 +4,14 @@ use std::sync::Arc;
 
 type FallbackFixture = (Arc<Database>, ID, ID, ID);
 
+#[test]
+fn cmap_fixture_rejects_invalid_font_header() {
+    let mut font = FONT.to_vec();
+    font[..4].copy_from_slice(b"bad!");
+    let result = super::super::super::fallback::font_with_only_b_cmap(&font);
+    assert!(result.is_err_and(|error| error.to_string() == "font invalid"));
+}
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 static NEXT_FILE: AtomicUsize = AtomicUsize::new(0);
 

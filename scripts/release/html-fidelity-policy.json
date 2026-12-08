@@ -14,5 +14,8 @@
     "phase": "release95",
     "threshold": 95,
     "authorization": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/134"
+  },
+  "release95Continuations": {
+    "0.4.26": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/138"
   }
 }

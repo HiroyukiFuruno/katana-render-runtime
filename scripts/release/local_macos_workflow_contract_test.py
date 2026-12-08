@@ -466,6 +466,8 @@ class LocalMacOSWorkflowContractTest(unittest.TestCase):
 
     def test_previous_workflow_hash_cannot_satisfy_the_current_scope(self) -> None:
         previous_hashes = (
+            "abb4783fe6442cb41afe87d699eed779c9af840fad4089c409912cd0099ccda6",
+            "90af766fe88afe6b31e957248c2e3aa3d66b4c3505d0b7a6ffc6e4d649c35c27",
             "3001411b004161561ddc1ef97bcada596271597df40b58656e3669a010cbb7d1",
             "0910109559adc7c9ee68cc6a7d2001996c732ec70670b2df0a061d354a2d1cc5",
             "3079f7d72844b4d7f5c0bcb6308a552715302b3840b205fb51f19e139da22c50",
@@ -514,6 +516,15 @@ class LocalMacOSWorkflowContractTest(unittest.TestCase):
         self.assertEqual(install["if"], "matrix.platform == 'mac-arm64'")
         self.assertEqual(install["run"], "brew install imagemagick")
         self.assertNotIn("continue-on-error", install)
+
+    def test_linux_runtime_asset_lane_installs_pinned_cargo_shear(self) -> None:
+        name = "Install cargo-shear for Linux runtime asset validation"
+        names = [step.get("name", "") for step in self.steps]
+        self.assertLess(names.index(name), names.index("Run runtime asset script tests"))
+        self.assertEqual(self.steps[names.index(name)]["if"], "matrix.os == 'ubuntu-latest'")
+        section = self.workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("tool: cargo-shear@1.14.1", section)
+        self.assertIn("fallback: none", section)
 
     def test_browser_tests_install_both_required_browser_channels(self) -> None:
         names = [step.get("name", "") for step in self.steps]

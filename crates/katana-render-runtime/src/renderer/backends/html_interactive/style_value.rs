@@ -1,5 +1,6 @@
 use super::super::constants::{FONT_WEIGHT_BOLD, FONT_WEIGHT_NORMAL, LINE_HEIGHT_FACTOR};
 use super::CssLength;
+use super::tag_defaults::RELATIVE_FONT_SIZE_SCALE;
 
 #[path = "style_grid_value.rs"]
 mod grid;
@@ -70,6 +71,9 @@ pub(super) fn css_font_size(
     viewport_width: f32,
     viewport_height: f32,
 ) -> Option<f32> {
+    if let Some(size) = font_size_keyword(value, inherited) {
+        return Some(size);
+    }
     if let Some(value) = value.trim().strip_suffix('%') {
         return value
             .trim()
@@ -80,6 +84,29 @@ pub(super) fn css_font_size(
             .filter(|value| value.is_finite());
     }
     css_resolved_px(value, inherited, viewport_width, viewport_height, false)
+}
+
+fn font_size_keyword(value: &str, inherited: f32) -> Option<f32> {
+    const ABSOLUTE_FONT_SIZES: [(&str, f32); 8] = [
+        ("xx-small", 9.0),
+        ("x-small", 10.0),
+        ("small", 13.0),
+        ("medium", 16.0),
+        ("large", 18.0),
+        ("x-large", 24.0),
+        ("xx-large", 32.0),
+        ("xxx-large", 48.0),
+    ];
+    let value = value.trim();
+    if value.eq_ignore_ascii_case("smaller") {
+        return Some((f64::from(inherited) / RELATIVE_FONT_SIZE_SCALE) as f32);
+    }
+    if value.eq_ignore_ascii_case("larger") {
+        return Some((f64::from(inherited) * RELATIVE_FONT_SIZE_SCALE) as f32);
+    }
+    ABSOLUTE_FONT_SIZES
+        .iter()
+        .find_map(|(keyword, size)| value.eq_ignore_ascii_case(keyword).then_some(*size))
 }
 
 pub(super) fn css_line_height(

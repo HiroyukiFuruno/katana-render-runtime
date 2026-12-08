@@ -42,7 +42,29 @@ pub(super) struct FileRecord {
     pub(super) size: u64,
 }
 
+pub(super) enum ContentCheck {
+    Hash,
+    HashAndSize,
+}
+
 impl FileRecord {
+    pub(super) fn verify_content(
+        &self,
+        bytes: &[u8],
+        check: ContentCheck,
+        message: &'static str,
+    ) -> anyhow::Result<()> {
+        ensure!(
+            self.sha256 == sha256(bytes)
+                && match check {
+                    ContentCheck::Hash => true,
+                    ContentCheck::HashAndSize => self.size == u64::try_from(bytes.len())?,
+                },
+            "{message}"
+        );
+        Ok(())
+    }
+
     pub(super) fn read(path: &Path) -> anyhow::Result<Self> {
         validate_existing(path)?;
         let mut file = File::open(path)?;
@@ -94,6 +116,18 @@ pub(super) fn write_new(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
     file.write_all(bytes)?;
     file.sync_all()?;
     Ok(())
+}
+
+pub(super) fn write_verified_record(
+    path: &Path,
+    bytes: &[u8],
+    check: ContentCheck,
+    message: &'static str,
+) -> anyhow::Result<FileRecord> {
+    write_new(path, bytes)?;
+    let record = FileRecord::read(path)?;
+    record.verify_content(bytes, check, message)?;
+    Ok(record)
 }
 
 pub(super) fn create_artifacts(receipt: &Path, raw_source: &[u8]) -> anyhow::Result<PathBuf> {

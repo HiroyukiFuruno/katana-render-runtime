@@ -3,12 +3,6 @@
   "resourcesRoot": "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources",
   "resources": [
     {
-      "logicalPath": "assets/img/drawlogo32.png",
-      "sourceKind": "drawio-webapp",
-      "byteSize": 35590,
-      "sha256": "fb7ca6c56c2e809b704301ab7021e8e9a41499dc396c28b2ec15c527f083ce9c"
-    },
-    {
       "logicalPath": "data/icons/actnia-ecommerce-delivery/24/gold-128.png",
       "sourceKind": "data",
       "byteSize": 1747,
@@ -535,6 +529,12 @@
       "sourceKind": "icon-cache1",
       "byteSize": 1615,
       "sha256": "caf46524ff02ff38c12b1febc49f5182b135a73b8ce8187a6310853cbcf4ea89"
+    },
+    {
+      "logicalPath": "images/drawlogo48.png",
+      "sourceKind": "drawio-webapp",
+      "byteSize": 939,
+      "sha256": "85cdc11268f9ef35fa6babb1e239963c1b984caec88fcadb973a54dee1a11900"
     },
     {
       "logicalPath": "img/clipart/Gear_128x128.png",

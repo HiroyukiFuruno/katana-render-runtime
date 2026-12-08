@@ -24,7 +24,13 @@ impl HtmlLayoutRenderer {
             .bottom
             .max(self.render_node_with_percentage_padding_inline_size(
                 node,
-                LayoutContext::new(inline.cursor_x, atomic_y, inline_width, inherited, details),
+                LayoutContext::new(
+                    inline.cursor_x + inline.mixed_line_offset(0),
+                    atomic_y,
+                    inline_width,
+                    inherited,
+                    details,
+                ),
                 containing_inline_size,
             ));
         self.record_inline_atomic_fragment(element_box_start);

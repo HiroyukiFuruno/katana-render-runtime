@@ -7,9 +7,9 @@ use super::super::state::InlineFlowState;
 #[path = "layout_inline_margin_state.rs"]
 mod state;
 
+use state::{MarginCollapseState, block_margins, parent_allows_collapse};
 #[cfg(test)]
-use state::collapsed_margin;
-use state::{block_margins, collapsed_margin_overlap, parent_allows_collapse};
+use state::{collapsed_margin, collapsed_margin_overlap};
 
 struct MarginRenderContext<'a> {
     nodes: &'a [HtmlDocumentNode],
@@ -17,8 +17,7 @@ struct MarginRenderContext<'a> {
     inherited: &'a CssStyle,
     details: DetailsContext,
     inline: &'a mut InlineFlowState,
-    previous_block_bottom_margin: &'a mut f32,
-    previous_block_collapsible: &'a mut bool,
+    previous_block_margins: &'a mut MarginCollapseState,
 }
 
 impl HtmlLayoutRenderer {
@@ -77,8 +76,7 @@ impl HtmlLayoutRenderer {
         details: DetailsContext,
     ) -> f32 {
         let mut inline = InlineFlowState::new(x, y, width);
-        let mut previous_block_bottom_margin = 0.0;
-        let mut previous_block_collapsible = false;
+        let mut previous_block_margins = MarginCollapseState::default();
         for index in visible_inline_indices(nodes) {
             render_margin_node(
                 self,
@@ -88,8 +86,7 @@ impl HtmlLayoutRenderer {
                     inherited,
                     details,
                     inline: &mut inline,
-                    previous_block_bottom_margin: &mut previous_block_bottom_margin,
-                    previous_block_collapsible: &mut previous_block_collapsible,
+                    previous_block_margins: &mut previous_block_margins,
                 },
             );
         }
@@ -114,8 +111,7 @@ fn render_margin_node(renderer: &mut HtmlLayoutRenderer, context: &mut MarginRen
         context.index,
         context.inherited,
         had_inline_content,
-        *context.previous_block_collapsible,
-        *context.previous_block_bottom_margin,
+        context.previous_block_margins,
         context.inline,
     );
     renderer.render_inline_or_block_node(
@@ -131,8 +127,7 @@ fn render_margin_node(renderer: &mut HtmlLayoutRenderer, context: &mut MarginRen
         context.index,
         context.inherited,
         had_inline_content,
-        context.previous_block_bottom_margin,
-        context.previous_block_collapsible,
+        context.previous_block_margins,
         context.inline.width,
     );
 }
@@ -152,16 +147,15 @@ fn adjust_margin_start(
     index: usize,
     inherited: &CssStyle,
     had_inline_content: bool,
-    previous_block_collapsible: bool,
-    previous_block_bottom_margin: f32,
+    previous_block_margins: &MarginCollapseState,
     inline: &mut InlineFlowState,
 ) {
     if !had_inline_content
-        && previous_block_collapsible
+        && previous_block_margins.is_collapsible()
         && parent_allows_collapse(inherited)
         && let Some(current) = block_margins(&nodes[index], inherited, inline.width)
     {
-        inline.y -= collapsed_margin_overlap(previous_block_bottom_margin, current.top);
+        inline.y -= previous_block_margins.overlap(current);
     }
 }
 
@@ -170,21 +164,23 @@ fn remember_margin_state(
     index: usize,
     inherited: &CssStyle,
     had_inline_content: bool,
-    previous_block_bottom_margin: &mut f32,
-    previous_block_collapsible: &mut bool,
+    previous_block_margins: &mut MarginCollapseState,
     inline_size: f32,
 ) {
-    if matches!(&nodes[index], HtmlDocumentNode::Text(text) if text.chars().all(super::super::super::layout_text::is_css_whitespace))
-    {
+    if is_whitespace_node(&nodes[index]) {
         return;
     }
     if !had_inline_content
         && let Some(current) = block_margins(&nodes[index], inherited, inline_size)
     {
-        (*previous_block_bottom_margin, *previous_block_collapsible) = (current.bottom, true);
+        previous_block_margins.remember(current);
         return;
     }
-    (*previous_block_bottom_margin, *previous_block_collapsible) = (0.0, false);
+    previous_block_margins.reset();
+}
+
+fn is_whitespace_node(node: &HtmlDocumentNode) -> bool {
+    matches!(node, HtmlDocumentNode::Text(text) if text.chars().all(super::super::super::layout_text::is_css_whitespace))
 }
 
 #[cfg(test)]

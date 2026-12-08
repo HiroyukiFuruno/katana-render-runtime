@@ -9,6 +9,9 @@ use super::{AId, Document, EId, NodeId, NodeKind, SvgNode};
 
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
 
+#[cfg(test)]
+crate::svg_engine::owned_svg_model_tests!("../../../../../src/svg_engine_svgtree_text_edge_tests.rs");
+
 pub(crate) fn parse_svg_text_element<'input>(
     parent: roxmltree::Node<'_, 'input>,
     parent_id: NodeId,
@@ -155,6 +158,20 @@ impl StrTrim for String {
     }
 }
 
+enum TextEdge {
+    First,
+    Last,
+}
+
+fn trim_node_edge(doc: &mut Document, id: NodeId, edge: TextEdge) {
+    if let NodeKind::Text(ref mut text) = doc.nodes[id.get_usize()].kind {
+        match edge {
+            TextEdge::First => text.remove_first_space(),
+            TextEdge::Last => text.remove_last_space(),
+        }
+    }
+}
+
 /// Prepares text nodes according to the spec: https://www.w3.org/TR/SVG11/text.html#WhiteSpace
 ///
 /// This function handles:
@@ -245,19 +262,13 @@ fn trim_pair_boundary(pair: &TextPair, doc: &mut Document) {
     let [_, c2, c3, _] = pair.chars;
     if pair.first_depth < pair.second_depth {
         if c3 == Some(b' ') && pair.second_space == XmlSpace::Default {
-            if let NodeKind::Text(ref mut text) = doc.nodes[pair.second.get_usize()].kind {
-                text.remove_first_space();
-            }
+            trim_node_edge(doc, pair.second, TextEdge::First);
         }
     } else if c2 == Some(b' ') && c2 == c3 {
         if pair.first_space == XmlSpace::Default && pair.second_space == XmlSpace::Default {
-            if let NodeKind::Text(ref mut text) = doc.nodes[pair.first.get_usize()].kind {
-                text.remove_last_space();
-            }
+            trim_node_edge(doc, pair.first, TextEdge::Last);
         } else if pair.first_space == XmlSpace::Preserve && pair.second_space == XmlSpace::Default {
-            if let NodeKind::Text(ref mut text) = doc.nodes[pair.second.get_usize()].kind {
-                text.remove_first_space();
-            }
+            trim_node_edge(doc, pair.second, TextEdge::First);
         }
     }
 }
@@ -269,17 +280,13 @@ fn trim_pair_edges(pair: &TextPair, doc: &mut Document) {
         && pair.first_space == XmlSpace::Default
         && !doc.get(pair.first).text().is_empty()
     {
-        if let NodeKind::Text(ref mut text) = doc.nodes[pair.first.get_usize()].kind {
-            text.remove_first_space();
-        }
+        trim_node_edge(doc, pair.first, TextEdge::First);
     } else if pair.is_last
         && c4 == Some(b' ')
         && !doc.get(pair.second).text().is_empty()
         && pair.second_space == XmlSpace::Default
     {
-        if let NodeKind::Text(ref mut text) = doc.nodes[pair.second.get_usize()].kind {
-            text.remove_last_space();
-        }
+        trim_node_edge(doc, pair.second, TextEdge::Last);
     }
 }
 
@@ -291,9 +298,7 @@ fn trim_pair_empty_tail(pair: &TextPair, doc: &mut Document) {
         && doc.get(pair.second).text().is_empty()
         && doc.get(pair.first).text().ends_with(' ')
     {
-        if let NodeKind::Text(ref mut text) = doc.nodes[pair.first.get_usize()].kind {
-            text.remove_last_space();
-        }
+        trim_node_edge(doc, pair.first, TextEdge::Last);
     }
 }
 
@@ -301,7 +306,8 @@ fn collect_text_nodes(parent: SvgNode, depth: usize, nodes: &mut Vec<(NodeId, us
     for child in parent.children() {
         if child.is_text() {
             nodes.push((child.id, depth));
-        } else if child.is_element() {
+        } else {
+            // 要素の子にRootノードは現れない。
             collect_text_nodes(child, depth + 1, nodes);
         }
     }

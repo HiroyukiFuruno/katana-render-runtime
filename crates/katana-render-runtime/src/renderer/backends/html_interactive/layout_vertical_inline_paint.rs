@@ -2,6 +2,10 @@ use super::super::layout::HtmlLayoutRenderer;
 use super::super::style::{CssPosition, CssWritingMode};
 use super::{ColumnItem, CssStyle, InlineEvent, VerticalInlinePlan};
 
+#[cfg(test)]
+#[path = "layout_vertical_inline_paint_tests.rs"]
+mod tests;
+
 impl VerticalInlinePlan {
     pub(in crate::renderer::backends::html_interactive) fn paint(
         &self,

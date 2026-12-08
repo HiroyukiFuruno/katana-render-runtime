@@ -1,7 +1,8 @@
 use super::{DiagramCommand, RenderInputFactory};
 use crate::commands::{DiagramAction, ThemeModeArg};
+use crate::system::ProcessService;
 use katana_render_runtime::DiagramKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 pub(super) struct InputFixture {
@@ -126,7 +127,7 @@ fn render_rejects_theme_options_for_non_plantuml_after_reading_input()
         output: None,
         runtime: Some("runtime.js".into()),
         theme: Some("not-supported".to_string()),
-        theme_from: None,
+        theme_from: Some("/themes".into()),
         theme_mode: None,
         cache_dir: None,
     });
@@ -203,5 +204,87 @@ fn drawio_render_reports_missing_runtime() -> Result<(), Box<dyn std::error::Err
         "missing-krr-drawio-runtime.js",
     )
 }
+
+#[test]
+fn drawio_reference_update_dispatches_to_drawio_recipe() -> Result<(), Box<dyn std::error::Error>> {
+    const CHILD_FIXTURES_ENV: &str = "KRR_DRAWIO_REFERENCE_UNIT_CHILD_FIXTURES";
+
+    if let Some(fixtures) = std::env::var_os(CHILD_FIXTURES_ENV) {
+        return run_drawio_reference_update_child(fixtures);
+    }
+
+    let (project, fixtures) = drawio_reference_update_project()?;
+    run_drawio_reference_update_child_process(project.path(), &fixtures, CHILD_FIXTURES_ENV)?;
+    assert_drawio_reference_update_marker(&fixtures)?;
+    Ok(())
+}
+
+fn run_drawio_reference_update_child(
+    fixtures: std::ffi::OsString,
+) -> Result<(), Box<dyn std::error::Error>> {
+    const MIN_SCORE: f32 = 99.0;
+    let fixtures = PathBuf::from(fixtures);
+    let result = DiagramCommand::new(DiagramKind::Drawio).run(DiagramAction::ReferenceUpdate {
+        fixtures: fixtures.clone(),
+    });
+    assert!(
+        result.is_ok(),
+        "Draw.io reference update failed: {result:?}"
+    );
+    DiagramCommand::new(DiagramKind::Drawio).run(DiagramAction::Compare {
+        fixtures: fixtures.clone(),
+        min_score: MIN_SCORE,
+    })?;
+    DiagramCommand::new(DiagramKind::Drawio).run(DiagramAction::Bench { fixtures })?;
+    Ok(())
+}
+
+fn drawio_reference_update_project() -> Result<(TempDir, PathBuf), Box<dyn std::error::Error>> {
+    let project = tempfile::tempdir()?;
+    let fixtures = project.path().join("fixtures");
+    std::fs::create_dir(&fixtures)?;
+    std::fs::write(
+        fixtures.join("example.drawio"),
+        "<mxGraphModel><root /></mxGraphModel>",
+    )?;
+    std::fs::write(
+        project.path().join("Justfile"),
+        concat!(
+            "drawio-reference fixtures:\n    @echo drawio-reference > \"{{fixtures}}/invocation.log\"\n",
+            "drawio-compare fixtures min_score:\n    @echo drawio-compare {{min_score}} >> \"{{fixtures}}/invocation.log\"\n",
+            "drawio-bench fixtures:\n    @echo drawio-bench >> \"{{fixtures}}/invocation.log\"\n",
+        ),
+    )?;
+    Ok((project, fixtures))
+}
+
+fn run_drawio_reference_update_child_process(
+    project: &Path,
+    fixtures: &Path,
+    child_fixtures_env: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let status = ProcessService::create_command(std::env::current_exe()?)
+        .current_dir(project)
+        .arg("drawio_reference_update_dispatches_to_drawio_recipe")
+        .env(child_fixtures_env, fixtures)
+        .status()?;
+    assert!(status.success(), "child unit test failed: {status}");
+    Ok(())
+}
+
+fn assert_drawio_reference_update_marker(
+    fixtures: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let marker = std::fs::read_to_string(fixtures.join("invocation.log"))?;
+    assert_eq!(
+        marker.lines().collect::<Vec<_>>(),
+        ["drawio-reference", "drawio-compare 99", "drawio-bench"]
+    );
+    Ok(())
+}
+
 #[path = "diagram_cmd_attestation_tests.rs"]
 mod attestation_tests;
+
+#[path = "diagram_cmd_rasterize_tests.rs"]
+mod rasterize_tests;

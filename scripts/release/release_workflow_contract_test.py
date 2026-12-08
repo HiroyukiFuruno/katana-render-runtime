@@ -839,7 +839,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             "uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
             self.preflight,
         )
-        self.assertIn("bun-version: 1.4.4", self.preflight)
+        self.assertIn("bun-version: 1.4.5", self.preflight)
         self.assertIn("run: bun install --frozen-lockfile", self.preflight)
         self.assertLess(
             self.preflight.index("run: bun install --frozen-lockfile"),
@@ -867,7 +867,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         for label, workflow in (("preflight", self.preflight),):
             with self.subTest(workflow=label):
                 self.assertIn(
-                    "uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+                    "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
                     workflow,
                 )
                 self.assertIn('version: "0.13.0"', workflow)

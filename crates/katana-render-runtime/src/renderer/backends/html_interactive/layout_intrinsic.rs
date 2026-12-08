@@ -1,9 +1,13 @@
 use super::super::super::html_document::HtmlDocumentNode;
+use super::super::layout_flow_axis::logical_flex_direction;
 use super::super::layout_media::intrinsic_image_width;
 use super::super::layout_text::collapsed_anonymous_text;
 use super::super::style::CssStyle;
 use super::super::text_metrics::text_width as measured_text_width;
 use taffy::prelude::Display;
+
+#[path = "layout_intrinsic_vertical.rs"]
+mod vertical;
 
 pub(in crate::renderer::backends::html_interactive) fn is_layout_item(
     node: &HtmlDocumentNode,
@@ -29,6 +33,9 @@ pub(in crate::renderer::backends::html_interactive) fn intrinsic_layout_width(
     match node {
         HtmlDocumentNode::Text(text) => measured_text_width(&collapsed_anonymous_text(text), style),
         HtmlDocumentNode::Element { children, .. } => {
+            if let Some(width) = vertical::vertical_plan_width(children, style) {
+                return width;
+            }
             if style.display != Display::Flex {
                 style.intrinsic_outer_width(intrinsic_inline_children_width(
                     children, style, available,
@@ -51,7 +58,7 @@ fn intrinsic_flex_content_width(
         .filter_map(|child| intrinsic_flex_child_width(child, style, available))
         .collect::<Vec<_>>();
     if matches!(
-        style.flex_direction,
+        logical_flex_direction(style),
         taffy::style::FlexDirection::Column | taffy::style::FlexDirection::ColumnReverse
     ) {
         widths.into_iter().reduce(f32::max).unwrap_or(0.0)
@@ -70,16 +77,19 @@ fn intrinsic_inline_children_width(
     let mut maximum = 0.0_f32;
     let mut inline_run = 0.0_f32;
     for child in children {
+        if matches!(
+            child,
+            HtmlDocumentNode::Element { tag, .. } if tag == "br"
+        ) {
+            maximum = maximum.max(inline_run);
+            inline_run = 0.0;
+            continue;
+        }
         let style = child_style(child, inherited);
         if style.display == Display::None {
             continue;
         }
-        let width = if let HtmlDocumentNode::Text(text) = child {
-            measured_text_width(&collapsed_inline_text(text), &style)
-        } else {
-            intrinsic_styled_node_width(child, &style, available)
-        } + style.margin_left
-            + style.margin_right;
+        let width = intrinsic_inline_child_width(child, &style, available);
         if matches!(child, HtmlDocumentNode::Text(_)) || style.inline_block {
             inline_run += width;
         } else {
@@ -88,6 +98,15 @@ fn intrinsic_inline_children_width(
         }
     }
     maximum.max(inline_run)
+}
+
+fn intrinsic_inline_child_width(node: &HtmlDocumentNode, style: &CssStyle, available: f32) -> f32 {
+    let content = if let HtmlDocumentNode::Text(text) = node {
+        measured_text_width(&collapsed_inline_text(text), style)
+    } else {
+        intrinsic_styled_node_width(node, style, available)
+    };
+    content + style.margin_left + style.margin_right
 }
 
 fn collapsed_inline_text(text: &str) -> String {
@@ -169,31 +188,14 @@ pub(in crate::renderer::backends::html_interactive) fn min_content_text_width(
     node: &HtmlDocumentNode,
     style: &CssStyle,
 ) -> f32 {
-    match node {
-        HtmlDocumentNode::Text(text) => collapsed_anonymous_text(text)
-            .split_whitespace()
-            .map(|word| measured_text_width(word, style))
-            .reduce(f32::max)
-            .unwrap_or(0.0),
-        HtmlDocumentNode::Element { children, .. } => {
-            let content = children
-                .iter()
-                .map(|child| {
-                    let child_style = child_style(child, style);
-                    min_content_text_width(child, &child_style)
-                })
-                .reduce(f32::max)
-                .unwrap_or(0.0);
-            style.intrinsic_outer_width(content)
-        }
-    }
+    min_content::min_content_node_width(node, style)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
         CssStyle, Display, HtmlDocumentNode, intrinsic_layout_width, intrinsic_styled_node_width,
-        intrinsic_text_width, measured_text_width, min_content_text_width,
+        intrinsic_text_width, measured_text_width, min_content_text_width, vertical,
     };
 
     #[test]
@@ -287,6 +289,34 @@ mod tests {
     }
 
     #[test]
+    fn nowrap_nested_inline_intrinsic_width_uses_widest_explicit_line() {
+        let text = "external\u{00a0}threat\u{00a0}10";
+        let span_style = "display:inline-block;white-space:nowrap;font-size:15px";
+        let nested = element(
+            "div",
+            "font-size:0",
+            vec![element(
+                "span",
+                span_style,
+                vec![
+                    HtmlDocumentNode::Text("first".to_string()),
+                    element("br", "", Vec::new()),
+                    HtmlDocumentNode::Text(text.to_string()),
+                ],
+            )],
+        );
+        let style = CssStyle::from_element(
+            "span",
+            &[("style".to_string(), span_style.to_string())],
+            &CssStyle::browser_default(),
+        );
+        assert_eq!(
+            intrinsic_layout_width(&nested, &CssStyle::browser_default(), 400.0),
+            measured_text_width(text, &style)
+        );
+    }
+
+    #[test]
     fn styled_image_uses_png_intrinsic_width() {
         let source = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
         let node = HtmlDocumentNode::Element {
@@ -310,7 +340,83 @@ mod tests {
             vec![HtmlDocumentNode::Text("longest-word".to_string())],
         );
 
-        assert!(min_content_text_width(&node, &CssStyle::browser_default()) > 80.0);
+        let style = CssStyle::browser_default();
+        let expected =
+            measured_text_width("longest-", &style).max(measured_text_width("word", &style));
+        assert_eq!(min_content_text_width(&node, &style), expected);
+    }
+
+    #[test]
+    fn nowrap_min_content_keeps_nested_inline_run_together() {
+        let style = CssStyle::from_attributes(
+            &[(
+                "style".to_string(),
+                "white-space:nowrap;font-size:15px".to_string(),
+            )],
+            &CssStyle::browser_default(),
+        );
+        let node = element(
+            "span",
+            "white-space:nowrap;font-size:15px",
+            vec![
+                HtmlDocumentNode::Text("- external ".to_string()),
+                element(
+                    "span",
+                    "",
+                    vec![HtmlDocumentNode::Text("threat".to_string())],
+                ),
+                HtmlDocumentNode::Text(" 10".to_string()),
+            ],
+        );
+        assert_eq!(
+            min_content_text_width(&node, &style),
+            intrinsic_layout_width(&node, &style, style.viewport_width)
+        );
+    }
+
+    #[test]
+    fn vertical_intrinsic_width_propagates_nested_wrapper_height() {
+        let style = CssStyle::from_element(
+            "div",
+            &[("style".to_string(), "writing-mode:vertical-rl".to_string())],
+            &CssStyle::browser_default(),
+        );
+        let children = vec![element(
+            "div",
+            "display:inline-block;height:190px",
+            vec![element(
+                "p",
+                "",
+                vec![HtmlDocumentNode::Text("wrapped text".into())],
+            )],
+        )];
+        let expected = vertical::plan_width_for_test(&children, &style, 190.0);
+        assert_eq!(
+            vertical::vertical_plan_width(&children, &style),
+            Some(expected)
+        );
+    }
+
+    #[test]
+    fn vertical_automatic_width_uses_height_constrained_nested_block_content() {
+        let parent = CssStyle::from_element(
+            "div",
+            &[(
+                "style".into(),
+                "display:flex;writing-mode:vertical-rl;width:158px;height:200px".into(),
+            )],
+            &CssStyle::browser_default(),
+        );
+        let declaration = "box-sizing:border-box;font-size:0;text-align:left;max-height:200px;overflow:hidden;color:#ffffff";
+        let children=vec![element("div", "display:inline-block;font-size:12px;font-family:Helvetica;line-height:1.2;white-space:normal;word-wrap:normal",vec![element("h1","",vec![HtmlDocumentNode::Text("Vertical - Right to Left".into())]),element("p","",vec![HtmlDocumentNode::Text("五月のしまいの日曜でした。わたくしは賑にぎやかな市の教会の鐘の音で眼をさましました。もう日はよほど登って、まわりはみんなきらきらしていました。時計を見るとちょうど六時でした。".into())])])];
+        let style = CssStyle::from_element("div", &[("style".into(), declaration.into())], &parent);
+        let planned = vertical::vertical_plan_width(&children, &style);
+        assert!(
+            planned.is_some_and(|value| (160.0..220.0).contains(&value)),
+            "planned {planned:?}"
+        );
+        let node = element("div", declaration, children);
+        assert_eq!(Some(intrinsic_layout_width(&node, &style, 158.0)), planned);
     }
 
     #[test]

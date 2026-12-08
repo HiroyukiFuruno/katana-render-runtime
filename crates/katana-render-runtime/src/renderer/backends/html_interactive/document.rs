@@ -20,8 +20,11 @@ pub(super) use line_break::css_auto_linebreak_ends;
 #[cfg(test)]
 use line_break::{is_css_letter, suppress_slash_letter_breaks};
 #[cfg(test)]
-use text_wrap::{TEXT_FIT_EPSILON, take_styled_line};
-pub(super) use text_wrap::{wrap_text_with_initial_width, wrap_text_with_style};
+use text_wrap::{TEXT_FIT_EPSILON, take_styled_line, wrap_text_with_initial_width};
+pub(in crate::renderer::backends::html_interactive) use text_wrap::{
+    WrappedLineBreak, WrappedTextLine, wrap_text_with_initial_width_metadata, wrap_text_with_style,
+    wrap_text_with_style_metadata,
+};
 
 #[path = "document_nodes.rs"]
 mod nodes;

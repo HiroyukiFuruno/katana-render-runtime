@@ -1,6 +1,8 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::style::{CssStyle, CssTextSpacingTrim};
 use super::inline_flow_fragment;
+#[path = "layout_inline_following_word.rs"]
+mod word;
 use icu_properties::{CodePointMapData, props::GeneralCategory};
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -192,5 +194,84 @@ mod tests {
             first_inline_character(&nodes, &CssStyle::browser_default(), &HashSet::new(), 100.0),
             FirstInlineCharacter::Text('次')
         ));
+    }
+
+    #[test]
+    fn nonbreaking_space_keeps_the_next_nested_word_in_the_same_line() {
+        const WIDTH: f32 = 1000.0;
+        let style = CssStyle::browser_default();
+        let nodes = [
+            HtmlDocumentNode::Text(String::new()),
+            HtmlDocumentNode::Element {
+                node_id: 2,
+                tag: "span".to_string(),
+                attributes: vec![("style".to_string(), "display:none".to_string())],
+                children: vec![HtmlDocumentNode::Text("hidden".to_string())],
+            },
+            HtmlDocumentNode::Element {
+                node_id: 1,
+                tag: "span".to_string(),
+                attributes: Vec::new(),
+                children: vec![HtmlDocumentNode::Text("beta gamma".to_string())],
+            },
+        ];
+        let following = InlineFollowing {
+            siblings: &nodes,
+            style: &style,
+            outer: None,
+        };
+        let lines = following.wrapped_text("alpha\u{a0}", WIDTH, WIDTH, &style, &HashSet::new());
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "alpha\u{a0}");
+    }
+
+    #[test]
+    fn nonbreaking_space_does_not_cross_a_block_boundary() {
+        const WIDTH: f32 = 1000.0;
+        let style = CssStyle::browser_default();
+        let nodes = [HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "div".to_string(),
+            attributes: Vec::new(),
+            children: vec![HtmlDocumentNode::Text("beta".to_string())],
+        }];
+        let following = InlineFollowing {
+            siblings: &nodes,
+            style: &style,
+            outer: None,
+        };
+        let lines = following.wrapped_text("alpha\u{a0}", WIDTH, WIDTH, &style, &HashSet::new());
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].text.starts_with("alpha"));
+        assert!(!lines[0].text.contains("beta"));
+    }
+
+    #[test]
+    fn nonbreaking_space_stops_at_whitespace_or_different_font_metrics() {
+        let style = CssStyle::browser_default();
+        let expected = wrap_before_nodes(&[], &style);
+        let whitespace = [HtmlDocumentNode::Text(" beta".to_string())];
+        let different_font = [HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "span".to_string(),
+            attributes: vec![("style".to_string(), "font-size:30px".to_string())],
+            children: vec![HtmlDocumentNode::Text("beta".to_string())],
+        }];
+        for nodes in [&whitespace[..], &different_font[..]] {
+            assert_eq!(wrap_before_nodes(nodes, &style), expected);
+        }
+    }
+
+    fn wrap_before_nodes(nodes: &[HtmlDocumentNode], style: &CssStyle) -> Vec<String> {
+        const WIDTH: f32 = 1000.0;
+        InlineFollowing {
+            siblings: nodes,
+            style,
+            outer: None,
+        }
+        .wrapped_text("alpha\u{a0}", WIDTH, WIDTH, style, &HashSet::new())
+        .into_iter()
+        .map(|line| line.text)
+        .collect()
     }
 }

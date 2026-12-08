@@ -107,6 +107,113 @@ fn parse_error(
 }
 
 #[test]
+fn parse_options_accepts_catalog_plan_with_matching_viewport(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let parsed = parse_catalog_plan(crate::test_support::TestSupport::catalog_test_plan(), false)?;
+    let OperationPlan::Catalog(plan) = parsed.operation_plan else {
+        return Err("catalog operation was decoded as legacy".into());
+    };
+    assert_eq!(plan.condition_id, "async/expected-state/1280x900@1");
+    assert_eq!(plan.operation_kind, "script-await-timer-microtask");
+    assert_eq!(
+        (plan.viewport.width, plan.viewport.height),
+        (parsed.width, parsed.height)
+    );
+    assert_eq!(plan.viewport.scale, parsed.scale);
+    assert_eq!(parsed.input, PathBuf::from("input.html"));
+    assert_eq!(parsed.output, PathBuf::from("result.json"));
+    Ok(())
+}
+
+#[test]
+fn parse_options_accepts_legacy_plan_without_catalog_viewport(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let plan = json!({
+        "fixture_sha256": "legacy",
+        "operation": "click",
+        "x": 1.0,
+        "y": 2.0,
+        "expected_dom_state_path": "state.json",
+        "expected_dom_state_sha256": "state"
+    });
+    let parsed = parse_catalog_plan(plan, false)?;
+    let OperationPlan::Legacy(plan) = parsed.operation_plan else {
+        return Err("legacy operation was decoded as catalog".into());
+    };
+    assert_eq!(plan.operation, "click");
+    assert_eq!(plan.expected_dom_state_path, PathBuf::from("state.json"));
+    assert_eq!(plan.expected_dom_state_sha256, "state");
+    assert_eq!((plan.x, plan.y), (1.0, 2.0));
+    Ok(())
+}
+
+#[test]
+fn parse_options_rejects_missing_required_paths() -> Result<(), Box<dyn std::error::Error>> {
+    for (arguments, expected) in [
+        (vec![], "input HTML is required"),
+        (vec!["input.html"], "output JSON is required"),
+        (
+            vec!["input.html", "output.json"],
+            "operation plan is required",
+        ),
+    ] {
+        let error = parse_options(arguments.into_iter().map(OsString::from))
+            .err()
+            .ok_or("missing path was accepted")?;
+        assert_eq!(error.to_string(), expected);
+    }
+    Ok(())
+}
+
+fn arguments_with_plan(plan: &std::path::Path, width: &str) -> impl Iterator<Item = OsString> {
+    vec![
+        OsString::from("input.html"),
+        OsString::from("output.json"),
+        plan.as_os_str().to_owned(),
+        OsString::from(width),
+        OsString::from("900"),
+        OsString::from("1"),
+    ]
+    .into_iter()
+}
+
+#[test]
+fn parse_options_rejects_invalid_viewport_before_reading_missing_plan(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let missing_plan = directory.path().join("missing-plan.json");
+    let viewport_error = parse_options(arguments_with_plan(&missing_plan, "0"))
+        .err()
+        .ok_or("zero-width viewport was accepted")?;
+    assert_eq!(
+        viewport_error.to_string(),
+        "browser viewport dimensions must be non-zero"
+    );
+    let plan_error = parse_options(arguments_with_plan(&missing_plan, "1280"))
+        .err()
+        .ok_or("missing plan was accepted")?;
+    assert_eq!(
+        plan_error
+            .downcast_ref::<std::io::Error>()
+            .map(|error| error.kind()),
+        Some(std::io::ErrorKind::NotFound)
+    );
+    Ok(())
+}
+
+#[test]
+fn parse_options_rejects_malformed_plan_json() -> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let malformed = directory.path().join("malformed-plan.json");
+    fs::write(&malformed, b"{not-json")?;
+    let error = parse_options(arguments_with_plan(&malformed, "1280"))
+        .err()
+        .ok_or("malformed plan was accepted")?;
+    assert!(error.downcast_ref::<serde_json::Error>().is_some());
+    Ok(())
+}
+
+#[test]
 fn normal_invocation_preserves_first_input_argument() -> Result<(), Box<dyn std::error::Error>> {
     let input = OsString::from("fixture.html");
     let mut args = vec![
@@ -137,13 +244,13 @@ fn worker_invocation_consumes_only_marker_and_sample() -> Result<(), Box<dyn std
 
 #[test]
 fn worker_marker_requires_a_sample() {
-    let mut args = iter::once(OsString::from("--worker")).peekable();
+    let mut args = vec![OsString::from("--worker")].into_iter().peekable();
     assert!(worker_sample(&mut args).is_err());
 }
 
 #[test]
 fn worker_sample_rejects_a_non_numeric_sample() {
-    let mut args = [OsString::from("--worker"), OsString::from("four")]
+    let mut args = vec![OsString::from("--worker"), OsString::from("four")]
         .into_iter()
         .peekable();
     assert!(worker_sample(&mut args).is_err());

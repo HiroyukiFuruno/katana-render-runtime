@@ -185,7 +185,7 @@ fn symmetric_implicit_page_margin_bundle() -> String {
 }
 
 #[test]
-fn fake_bundle_aligns_scaled_full_page_paint_to_export_edge() {
+fn fake_bundle_preserves_scaled_full_page_paint_at_export_edge() {
     let path = temp_runtime_path("krr-drawio-scaled-full-page-edge-unit");
     assert!(std::fs::write(&path, scaled_full_page_bundle()).is_ok());
 
@@ -200,7 +200,8 @@ fn fake_bundle_aligns_scaled_full_page_paint_to_export_edge() {
     assert!(
         rendered.as_ref().is_ok_and(|svg| {
             svg.contains(r#"viewBox="0 0 300 200""#)
-                && svg.contains(r#"transform="translate(0,-1)""#)
+                && svg.contains(r#"<rect x="0" y="2" width="300" height="198""#)
+                && !svg.contains("transform=")
         }),
         "{rendered:?}"
     );

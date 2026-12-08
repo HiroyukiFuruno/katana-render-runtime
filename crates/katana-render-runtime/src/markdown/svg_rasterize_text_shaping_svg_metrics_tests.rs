@@ -3,6 +3,9 @@ use super::{
     include_layout_ascent, translate_ink_bounds, union_ink_bounds, validated_svg_run_metrics,
 };
 use crate::markdown::svg_rasterize::text_shaping::SvgTextRunMetrics;
+use crate::markdown::svg_rasterize::text_shaping::{
+    html_font_db_for_measured_text, matching_font_face,
+};
 
 #[cfg(not(target_os = "macos"))]
 use super::svg_dom_layout_ascent;
@@ -94,6 +97,49 @@ fn mixed_svg_faces_keep_the_largest_layout_ascent() {
     assert_eq!(ascent, Some(30.0));
     include_layout_ascent(&mut ascent, Some(10.0));
     assert_eq!(ascent, Some(30.0));
+}
+
+#[test]
+fn missing_svg_family_uses_generic_sans_only_after_requested_resolution() {
+    let metrics = super::shaped_svg_text_metrics("DB3", "Missing SVG Family", 16.0, 400, false);
+    assert!(metrics.is_some());
+}
+
+#[test]
+fn empty_svg_font_family_uses_generic_sans_after_no_requested_face() {
+    let database = html_font_db_for_measured_text("", "DB3", 400, false);
+    assert!(matching_font_face(&database, "", 400, false).is_none());
+    assert!(matching_font_face(&database, "sans-serif", 400, false).is_some());
+    assert!(
+        super::shaped_svg_text_metrics("DB3", "", 16.0, 400, false)
+            .is_some_and(|metrics| metrics.advance > 0.0)
+    );
+}
+
+#[test]
+fn svg_metric_family_list_preserves_known_second_family() {
+    let database =
+        html_font_db_for_measured_text("Missing SVG Family, Noto Sans", "DB3", 400, false);
+    let selected = matching_font_face(&database, "Missing SVG Family, Noto Sans", 400, false)
+        .and_then(|id| database.face(id));
+    assert!(selected.is_some_and(|face| {
+        face.families
+            .iter()
+            .any(|(family, _)| family.eq_ignore_ascii_case("Noto Sans"))
+    }));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn svg_metric_known_verdana_remains_the_requested_face() {
+    let database = html_font_db_for_measured_text("Verdana", "DB3", 400, false);
+    let selected =
+        matching_font_face(&database, "Verdana", 400, false).and_then(|id| database.face(id));
+    assert!(selected.is_some_and(|face| {
+        face.families
+            .iter()
+            .any(|(family, _)| family.eq_ignore_ascii_case("Verdana"))
+    }));
 }
 
 #[cfg(not(target_os = "macos"))]

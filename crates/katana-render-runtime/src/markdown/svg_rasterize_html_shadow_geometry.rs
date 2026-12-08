@@ -1,4 +1,6 @@
-pub(super) use super::bounds::{Bounds, Crop, bounded_crop};
+#[cfg(test)]
+pub(super) use super::bounds::bounded_crop;
+pub(super) use super::bounds::{Bounds, Crop, bounded_shadow_crop};
 
 use super::bounds::{self, FilterTransform};
 use super::surface;
@@ -34,7 +36,7 @@ pub(super) fn shadow_crop(
     let Some(effect) = effect_bounds(source, spec, transform)? else {
         return Ok(None);
     };
-    Ok(bounded_crop(effect, target).map(|crop| (spec, crop)))
+    Ok(bounded_shadow_crop(effect, target).map(|crop| (spec, crop)))
 }
 
 pub(super) fn shadow_spec(group: &Group) -> Result<Option<ShadowSpec>, String> {

@@ -35,6 +35,22 @@ fn nonspanning_cell_sets_base_height_in_a_row_with_rowspan() {
     );
 }
 
+#[test]
+fn short_spanning_cell_does_not_expand_taller_rows() {
+    const ROW_HEIGHT: f32 = 30.0;
+    const SPAN_HEIGHT: f32 = 20.0;
+    let cell = simple_cell();
+    let mut first = measured_row(&cell, 0, 2, SPAN_HEIGHT);
+    first
+        .cells
+        .push(measured_row(&cell, 0, 1, ROW_HEIGHT).cells.remove(0));
+    let rows = [first, measured_row(&cell, 1, 1, ROW_HEIGHT)];
+    assert_eq!(
+        super::rows::table_row_heights_for_test(&rows, &CssStyle::browser_default()),
+        [ROW_HEIGHT, ROW_HEIGHT]
+    );
+}
+
 fn simple_cell() -> TableCell {
     TableCell {
         tag: "td".to_string(),

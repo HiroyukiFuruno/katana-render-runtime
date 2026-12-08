@@ -45,3 +45,45 @@ fn append_element(node: &HtmlDocumentNode, style: &CssStyle, lines: &mut [f32]) 
         *line += TableIntrinsic::min_content_width(node, style);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{append_element, append_text, min_content_width};
+    use crate::renderer::backends::html_document::HtmlDocumentNode;
+    use crate::renderer::backends::html_interactive::style::{CssStyle, CssWhiteSpace};
+
+    #[test]
+    fn nowrap_text_contributes_to_the_current_intrinsic_line() {
+        let mut style = CssStyle::browser_default();
+        style.white_space = CssWhiteSpace::NoWrap;
+        let text = HtmlDocumentNode::Text("wide text".to_owned());
+
+        assert!(min_content_width(&[text], &style) > 0.0);
+    }
+
+    #[test]
+    fn empty_line_buffer_ignores_intrinsic_contributions() {
+        let style = CssStyle::browser_default();
+        let node = HtmlDocumentNode::Text("text".to_owned());
+        let mut lines = [];
+        append_text("text", &style, &mut lines);
+        append_element(&node, &style, &mut lines);
+        assert!(lines.is_empty());
+    }
+
+    #[test]
+    fn nowrap_nested_element_contributes_as_one_atomic_intrinsic_run() {
+        let mut style = CssStyle::browser_default();
+        style.white_space = CssWhiteSpace::NoWrap;
+        let nested = HtmlDocumentNode::Element {
+            node_id: 1,
+            tag: "span".to_owned(),
+            attributes: vec![("style".to_owned(), "display:inline-flex".to_owned())],
+            children: vec![HtmlDocumentNode::Text("nested".to_owned())],
+        };
+        let width = min_content_width(std::slice::from_ref(&nested), &style);
+        let text_width = min_content_width(&[HtmlDocumentNode::Text("nested".to_owned())], &style);
+
+        assert!(width >= text_width);
+    }
+}

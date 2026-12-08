@@ -2,6 +2,10 @@ use katana_ast_lint::KatanaAstLint;
 use kdr_linter::{KdrLintError, KdrLinter, ViolationReport};
 use std::path::{Path, PathBuf};
 
+#[path = "ast_linter/mod.rs"]
+mod cases;
+mod support;
+
 fn workspace_root() -> Result<PathBuf, KdrLintError> {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let Some(crates_dir) = manifest_dir.parent() else {

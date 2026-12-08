@@ -125,13 +125,11 @@ impl HtmlLayoutRenderer {
         if let Some(block) = containing_block {
             self.push_containing_block(block);
         }
-        let bottom = self.render_container_children(
+        let bottom = self.render_container_children_with_vertical_scope(
             children,
             geometry,
-            style,
-            details,
+            layout,
             ordered_list,
-            layout.static_flow_offset,
         );
         if containing_block.is_some() {
             self.pop_containing_block();

@@ -1,7 +1,7 @@
 projects:
   krr: '.'
 
-versionConstraint: '=2.6.5'
+versionConstraint: '=2.6.8'
 telemetry: false
 
 cache:

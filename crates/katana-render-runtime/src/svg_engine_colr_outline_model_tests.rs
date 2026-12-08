@@ -1,5 +1,5 @@
 use super::super::{Builder, GlyphPainter};
-use super::{FONT_BYTES, finish, font, painter, solid_brush};
+use super::{finish, font, painter, solid_brush};
 use skrifa::{
     GlyphId, MetadataProvider,
     color::{Brush, ColorPainter, ColorStop, Extend, Transform},
@@ -7,6 +7,8 @@ use skrifa::{
     raw::types::Point,
 };
 use xmlwriter::XmlWriter;
+
+use crate::svg_engine::truncated_outline_fixture;
 
 const VALID_OUTLINE_GLYPH: u32 = 9;
 const INVALID_GLYPH: u32 = u32::MAX;
@@ -145,8 +147,14 @@ fn real_font_outline_and_missing_glyph_have_distinct_clip_results() -> Result<()
 
 #[test]
 fn malformed_glyf_outline_produces_an_empty_colr_clip() -> Result<(), String> {
-    let bytes = font_with_truncated_outline_coordinates()?;
-    let font = skrifa::FontRef::new(&bytes).map_err(|error| error.to_string())?;
+    let bytes = truncated_outline_fixture::FONT;
+    let original = super::FONT_BYTES;
+    assert_eq!(original.len(), bytes.len());
+    assert_eq!(&original[2278..2282], &[0x37, 0x11, 0x21, 0x11]);
+    assert_eq!(&bytes[2278..2282], &[0, 0, 0, 0]);
+    assert_eq!(&original[..2278], &bytes[..2278]);
+    assert_eq!(&original[2282..], &bytes[2282..]);
+    let font = skrifa::FontRef::new(bytes).map_err(|error| error.to_string())?;
     let glyph = GlyphId::new(VALID_OUTLINE_GLYPH);
     let mut svg = super::writer();
     let mut path = String::new();
@@ -182,31 +190,6 @@ fn assert_malformed_outline_draw(
             .is_err()
     );
     Ok(())
-}
-
-fn font_with_truncated_outline_coordinates() -> Result<Vec<u8>, String> {
-    use rustybuzz::ttf_parser::{RawFace, Tag};
-    use skrifa::raw::TableProvider;
-    const FLAGS_OFFSET: usize = 14;
-    const ORIGINAL_FLAGS: [u8; 4] = [0x37, 0x11, 0x21, 0x11];
-    let raw = RawFace::parse(FONT_BYTES, 0).map_err(|error| format!("{error:?}"))?;
-    let glyf = raw
-        .table_records
-        .into_iter()
-        .find(|table| table.tag == Tag::from_bytes(b"glyf"))
-        .ok_or("glyf table missing")?;
-    let offset = font()?
-        .loca(None)
-        .map_err(|error| error.to_string())?
-        .get_raw(VALID_OUTLINE_GLYPH as usize)
-        .ok_or("glyph offset missing")?;
-    let start = glyf.offset as usize + offset as usize + FLAGS_OFFSET;
-    let mut bytes = FONT_BYTES.to_vec();
-    let flags = &mut bytes[start..start + ORIGINAL_FLAGS.len()];
-    assert_eq!(flags, &ORIGINAL_FLAGS);
-    /* WHY: すべての点に長い座標を要求させ、実際の字形データより多くの座標を読もうとする。 */
-    flags.fill(0);
-    Ok(bytes)
 }
 
 #[test]

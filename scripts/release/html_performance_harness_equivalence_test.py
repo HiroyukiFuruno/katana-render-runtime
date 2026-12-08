@@ -113,6 +113,26 @@ class HarnessEquivalenceTest(unittest.TestCase):
                     self.verify()
                 self.current[path] = previous
 
+    def test_reviewed_v026_coverage_delta_preserves_historical_measurement(self) -> None:
+        self.old = harness_sources("a6b21479")
+        self.current = harness_sources("e35fff83ca026e6d413fb9176517d048e12f6a9b")
+        self.verify()
+        for path in (*equivalence._COVERAGE_DELTA, equivalence.MAIN,
+                     equivalence.RETENTION, equivalence.ROOT + "src/measurement.rs"):
+            with self.subTest(path=path):
+                previous = self.current[path]
+                self.current[path] += b"\n// unexpected\n"
+                with self.assertRaises(ValueError):
+                    self.verify()
+                self.current[path] = previous
+        for path in equivalence._COVERAGE_DELTA:
+            with self.subTest(baseline=path):
+                previous = self.old[path]
+                self.old[path] += b"\n// unexpected\n"
+                with self.assertRaises(ValueError):
+                    self.verify()
+                self.old[path] = previous
+
     def test_changed_driver_settings_timing_rss_and_unknown_modules_are_rejected(self) -> None:
         mutations = {
             "cargo_feature": (equivalence.MANIFEST, b'\n[features]\nchanged = []\n'),

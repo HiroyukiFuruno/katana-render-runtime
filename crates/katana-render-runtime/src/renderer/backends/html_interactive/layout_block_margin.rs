@@ -10,6 +10,30 @@ pub(super) fn collapsed_margin(first: f32, second: f32) -> f32 {
     first.max(0.0).max(second.max(0.0)) + first.min(0.0).min(second.min(0.0))
 }
 
+pub(super) fn collapse_empty_block_margins(
+    style: &mut CssStyle,
+    children: &[HtmlDocumentNode],
+) -> bool {
+    if children.iter().any(|node| !matches!(node, HtmlDocumentNode::Text(text) if text.chars().all(super::layout_text::is_css_whitespace)))
+        || style.display != Display::Block
+        || style.inline_block
+        || style.height.is_some()
+        || style.min_height != 0.0
+        || style.padding_top != 0.0
+        || style.padding_bottom != 0.0
+        || style.border_top_width() != 0.0
+        || style.border_bottom_width() != 0.0
+        || style.clips_overflow()
+        || style.float != CssFloat::None
+        || matches!(style.position, CssPosition::Absolute | CssPosition::Fixed)
+    {
+        return false;
+    }
+    style.margin_top = collapsed_margin(style.margin_top, style.margin_bottom);
+    style.margin_bottom = 0.0;
+    true
+}
+
 pub(super) fn trailing_child_margin(
     children: &[HtmlDocumentNode],
     style: &CssStyle,

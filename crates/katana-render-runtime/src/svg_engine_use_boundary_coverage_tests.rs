@@ -62,6 +62,13 @@ fn empty_clip_on_symbol_use_does_not_hide_visible_sibling() -> Result<(), String
     assert_blue_background_with_red_control(source, &unclipped)
 }
 
+#[test]
+fn invalid_filter_on_visible_overflow_symbol_preserves_sibling() -> Result<(), String> {
+    let source = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><symbol id="shape" viewBox="0 0 200 200" overflow="visible"><rect width="200" height="200" fill="red"/></symbol></defs><rect width="200" height="200" fill="blue"/><use href="#shape" width="200" height="200" filter="url(#missing)"/></svg>"##;
+    let control = source.replace(" filter=\"url(#missing)\"", "");
+    assert_blue_background_with_red_control(source, &control)
+}
+
 fn assert_blue_background_with_red_control(source: &str, control: &str) -> Result<(), String> {
     for (svg, expected) in [(source, BLUE_PIXEL), (control, RED_PIXEL)] {
         let tree = usvg::Tree::from_str(svg, &usvg::Options::default())

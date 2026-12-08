@@ -179,7 +179,7 @@ fn fake_bundle_crops_disabled_page_to_rendered_label_overflow() {
 }
 
 #[test]
-fn fake_bundle_preserves_source_authored_wide_bar_and_removes_label_background() {
+fn fake_bundle_preserves_source_authored_wide_shapes_with_and_without_labels() {
     let path = temp_runtime_path("krr-drawio-wide-source-bar-unit");
     assert!(std::fs::write(&path, FAKE_BUNDLE_WITH_WIDE_WHITE_RECTANGLES).is_ok());
 
@@ -199,7 +199,7 @@ fn fake_bundle_preserves_source_authored_wide_bar_and_removes_label_background()
     assert!(
         rendered
             .as_ref()
-            .is_ok_and(|svg| svg.matches(r#"width="1400""#).count() == 1),
+            .is_ok_and(|svg| svg.matches(r#"width="1400""#).count() == 2),
         "{rendered:?}"
     );
 }

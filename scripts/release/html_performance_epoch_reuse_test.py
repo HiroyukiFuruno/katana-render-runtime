@@ -239,7 +239,9 @@ class DeclaredInputsTest(unittest.TestCase):
         new["programs"] = {**new["programs"], **additions}
         epoch.compare_declared_inputs(reader, old, reader, new)
         name = "scripts/drawio/candidate-svg-rasterize.ts"
-        data = (repo / name).read_bytes()
+        data = subprocess.run(
+            ["git", "-C", str(repo), "show", "e1bc9abde2507fdbd6cee7cd66306506aa7b4399:" + name],
+            check=True, capture_output=True).stdout
         checksum = hashlib.sha256(data).hexdigest()
         relative = "added-formatted"
         (root / relative).write_bytes(data)
@@ -254,6 +256,19 @@ class DeclaredInputsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "epoch programs differs"):
             epoch.compare_declared_inputs(reader, prior, reader, new)
         epoch.compare_declared_inputs(reader, prior, reader, new, program_changes=frozenset({name}))
+        # Native rasterの実装変更は過去の整形だけの許可と同一視しない。
+        changed = (repo / name).read_bytes()
+        changed_sha = hashlib.sha256(changed).hexdigest()
+        self.assertNotEqual(changed_sha, checksum)
+        changed_relative = "added-native-raster"
+        (root / changed_relative).write_bytes(changed)
+        changed_path = str(root / "tmp/html-performance-programs" / changed_sha / name)
+        files.append({"originalPath": changed_path, "relativePath": changed_relative, "sha256": changed_sha})
+        (root / "bundle.json").write_text(json.dumps(document))
+        reader = gate.Bundle(root)
+        new["programs"] = {**new["programs"], name: {"path": changed_path, "sha256": changed_sha}}
+        with self.assertRaisesRegex(ValueError, "epoch programs differs"):
+            epoch.compare_declared_inputs(reader, old, reader, new)
         new["programs"] = {**new["programs"], name: self.pins["program"]}
         with self.assertRaisesRegex(ValueError, "epoch programs differs"):
             epoch.compare_declared_inputs(reader, old, reader, new)

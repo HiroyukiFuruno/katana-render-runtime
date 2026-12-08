@@ -53,6 +53,13 @@ fn remembered_miss_is_returned_without_constructing_a_token() {
     });
 }
 
+#[test]
+fn remembering_a_miss_without_an_active_render_does_not_create_a_memo() {
+    let key = super::DatabaseKey::eager(super::HtmlFontRequest::from_text("Noto Sans", "A"));
+    super::remember_active(super::MemoEntry::Miss(key));
+    assert!(super::ACTIVE_RENDER_MEMO.with(|memo| memo.borrow().is_none()));
+}
+
 #[cfg(unix)]
 #[test]
 fn eager_raw_database_memoizes_the_second_selection() -> Result<(), String> {

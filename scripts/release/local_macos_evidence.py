@@ -37,7 +37,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/test-and-build.yml"
-SUPPORTED_WORKFLOW_SHA256 = "b3822e3fd3c7da6725cb6c31458e9f88eb07a730559d95eeb4b1d0cd67d8b31c"
+SUPPORTED_WORKFLOW_SHA256 = "90c725cbb7b4340db893396ec34859e5d2d3bef23d53d04de7e54a60024d9981"
 SCHEMA = 1
 FRESHNESS_SECONDS = 24 * 60 * 60
 MARKER = "<!-- krr-local-macos-evidence:v1 -->"
@@ -70,6 +70,7 @@ COMMANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("runtime-asset-checksums", ("just", "runtime-asset-check")),
 )
 SCOPE_PARAMETERS = {
+    "__CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT": "1",
     "CARGO": "cargo",
     "CARGO_BUILD_TARGET": "aarch64-apple-darwin",
     "CARGO_BUILD_RUSTFLAGS": "-D warnings",
@@ -110,7 +111,7 @@ SYSTEM_COMMAND_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 HOMEBREW_ROOT = Path("/opt/homebrew")
 JAVA_INSTALL_ROOT = Path("/Library/Java/JavaVirtualMachines")
 PREPARATION_COMMANDS = {"bun-install", "graphviz-install", "plantuml-install"}
-SUPPORTED_RUST_RELEASE = "1.99.1"
+SUPPORTED_RUST_RELEASE = "1.100.1"
 RUST_RELEASE_MANIFEST_URL = f"https://static.rust-lang.org/dist/channel-rust-{SUPPORTED_RUST_RELEASE}.toml"
 MAX_RUST_STABLE_MANIFEST_BYTES = 8 * 1024 * 1024
 MAX_RUST_COMPONENT_ARCHIVE_BYTES = 128 * 1024 * 1024
@@ -140,11 +141,11 @@ MAX_JUST_BINARY_BYTES = 32 * 1024 * 1024
 MAX_JUST_ARCHIVE_ENTRIES = 128
 MAX_JUST_ARCHIVE_CONTENT_BYTES = 16 * 1024 * 1024
 BUN_RELEASE_REPOSITORY = "oven-sh/bun"
-BUN_RELEASE_TAG = "bun-v1.4.4"
-BUN_VERSION = "1.4.4"
+BUN_RELEASE_TAG = "bun-v1.4.5"
+BUN_VERSION = "1.4.5"
 BUN_ASSET_NAME = "bun-darwin-aarch64.zip"
-MAX_BUN_ASSET_BYTES = 32 * 1024 * 1024
-MAX_BUN_BINARY_BYTES = 80 * 1024 * 1024
+MAX_BUN_ASSET_BYTES = 39_827_261
+MAX_BUN_BINARY_BYTES = 88_661_024
 HOST_ENVIRONMENT_KEYS = (
     "PATH", "HOME", "TMPDIR", "CARGO_HOME", "RUSTUP_HOME", "LANG", "LC_ALL",
     "LC_CTYPE", "LC_MESSAGES", "LC_COLLATE", "LC_NUMERIC", "LC_TIME", "TERM",
@@ -1284,7 +1285,7 @@ def validate_pinned_tools(versions: Any) -> None:
     if not isinstance(java_home, str) or not Path(java_home).is_absolute():
         raise EvidenceError("local proof requires a validated absolute Java home")
     if versions.get("bun") != BUN_VERSION:
-        raise EvidenceError("local proof requires Bun 1.4.4, matching the macOS CI setup")
+        raise EvidenceError("local proof requires Bun 1.4.5, matching the macOS CI setup")
     if (
         versions.get("bun_release") != BUN_RELEASE_TAG
         or versions.get("bun_asset") != BUN_ASSET_NAME

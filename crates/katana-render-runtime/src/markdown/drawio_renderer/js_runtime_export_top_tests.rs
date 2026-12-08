@@ -3,22 +3,22 @@ use super::test_support::fake_pixel_svg_bundle;
 use crate::markdown::color_preset::DiagramColorPreset;
 
 #[test]
-fn fake_bundle_pads_positive_infographic_export_top() {
+fn fake_bundle_preserves_positive_infographic_export_top() {
     assert_export_top(
         "kdr-drawio-infographic-export-top-unit",
         r#"<mxGraphModel page="0"><root><mxCell id="1" parent="0"/><mxCell id="shape" style="shape=mxgraph.infographic.cylinder;" parent="1" vertex="1"><mxGeometry x="0" y="82" width="100" height="100" as="geometry"/></mxCell></root></mxGraphModel>"#,
-        r#"viewBox="0 -10 100 110""#,
-        r#"height="110px""#,
+        r#"viewBox="0 0 100 100""#,
+        r#"height="100px""#,
     );
 }
 
 #[test]
-fn fake_bundle_pads_dark_cube_export_top() {
+fn fake_bundle_preserves_dark_cube_export_top() {
     assert_export_top(
         "kdr-drawio-dark-cube-export-top-unit",
         r##"<mxGraphModel page="1" background="#1A1A1A"><root><mxCell id="1" parent="0"/><mxCell id="shape" style="shape=cube;fillColor=#A680B8;" parent="1" vertex="1"><mxGeometry width="100" height="100" as="geometry"/></mxCell></root></mxGraphModel>"##,
-        r#"viewBox="0 -10 100 110""#,
-        r#"height="110px""#,
+        r#"viewBox="0 0 100 100""#,
+        r#"height="100px""#,
     );
 }
 
@@ -48,6 +48,12 @@ fn assert_export_top(prefix: &str, source: &str, viewbox_fragment: &str, height_
         rendered
             .as_ref()
             .is_ok_and(|svg| svg.contains(height_fragment)),
+        "{rendered:?}"
+    );
+    assert!(
+        rendered.as_ref().is_ok_and(|svg| svg
+            .contains(r#"<rect x="0" y="0" width="100" height="100""#)
+            && !svg.contains("transform=")),
         "{rendered:?}"
     );
 }

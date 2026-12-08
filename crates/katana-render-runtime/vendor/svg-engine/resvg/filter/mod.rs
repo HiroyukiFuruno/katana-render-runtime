@@ -464,17 +464,16 @@ fn clear_outside_subregion(result: Image, subregion: IntRect) -> Result<tiny_ski
     let mut pixmap = result.take()?;
     let w = pixmap.width() as f32;
     let h = pixmap.height() as f32;
-    if let Some(rect) = tiny_skia::Rect::from_xywh(0.0, 0.0, w, subregion.y() as f32) {
-        pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
-    }
-    if let Some(rect) = tiny_skia::Rect::from_xywh(0.0, 0.0, subregion.x() as f32, h) {
-        pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
-    }
-    if let Some(rect) = tiny_skia::Rect::from_xywh(subregion.right() as f32, 0.0, w, h) {
-        pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
-    }
-    if let Some(rect) = tiny_skia::Rect::from_xywh(0.0, subregion.bottom() as f32, w, h) {
-        pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+    let edges = [
+        (0.0, 0.0, w, subregion.y() as f32),
+        (0.0, 0.0, subregion.x() as f32, h),
+        (subregion.right() as f32, 0.0, w, h),
+        (0.0, subregion.bottom() as f32, w, h),
+    ];
+    for (x, y, width, height) in edges {
+        if let Some(rect) = tiny_skia::Rect::from_xywh(x, y, width, height) {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
     }
     Ok(pixmap)
 }

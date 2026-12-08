@@ -54,12 +54,15 @@ pub(crate) fn convert(
                 return Ok(Vec::new());
             }
         };
-        if let svgtypes::FilterValue::Url(url) = func {
-            if !append_filter_url(node, state, object_bbox, cache, &mut filters, url) {
-                has_invalid_urls = true;
+        match convert_filter_function(node, state, func) {
+            FilterOperation::Url(url) => {
+                if !append_filter_url(node, state, object_bbox, cache, &mut filters, url) {
+                    has_invalid_urls = true;
+                }
             }
-        } else if let Some(kind) = convert_filter_function(node, state, func) {
-            append_base_filter(node, object_bbox, kind, &mut filters, cache);
+            FilterOperation::Primitive(kind) => {
+                append_base_filter(node, object_bbox, kind, &mut filters, cache);
+            }
         }
     }
     finish_filter_list(filters, has_invalid_urls)
@@ -127,12 +130,17 @@ fn filter_function_region(
             Some(rect)
 }
 
-fn convert_filter_function(
+enum FilterOperation<'a> {
+    Url(&'a str),
+    Primitive(Kind),
+}
+
+fn convert_filter_function<'a>(
     node: SvgNode,
     state: &converter::State,
-    func: svgtypes::FilterValue<'_>,
-) -> Option<Kind> {
-    Some(match func {
+    func: svgtypes::FilterValue<'a>,
+) -> FilterOperation<'a> {
+    let kind = match func {
             svgtypes::FilterValue::Blur(std_dev) => convert_blur_function(node, std_dev, state),
             svgtypes::FilterValue::DropShadow {
                 color,
@@ -148,8 +156,9 @@ fn convert_filter_function(
             svgtypes::FilterValue::Opacity(amount) => convert_opacity_function(amount),
             svgtypes::FilterValue::Sepia(amount) => convert_sepia_function(amount),
             svgtypes::FilterValue::Saturate(amount) => convert_saturate_function(amount),
-            svgtypes::FilterValue::Url(_) => return None,
-    })
+            svgtypes::FilterValue::Url(url) => return FilterOperation::Url(url),
+    };
+    FilterOperation::Primitive(kind)
 }
 
 fn append_filter_url(
@@ -161,10 +170,8 @@ fn append_filter_url(
     url: &str,
 ) -> bool {
     if let Some(link) = node.document().element_by_id(url) {
-        if let Ok(res) = convert_url(link, state, object_bbox, cache) {
-            if let Some(f) = res {
-                filters.push(f);
-            }
+        if let Ok(filter) = convert_url(link, state, object_bbox, cache) {
+            filters.push(filter);
             return true;
         }
     }
@@ -176,13 +183,13 @@ fn convert_url(
     state: &converter::State,
     object_bbox: Option<NonZeroRect>,
     cache: &mut converter::Cache,
-) -> Result<Option<Arc<Filter>>, ()> {
+) -> Result<Arc<Filter>, ()> {
     let units = convert_units(node, AId::FilterUnits, Units::ObjectBoundingBox);
     let primitive_units = convert_units(node, AId::PrimitiveUnits, Units::UserSpaceOnUse);
 
     let cacheable = units == Units::UserSpaceOnUse && primitive_units == Units::UserSpaceOnUse;
     if let Some(filter) = cached_filter(node, cacheable, cache) {
-        return Ok(Some(filter));
+        return Ok(filter);
     }
 
     let rect = resolve_filter_region(node, units, state, object_bbox)?;
@@ -262,7 +269,7 @@ fn cache_converted_filter(
     primitives: Vec<Primitive>,
     cacheable: bool,
     cache: &mut converter::Cache,
-) -> Result<Option<Arc<Filter>>, ()> {
+) -> Result<Arc<Filter>, ()> {
     let mut id = NonEmptyString::new(node.element_id().to_string()).ok_or(())?;
     // Generate ID only when we're parsing `objectBoundingBox` filter for the second time.
     if !cacheable && cache.filters.contains_key(id.get()) {
@@ -278,7 +285,7 @@ fn cache_converted_filter(
 
     cache.filters.insert(id_copy, filter.clone());
 
-    Ok(Some(filter))
+    Ok(filter)
 }
 
 fn find_filter_with_primitives<'a>(node: SvgNode<'a, 'a>) -> Option<SvgNode<'a, 'a>> {

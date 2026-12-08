@@ -49,15 +49,19 @@ type ScriptlessDocument = Box<RefCell<HtmlDocument>>;
 #[cfg(test)]
 type ScriptlessDocument = std::rc::Rc<RefCell<HtmlDocument>>;
 
+struct ScriptlessState {
+    document: ScriptlessDocument,
+    #[cfg(test)]
+    observer: Box<session_scriptless_observer::ScriptlessObserver>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct StaticHtmlRuntime;
 
 pub(crate) struct StaticHtmlRuntimeSession {
     context: Option<v8::Global<v8::Context>>,
     isolate: Option<v8::OwnedIsolate>,
-    scriptless_document: Option<ScriptlessDocument>,
-    #[cfg(test)]
-    scriptless_observer: Option<Box<session_scriptless_observer::ScriptlessObserver>>,
+    scriptless: Option<ScriptlessState>,
     external_stylesheets: HashMap<String, String>,
 }
 
@@ -70,16 +74,14 @@ impl StaticHtmlRuntimeSession {
         Self {
             context: Some(context),
             isolate: Some(isolate),
-            scriptless_document: None,
-            #[cfg(test)]
-            scriptless_observer: None,
+            scriptless: None,
             external_stylesheets,
         }
     }
 
     fn dom_document(&self) -> Result<&RefCell<HtmlDocument>, HtmlRuntimeError> {
-        if let Some(document) = &self.scriptless_document {
-            return Ok(document);
+        if let Some(state) = &self.scriptless {
+            return Ok(&state.document);
         }
         Ok(&self.dom_bridge_state()?.document)
     }

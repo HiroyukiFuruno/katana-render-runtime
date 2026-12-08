@@ -7,7 +7,6 @@ pub(super) struct ScriptFragment {
     pub(super) glyph_range: Range<usize>,
     pub(super) text: String,
 }
-
 struct FragmentsBuilder {
     fragments: Vec<ScriptFragment>,
     start: usize,
@@ -48,6 +47,10 @@ impl FragmentsBuilder {
         self.fragments
     }
 }
+
+#[cfg(test)]
+#[path = "svg_rasterize_html_glyph_fallback_scripts_tests.rs"]
+mod tests;
 
 #[cfg(test)]
 pub(super) fn resolved_scripts(glyphs: &[usvg::layout::PositionedGlyph]) -> Option<Vec<Script>> {

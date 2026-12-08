@@ -52,6 +52,14 @@ function withDuplicationCliFixture(
       sha256(readFileSync(path.join(import.meta.dir, source))),
     );
   }
+  const drawio = path.join(fixture, "scripts/drawio");
+  mkdirSync(drawio, { recursive: true });
+  for (const source of ["resource-common.ts", "resource-image-validation.ts"]) {
+    const original = path.join(import.meta.dir, "../drawio", source);
+    const copied = path.join(drawio, source);
+    copyFileSync(original, copied);
+    expect(sha256(readFileSync(copied))).toBe(sha256(readFileSync(original)));
+  }
   symlinkSync(nodeModules, path.join(fixture, "node_modules"), "dir");
   const policy = path.join(quality, "duplication-policy.json");
   const manifest = path.join(resources, "drawio-resource-manifest.json");
@@ -922,6 +930,35 @@ describe("Draw.io asset ownership boundary", () => {
       }
       writeFileSync(manifest, JSON.stringify({ ...original, skipVerification: true }));
       expect(verify).toThrow("Unrecognized key");
+    });
+  });
+
+  test("accepts the upstream images resource namespace without excluding owned JavaScript", () => {
+    withManifestFixture(({ repo, asset, helper, manifest }) => {
+      const original = JSON.parse(readFileSync(manifest, "utf8")) as {
+        resources: Array<{
+          logicalPath: string;
+          sourceKind: string;
+          byteSize: number;
+          sha256: string;
+        }>;
+      };
+      original.resources.push({
+        logicalPath: "images/logo.png",
+        sourceKind: "drawio-webapp",
+        byteSize: 1,
+        sha256: sha256("x"),
+      });
+      writeFileSync(manifest, JSON.stringify(original));
+      const excluded = verifiedThirdPartyJavascript(
+        repo,
+        [asset, helper],
+        manifestRelativePath,
+        resourcesRoot,
+        ["drawio-shapes", "drawio-webapp"],
+      );
+      expect(excluded.has(asset)).toBe(true);
+      expect(excluded.has(helper)).toBe(false);
     });
   });
 

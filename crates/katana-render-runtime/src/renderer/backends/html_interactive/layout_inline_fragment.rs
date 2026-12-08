@@ -1,6 +1,6 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::document::attribute;
-use super::super::style::{CssPosition, CssStyle};
+use super::super::style::CssStyle;
 use super::InlineFlowState;
 use super::measure::InlineMeasurement;
 
@@ -85,17 +85,7 @@ fn is_fragmentable_phrasing_tag(tag: &str) -> bool {
 fn is_unboxed_inline_flow(style: &CssStyle) -> bool {
     style.inline_block
         && !style.inline_atomic
-        && style.background.is_none()
-        && style.box_shadow.is_none()
-        && style.border_width == 0.0
-        && style.border_top_width.is_none()
-        && style.border_right_width.is_none()
-        && style.border_bottom_width.is_none()
-        && style.border_left_width.is_none()
-        && style.padding_top == 0.0
-        && style.padding_right == 0.0
-        && style.padding_bottom == 0.0
-        && style.padding_left == 0.0
+        && style.has_plain_static_box()
         && style.margin_top == 0.0
         && style.margin_right == 0.0
         && style.margin_bottom == 0.0
@@ -104,7 +94,6 @@ fn is_unboxed_inline_flow(style: &CssStyle) -> bool {
         && style.min_width.is_none()
         && style.max_width.is_none()
         && style.height.is_none()
-        && style.position == CssPosition::Static
         && style.opacity == 1.0
 }
 

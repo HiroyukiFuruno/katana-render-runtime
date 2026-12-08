@@ -177,6 +177,15 @@ function katanaInstallDrawioHtmlTextLabel(svg, entry) {
 
 function katanaCanInstallDrawioHtmlTextLabel(group, entry) {
   if (
+    entry.forceReplaceExisting &&
+    katanaDrawioPreserveExportedHtmlLabel(
+      katanaDrawioCellLocalElements(group, "foreignObject")[0],
+      entry.label,
+    )
+  ) {
+    return false;
+  }
+  if (
     entry.replaceExisting &&
     !entry.forceReplaceExisting &&
     katanaDrawioNativeTextContainsEveryLine(group, entry.label)
@@ -184,6 +193,26 @@ function katanaCanInstallDrawioHtmlTextLabel(group, entry) {
     return false;
   }
   return [entry.replaceExisting, !katanaDrawioGroupHasForeignObject(group)].some(Boolean);
+}
+
+const KATANA_DRAWIO_PRESERVED_HTML_LABELS = new WeakSet();
+
+function katanaDrawioPreserveExportedHtmlLabel(foreignObject, label) {
+  if (!katanaDrawioHasCompleteExportedHtmlLabel(foreignObject, label)) return false;
+  KATANA_DRAWIO_PRESERVED_HTML_LABELS.add(foreignObject);
+  return true;
+}
+
+function katanaDrawioHasCompleteExportedHtmlLabel(foreignObject, label) {
+  const outer = foreignObject?.children[0];
+  const box = outer?.children[0];
+  const content = box?.children[0];
+  if (![outer, box, content].every((node) => node?.localName === "div")) {
+    return false;
+  }
+  const normalized = (value) => String(value ?? "").replace(/\s+/gu, "");
+  const expected = normalized(label);
+  return expected.length > 0 && normalized(content.textContent) === expected;
 }
 
 function katanaDrawioNativeTextContainsEveryLine(group, label) {
@@ -353,10 +382,25 @@ function katanaNormalizeDrawioHtmlTextContentColors(root) {
   }
   katanaDrawioHtmlTextContentDescendants(root)
     .filter((node) => node.getAttribute("style"))
-    .forEach(katanaApplyDrawioHtmlTextStyleColor);
+    .forEach((node) => {
+      katanaApplyDrawioHtmlTextStyleColor(node);
+      katanaApplyDrawioHtmlTextSourceBackground(node);
+    });
   katanaDrawioHtmlTextContentDescendants(root)
     .filter((node) => node.getAttribute("color"))
     .forEach(katanaApplyDrawioHtmlTextColorAttribute);
+}
+
+function katanaApplyDrawioHtmlTextSourceBackground(element) {
+  let style = element.getAttribute("style");
+  for (const property of ["background", "background-color"]) {
+    const sourceColor = katanaDrawioStylePropertyValue(style, property);
+    const darkColor = katanaDrawioOfficialDarkColor(sourceColor);
+    if (darkColor) {
+      style = katanaDrawioStyleWithProperty(style, property, darkColor);
+    }
+  }
+  element.setAttribute("style", style);
 }
 
 function katanaDrawioHtmlTextContentDescendants(root) {

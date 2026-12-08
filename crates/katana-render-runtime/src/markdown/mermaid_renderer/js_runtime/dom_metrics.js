@@ -4,6 +4,8 @@ function katanaMeasuredClientBox(node) {
   const context = katanaClientBoxContext(node);
   return (
     katanaGraphViewerClientBox(context) ??
+    katanaDrawioRichLabelClientBox(context) ??
+    katanaDrawioLabelClientBox(context) ??
     katanaDrawioWrappedHtmlClientBox(context) ??
     katanaDrawioEmptyHtmlClientBox(context) ??
     katanaDefaultExplicitZeroBox(context) ??

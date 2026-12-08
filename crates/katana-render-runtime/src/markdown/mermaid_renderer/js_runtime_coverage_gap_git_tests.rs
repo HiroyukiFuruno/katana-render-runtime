@@ -3,6 +3,27 @@ use super::super::GeometryContract;
 use resvg::usvg::roxmltree::Document;
 
 #[test]
+fn git_graph_rejects_invalid_third_commit_coordinate() -> Result<(), String> {
+    GeometryContract::git_graph(super::super::tests::GIT)?;
+    let svg = super::super::tests::GIT.replace(
+        r#"class="commit merged" cx="100" cy="20""#,
+        r#"class="commit merged" cx="100" cy="invalid""#,
+    );
+    assert_ne!(svg, super::super::tests::GIT);
+    assert!(GeometryContract::git_graph(&svg).is_err());
+    Ok(())
+}
+
+#[test]
+fn git_graph_excludes_merge_markers_from_commit_inventory() -> Result<(), String> {
+    let svg = super::super::tests::GIT.replace(
+        "</svg>",
+        r#"<circle class="commit commit-merge" cx="145" cy="95" r="1"/></svg>"#,
+    );
+    GeometryContract::git_graph(&svg)
+}
+
+#[test]
 fn git_graph_rejects_invalid_paths_in_real_rendered_svg() -> Result<(), String> {
     let svg = render_mermaid_svg(GIT_GRAPH_SOURCE)?;
     GeometryContract::git_graph(&svg)?;

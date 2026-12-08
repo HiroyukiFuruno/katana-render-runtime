@@ -1,5 +1,6 @@
+use super::super::layout_flow_axis::logical_flex_direction;
 use super::super::layout_grid_track::taffy_grid_track;
-use super::super::style::CssStyle;
+use super::super::style::{CssStyle, CssWritingMode};
 use super::super::text_measurement_diagnostic::{record_taffy_timing, start_taffy_timing};
 use taffy::geometry::Size;
 use taffy::prelude::{AvailableSpace, Display, Style, TaffyTree};
@@ -78,7 +79,7 @@ fn stretches_children(parent: &CssStyle) -> bool {
 
 fn is_flex_row(parent: &CssStyle) -> bool {
     matches!(
-        parent.flex_direction,
+        logical_flex_direction(parent),
         taffy::style::FlexDirection::Row | taffy::style::FlexDirection::RowReverse
     )
 }
@@ -136,7 +137,12 @@ fn flow_style(style: &CssStyle, width: f32, height: Option<f32>) -> Style {
             width: length(style.flow_column_gap.unwrap_or(style.gap)),
             height: length(style.row_gap.unwrap_or(style.gap)),
         },
-        flex_direction: style.flex_direction,
+        flex_direction: logical_flex_direction(style),
+        direction: if style.text_flow.writing_mode == CssWritingMode::VerticalRl {
+            taffy::style::Direction::Rtl
+        } else {
+            taffy::style::Direction::Ltr
+        },
         flex_wrap: style.flex_wrap,
         align_items: style
             .align_items

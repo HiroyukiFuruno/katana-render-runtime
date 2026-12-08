@@ -7,6 +7,9 @@ mod selector;
 use archive::DrawioResourceArchive;
 use selector::DrawioResourceSelector;
 
+#[path = "js_runtime_external_resources.rs"]
+mod external;
+
 pub(super) struct DrawioResourceCatalog;
 
 impl DrawioResourceCatalog {
@@ -14,6 +17,7 @@ impl DrawioResourceCatalog {
         let selector = DrawioResourceSelector::new(source);
         let mut resources = Vec::new();
         DrawioResourceArchive::collect(&selector, &mut resources)?;
+        resources.extend(external::load(source)?);
         Ok(resources)
     }
 }
@@ -23,6 +27,7 @@ pub(super) struct DrawioResource {
     pub(super) mime_type: &'static str,
     pub(super) content: String,
     pub(super) encoding: DrawioResourceEncoding,
+    pub(super) external: bool,
 }
 
 pub(super) enum DrawioResourceEncoding {
@@ -48,6 +53,7 @@ fn drawio_resource(path: String, contents: &[u8]) -> DrawioResource {
         mime_type,
         content,
         encoding,
+        external: false,
     }
 }
 

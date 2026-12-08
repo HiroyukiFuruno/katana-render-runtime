@@ -145,6 +145,27 @@ fn select_value_dispatch_reaches_optgroup_options_and_rejects_non_select() -> Re
     Ok(())
 }
 
+#[test]
+fn text_control_dispatch_updates_value_without_changing_default_text() -> Result<(), String> {
+    let state = HtmlDomBridgeState::new(HtmlDocument::parse(
+        "<textarea id=field>original</textarea>",
+    ));
+    let node = element_id(&state, "field")?;
+    assert_dom_undefined(
+        state.dispatch("setTextControlValue", &[node.clone(), "edited".to_owned()]),
+    );
+    assert_lookup_string(&state, "value", &node, "edited");
+    assert_lookup_string(&state, "textContent", &node, "original");
+    assert_eq!(
+        state
+            .dispatch("unrecognizedOperation", &[])
+            .err()
+            .as_deref(),
+        Some("unsupported DOM operation: unrecognizedOperation")
+    );
+    Ok(())
+}
+
 fn assert_initial_selection(state: &HtmlDomBridgeState, select: &str) {
     assert_lookup_string(state, "value", select, "first");
     assert_dom_undefined(

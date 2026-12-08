@@ -70,8 +70,7 @@ fn inline_block_margins_do_not_join_block_margin_collapse() {
 #[test]
 fn remembers_block_margin_after_one_style_resolution() {
     let node = margin_node("margin:8px 0", vec![HtmlDocumentNode::Text("child".into())]);
-    let mut previous_bottom = 0.0;
-    let mut previous_collapsible = false;
+    let mut previous = super::state::MarginCollapseState::default();
     let mut diagnostic =
         super::super::super::super::text_measurement_diagnostic::TextMeasurementDiagnosticScope::enter(true);
 
@@ -80,19 +79,23 @@ fn remembers_block_margin_after_one_style_resolution() {
         0,
         &CssStyle::browser_default(),
         false,
-        &mut previous_bottom,
-        &mut previous_collapsible,
+        &mut previous,
         CONTENT_WIDTH,
     );
 
     assert_eq!(diagnostic.finish().style_calls, 1);
-    assert_eq!((previous_bottom, previous_collapsible), (8.0, true));
+    assert_eq!((previous.bottom(), previous.is_collapsible()), (8.0, true));
 }
 
 #[test]
 fn margin_state_keeps_skip_and_reset_behavior() {
     assert_eq!(remembered_state("display:none", 5.0, true), (5.0, true));
-    assert_eq!(remembered_state("display:contents", 5.0, true), (0.0, true));
+    /* WHY: 未対応のdisplay値を無視した空blockも、marginを通過させる。 */
+    assert_eq!(remembered_state("display:contents", 5.0, true), (5.0, true));
+    assert_eq!(
+        remembered_state("display:flow-root", 5.0, true),
+        (0.0, true)
+    );
     assert_eq!(
         remembered_state_for_node(HtmlDocumentNode::Text(" \n ".into()), 5.0, true),
         (5.0, true)
@@ -103,28 +106,57 @@ fn margin_state_keeps_skip_and_reset_behavior() {
     );
 }
 
+#[test]
+fn margin_state_preserves_negative_extrema_across_empty_blocks() {
+    let mut state = super::state::MarginCollapseState::default();
+    state.remember(super::state::BlockMargins {
+        top: 0.0,
+        bottom: -8.0,
+        collapses_through: false,
+    });
+    state.remember(super::state::BlockMargins {
+        top: -4.0,
+        bottom: -6.0,
+        collapses_through: true,
+    });
+    assert_eq!(state.bottom(), -8.0);
+    let next = super::state::BlockMargins {
+        top: -10.0,
+        bottom: 0.0,
+        collapses_through: false,
+    };
+    assert_eq!(state.overlap(next), -8.0);
+}
+
 fn remembered_state(style: &str, bottom: f32, collapsible: bool) -> (f32, bool) {
     remembered_state_for_node(margin_node(style, Vec::new()), bottom, collapsible)
 }
 
 fn remembered_state_for_node(
     node: HtmlDocumentNode,
-    mut bottom: f32,
-    mut collapsible: bool,
+    bottom: f32,
+    collapsible: bool,
 ) -> (f32, bool) {
     let nodes = [node];
+    let mut state = super::state::MarginCollapseState::default();
+    if collapsible {
+        state.remember(super::state::BlockMargins {
+            top: 0.0,
+            bottom,
+            collapses_through: false,
+        });
+    }
     for index in super::visible_inline_indices(&nodes) {
         super::remember_margin_state(
             &nodes,
             index,
             &CssStyle::browser_default(),
             false,
-            &mut bottom,
-            &mut collapsible,
+            &mut state,
             CONTENT_WIDTH,
         );
     }
-    (bottom, collapsible)
+    (state.bottom(), state.is_collapsible())
 }
 
 fn margin_node(style: &str, children: Vec<HtmlDocumentNode>) -> HtmlDocumentNode {

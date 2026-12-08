@@ -19,9 +19,13 @@ def git(root: Path, *args: str) -> str:
 
 
 def historical_reuse_endpoint(root: Path, path: str) -> bytes:
-    if path == "scripts/release/html_performance_source_reuse_test.py":
-        return subprocess.check_output(["git", "-C", str(root), "show",
-                                        reuse.SAME_BINARY_REVIEWED_BASE + ":" + path])
+    historical = {
+        "scripts/release/html_performance_source_reuse_test.py": reuse.SAME_BINARY_REVIEWED_BASE,
+        "scripts/release/html_performance_epoch_reuse_test.py": "e1bc9abde2507fdbd6cee7cd66306506aa7b4399",
+        "scripts/drawio/candidate-svg-rasterize.ts": "e1bc9abde2507fdbd6cee7cd66306506aa7b4399",
+    }
+    if revision := historical.get(path):
+        return subprocess.check_output(["git", "-C", str(root), "show", revision + ":" + path])
     return (root / path).read_bytes()
 
 
@@ -640,7 +644,7 @@ class SourceReuseTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(reuse.validation_cohort_change(path, before, after, "100644", "100644"))
                 self.assertFalse(reuse.validation_cohort_change(path, before, after, "100644", "100755"))
-                if name == "html_performance_source_reuse_test.py":
+                if name in {"html_performance_source_reuse_test.py", "html_performance_epoch_reuse_test.py"}:
                     live = (root / path).read_bytes()
                     self.assertFalse(reuse.validation_cohort_change(
                         path, before, (hashlib.sha256(live).hexdigest(), len(live)), "100644", "100644"))
@@ -649,7 +653,7 @@ class SourceReuseTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         path = "scripts/drawio/candidate-svg-rasterize.ts"
         old = subprocess.check_output(["git", "-C", str(root), "show", "637cd465:" + path])
-        new = (root / path).read_bytes()
+        new = historical_reuse_endpoint(root, path)
         previous = (hashlib.sha256(old).hexdigest(), len(old))
         current = (hashlib.sha256(new).hexdigest(), len(new))
         unknown = (hashlib.sha256(new + b" ").hexdigest(), len(new) + 1)
@@ -659,6 +663,9 @@ class SourceReuseTest(unittest.TestCase):
         self.assertFalse(reuse.validation_cohort_change(path, previous, unknown, "100644", "100644"))
         self.assertFalse(reuse.validation_cohort_change(path, previous, current, "100644", "100755"))
         self.assertFalse(reuse.validation_cohort_change(path, previous, None, "100644", None))
+        live = (root / path).read_bytes()
+        self.assertFalse(reuse.validation_cohort_change(
+            path, previous, (hashlib.sha256(live).hexdigest(), len(live)), "100644", "100644"))
 
     def test_reviewed_producer_cohort_reaches_budget_epoch(self) -> None:
         root = Path(__file__).resolve().parents[2]

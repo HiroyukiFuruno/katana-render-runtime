@@ -54,9 +54,16 @@ impl HtmlDocument {
     }
 
     pub(crate) fn clear_select_value_override_for(&mut self, node_id: u64) {
-        let Some(mut node) = self.nodes.get(&node_id).cloned() else {
+        let Some(node) = self.nodes.get(&node_id).cloned() else {
             return;
         };
+        self.clear_select_value_override_for_node(node);
+    }
+
+    pub(in crate::renderer::backends) fn clear_select_value_override_for_node(
+        &mut self,
+        mut node: Handle,
+    ) {
         loop {
             let node_pointer = std::rc::Rc::as_ptr(&node) as usize;
             if let Some(select_id) = self.node_ids.get(&node_pointer)

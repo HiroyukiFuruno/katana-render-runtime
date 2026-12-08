@@ -25,7 +25,7 @@ BASE = "b" * 40
 HEAD = "a" * 40
 HEAD_REF = "release/v0.4.22"
 RUN_ID = 123
-PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d"
+PINNED_SETUP_UV_STEP = "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 
 
 WORKFLOW_RUNS_PATH = (
@@ -175,13 +175,15 @@ def payloads() -> dict[str, object]:
 class HtmlPhaseArtifactTests(unittest.TestCase):
     def test_accepts_current_generation_authorized_release95_phase(self) -> None:
         responses = payloads()
-        ref = "release/html-fidelity-106"
+        ref = "release/v0.4.26"
         mapping_field(mapping_field(responses, "repos/owner/repository/pulls/90"), "head")["ref"] = ref
         with zipfile.ZipFile(io.BytesIO(fixture_download(responses, ARTIFACT_URL))) as bundle:
             evidence = json.loads(bundle.read(MODULE.IMMUTABLE_BASE_EVIDENCE_FILE))
         evidence["html_fidelity"] = MODULE.HTML_POLICY.select_html_policy(
             MODULE.HTML_POLICY.workspace_version(), ref,
         )
+        self.assertEqual(evidence["html_fidelity"]["phase"], "release95")
+        self.assertEqual(evidence["html_fidelity"]["threshold"], 95)
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as bundle:
             bundle.writestr(MODULE.IMMUTABLE_BASE_EVIDENCE_FILE, json.dumps(evidence))

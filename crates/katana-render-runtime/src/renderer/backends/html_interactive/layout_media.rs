@@ -135,8 +135,13 @@ fn image_box_size(source: &str, available_width: f32, style: &CssStyle) -> (f32,
     let maximum_width = style
         .max_width
         .map(|maximum| maximum.resolve(available_width))
-        .unwrap_or(available_width)
-        .min(available_width);
+        .unwrap_or_else(|| {
+            if style.width.is_some() {
+                f32::INFINITY
+            } else {
+                available_width
+            }
+        });
     scale_image_to_maximum(&mut width, &mut height, maximum_width, f32::INFINITY);
     if let Some(maximum_height) = style.max_height {
         scale_image_to_maximum(&mut width, &mut height, f32::INFINITY, maximum_height);

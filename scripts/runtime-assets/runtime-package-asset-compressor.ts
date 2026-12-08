@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
+import decodePng from "@jsquash/png/decode";
+import decodeWebp from "@jsquash/webp/decode";
+import encodeWebp from "@jsquash/webp/encode";
+import { assertDrawioImageFormat } from "../drawio/resource-image-validation";
 import {
   RuntimeAssetCatalog,
   type RuntimeAssetDefinition,
@@ -37,10 +41,11 @@ const DRAWIO_RESOURCE_ROOT = path.join(
   "js_runtime",
   "resources",
 );
-const DRAWIO_RESOURCE_ARCHIVE_EXCLUDED_ROOT_ENTRIES = new Set([
-  "drawio-libs",
-  "drawio-resource-manifest.json",
-]);
+const DRAWIO_ARISTA_RESOURCE_PREFIX = "drawio-libs/libs/arista/";
+
+function isMainDrawioResource(path: string): boolean {
+  return !path.startsWith("drawio-libs/");
+}
 const DRAWIO_RESOURCE_GENERATED_DIR = path.join(
   "crates",
   "katana-render-runtime",
@@ -51,6 +56,18 @@ const DRAWIO_RESOURCE_GENERATED_DIR = path.join(
 );
 const DRAWIO_RESOURCE_ARCHIVE = path.join(DRAWIO_RESOURCE_GENERATED_DIR, "drawio-resources.bin.br");
 const DRAWIO_RESOURCE_INDEX = path.join(DRAWIO_RESOURCE_GENERATED_DIR, "drawio-resources-index.rs");
+const DRAWIO_ARISTA_ARCHIVE = path.join(
+  "crates",
+  "katana-render-runtime-assets",
+  "assets",
+  "drawio-arista-resources.bin.br",
+);
+const DRAWIO_ARISTA_INDEX = path.join(
+  "crates",
+  "katana-render-runtime-assets",
+  "src",
+  "drawio_arista_resources_index.rs",
+);
 const ZENUML_RUNTIME_ASSET_GENERATED_DIR = path.join(
   "crates",
   "katana-render-runtime",
@@ -213,6 +230,64 @@ export function buildDrawioResourceArchive(
   };
 }
 
+export async function buildDrawioAristaResourceArchive(
+  files: readonly DrawioResourceArchiveFile[],
+): Promise<{ compressedBytes: Buffer; indexSource: string }> {
+  if (files.length === 0) throw new Error("Draw.io Arista resource archive is empty");
+  const transformed = [] as DrawioResourceArchiveFile[];
+  for (const file of files) {
+    transformed.push({ path: file.path, bytes: await transformAristaSvg(file.bytes) });
+  }
+  const sorted = [...transformed].sort((left, right) => left.path.localeCompare(right.path));
+  const rawBytes: Buffer[] = [];
+  const entries: string[] = [];
+  let offset = 0;
+  for (const file of sorted) {
+    rawBytes.push(Buffer.from(file.bytes));
+    entries.push(`    (${JSON.stringify(file.path)}, ${offset}, ${file.bytes.length}),`);
+    offset += file.bytes.length;
+  }
+  return {
+    compressedBytes: compressRuntimePackageAsset(Buffer.concat(rawBytes)),
+    indexSource: [
+      "pub static DRAWIO_ARISTA_RESOURCES_INDEX: &[(&str, usize, usize)] = &[",
+      ...entries,
+      "];",
+      `pub const DRAWIO_ARISTA_RESOURCES_UNCOMPRESSED_LENGTH: usize = ${offset};`,
+      "",
+    ].join("\n"),
+  };
+}
+
+async function transformAristaSvg(source: Uint8Array): Promise<Buffer> {
+  const svg = Buffer.from(source).toString("utf8");
+  const marker = "data:image/png;base64,";
+  const start = svg.indexOf(marker);
+  if (start < 0) throw new Error("Arista SVG is missing its embedded PNG payload");
+  const payloadStart = start + marker.length;
+  const quote = ['"', "'"]
+    .map((value) => svg.indexOf(value, payloadStart))
+    .filter((value) => value >= 0)
+    .sort((left, right) => left - right)[0];
+  if (quote === undefined) throw new Error("Arista SVG has an unterminated PNG payload");
+  const png = Buffer.from(svg.slice(payloadStart, quote).replace(/\s/g, ""), "base64");
+  const image = await decodePng(png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength));
+  const encoded = await encodeWebp(image, { lossless: 1, exact: 1, method: 4 });
+  const webp = Buffer.from(encoded);
+  const decoded = await decodeWebp(encoded);
+  if (
+    decoded.width !== image.width ||
+    decoded.height !== image.height ||
+    !Buffer.from(decoded.data).equals(Buffer.from(image.data))
+  ) {
+    throw new Error("Arista WebP lossless verification failed");
+  }
+  return Buffer.from(
+    `${svg.slice(0, start)}data:image/webp;base64,${webp.toString("base64")}${svg.slice(quote)}`,
+    "utf8",
+  );
+}
+
 function drawioResourceArchiveGroup(filePath: string): string {
   const directStencil = /^stencils\/([a-z0-9_-]+)\.xml$/.exec(filePath);
   if (directStencil !== null) {
@@ -296,9 +371,12 @@ export class RuntimePackageAssetCompressor {
     const repository = path.resolve(repositoryRoot);
     this.assertCanonicalDirectory(repository, DRAWIO_RESOURCE_ROOT);
     const resourcesRoot = path.join(repository, DRAWIO_RESOURCE_ROOT);
-    const drawioInputs = this.drawioResourceFileNames(resourcesRoot).map((filePath) =>
-      path.posix.join(DRAWIO_RESOURCE_ROOT.split(path.sep).join("/"), filePath),
-    );
+    const drawioInputs = this.allDrawioResourceFileNames(resourcesRoot)
+      .filter(
+        (filePath) =>
+          isMainDrawioResource(filePath) || filePath.startsWith(DRAWIO_ARISTA_RESOURCE_PREFIX),
+      )
+      .map((filePath) => path.posix.join(DRAWIO_RESOURCE_ROOT.split(path.sep).join("/"), filePath));
     const zenumlInputs = ZENUML_RUNTIME_ASSET_KINDS.map((kind) =>
       RuntimeAssetPaths.assetFile(RuntimeAssetCatalog.byKind(kind)).split(path.sep).join("/"),
     );
@@ -308,14 +386,8 @@ export class RuntimePackageAssetCompressor {
   generatedRustAssetPaths(repositoryRoot: string): string[] {
     const resourcesRoot = path.join(repositoryRoot, DRAWIO_RESOURCE_ROOT);
     const indexNames = new Set(
-      this.walkFiles(resourcesRoot)
-        .filter((filePath) => {
-          const rootEntry = path.relative(resourcesRoot, filePath).split(path.sep).at(0);
-          return (
-            rootEntry !== undefined && !DRAWIO_RESOURCE_ARCHIVE_EXCLUDED_ROOT_ENTRIES.has(rootEntry)
-          );
-        })
-        .map((filePath) => path.relative(resourcesRoot, filePath).split(path.sep).join("/"))
+      this.allDrawioResourceFileNames(resourcesRoot)
+        .filter(isMainDrawioResource)
         .map((filePath) => `drawio-resources-${drawioResourceArchiveGroup(filePath)}-index.rs`),
     );
     const repositoryPaths = (names: string[]): string[] =>
@@ -323,6 +395,7 @@ export class RuntimePackageAssetCompressor {
     return repositoryPaths([
       path.join(DRAWIO_RESOURCE_GENERATED_DIR, "drawio-resources-index.rs"),
       ...[...indexNames].sort().map((name) => path.join(DRAWIO_RESOURCE_GENERATED_DIR, name)),
+      DRAWIO_ARISTA_INDEX,
       ZENUML_RUNTIME_ASSET_INDEX,
     ]).sort();
   }
@@ -349,7 +422,7 @@ export class RuntimePackageAssetCompressor {
     }
   }
 
-  run(mode: CompressionMode, scope: CompressionScope = "all"): void {
+  async run(mode: CompressionMode, scope: CompressionScope = "all"): Promise<void> {
     if (scope === "zenuml-only") {
       this.syncZenumlRuntimeAssets(mode);
       return;
@@ -364,7 +437,7 @@ export class RuntimePackageAssetCompressor {
       }
     }
     syncDrawioLicenseFromVendor(process.cwd(), mode);
-    this.syncDrawioResources(mode);
+    await this.syncDrawioResources(mode);
     this.syncZenumlRuntimeAssets(mode);
   }
 
@@ -380,8 +453,10 @@ export class RuntimePackageAssetCompressor {
     }
   }
 
-  private syncDrawioResources(mode: CompressionMode): void {
-    const archive = buildDrawioResourceArchive(this.drawioResourceFiles(DRAWIO_RESOURCE_ROOT));
+  private async syncDrawioResources(mode: CompressionMode): Promise<void> {
+    const allResourceFiles = this.allDrawioResourceFiles(DRAWIO_RESOURCE_ROOT);
+    const resourceFiles = allResourceFiles.filter((file) => isMainDrawioResource(file.path));
+    const archive = buildDrawioResourceArchive(resourceFiles);
     this.syncFile(mode, DRAWIO_RESOURCE_ARCHIVE, archive.compressedBytes);
     this.syncFile(mode, DRAWIO_RESOURCE_INDEX, Buffer.from(archive.indexSource, "utf8"));
     for (const source of archive.indexSources) {
@@ -391,6 +466,11 @@ export class RuntimePackageAssetCompressor {
         Buffer.from(source.source, "utf8"),
       );
     }
+    const arista = await buildDrawioAristaResourceArchive(
+      allResourceFiles.filter((file) => file.path.startsWith(DRAWIO_ARISTA_RESOURCE_PREFIX)),
+    );
+    this.syncFile(mode, DRAWIO_ARISTA_ARCHIVE, arista.compressedBytes);
+    this.syncFile(mode, DRAWIO_ARISTA_INDEX, Buffer.from(arista.indexSource, "utf8"));
     this.removeStaleDrawioResourceIndexes(mode, archive.indexSources);
   }
 
@@ -408,21 +488,17 @@ export class RuntimePackageAssetCompressor {
     this.syncFile(mode, ZENUML_RUNTIME_ASSET_INDEX, Buffer.from(archive.indexSource, "utf8"));
   }
 
-  private drawioResourceFiles(root: string): DrawioResourceArchiveFile[] {
-    return this.drawioResourceFileNames(root).map((filePath) => ({
-      path: filePath,
-      bytes: fs.readFileSync(path.join(root, filePath)),
-    }));
+  private allDrawioResourceFiles(root: string): DrawioResourceArchiveFile[] {
+    return this.allDrawioResourceFileNames(root).map((filePath) => {
+      const bytes = fs.readFileSync(path.join(root, filePath));
+      assertDrawioImageFormat(filePath, bytes);
+      return { path: filePath, bytes };
+    });
   }
 
-  private drawioResourceFileNames(root: string): string[] {
+  private allDrawioResourceFileNames(root: string): string[] {
     return this.walkFiles(root)
-      .filter((filePath) => {
-        const rootEntry = path.relative(root, filePath).split(path.sep).at(0);
-        return (
-          rootEntry !== undefined && !DRAWIO_RESOURCE_ARCHIVE_EXCLUDED_ROOT_ENTRIES.has(rootEntry)
-        );
-      })
+      .filter((filePath) => path.relative(root, filePath) !== "drawio-resource-manifest.json")
       .map((filePath) => path.relative(root, filePath).split(path.sep).join("/"));
   }
 
@@ -511,5 +587,5 @@ export function parseCompressionOptions(argv: readonly string[]): CompressionOpt
 
 if (import.meta.main) {
   const options = parseCompressionOptions(process.argv.slice(2));
-  new RuntimePackageAssetCompressor().run(options.mode, options.scope);
+  await new RuntimePackageAssetCompressor().run(options.mode, options.scope);
 }

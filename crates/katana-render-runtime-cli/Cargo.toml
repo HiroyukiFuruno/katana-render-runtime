@@ -24,6 +24,8 @@ anyhow = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 tracing = { workspace = true }
+tiny-skia = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png"] }

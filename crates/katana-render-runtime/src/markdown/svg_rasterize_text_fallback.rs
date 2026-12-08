@@ -129,7 +129,7 @@ fn resolve_html_fallback_face(
 #[path = "svg_rasterize_text_font_fixture_support.rs"]
 pub(super) mod test_support;
 #[cfg(test)]
-use test_support::{b_cmap, sfnt_checksum};
+use test_support::{B_CMAP_LENGTH, b_cmap, sfnt_checksum};
 
 #[cfg(test)]
 pub(super) fn font_with_only_b_cmap(font: &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -144,7 +144,7 @@ pub(super) fn font_with_only_b_cmap(font: &[u8]) -> Result<Vec<u8>, Box<dyn std:
     let mut changed = font.to_vec();
     changed[offset..offset + cmap.len()].copy_from_slice(&cmap);
     changed[record + 4..record + 8].copy_from_slice(&sfnt_checksum(&cmap).to_be_bytes());
-    changed[record + 12..record + 16].copy_from_slice(&(cmap.len() as u32).to_be_bytes());
+    changed[record + 12..record + 16].copy_from_slice(&B_CMAP_LENGTH.to_be_bytes());
     changed[head + 8..head + 12].fill(0);
     let adjustment = 0xB1B0_AFBA_u32.wrapping_sub(sfnt_checksum(&changed));
     changed[head + 8..head + 12].copy_from_slice(&adjustment.to_be_bytes());

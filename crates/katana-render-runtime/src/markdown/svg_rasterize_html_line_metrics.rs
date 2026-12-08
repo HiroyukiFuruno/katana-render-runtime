@@ -112,7 +112,14 @@ fn observed_line_metrics_for_face(
     } else {
         super::harfrust::cached_face_line_metrics(database, id, size)
     };
-    resolve_face_line_metrics(measured, database, id, size, detail.as_ref())
+    let (ascent, descent) =
+        resolve_face_line_metrics(measured, database, id, size, detail.as_ref())?;
+    let family = &database.face(id)?.families.first()?.0;
+    use super::super::font::platform::{PlatformFontStrategy, font_platform};
+    Some((
+        font_platform().web_font_ascent(family, ascent, descent),
+        descent,
+    ))
 }
 
 fn resolve_face_line_metrics(

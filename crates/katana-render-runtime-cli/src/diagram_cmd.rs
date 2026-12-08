@@ -5,6 +5,8 @@ use katana_render_runtime::{DiagramKind, RenderOutput};
 use render_input::{DiagramRenderRequest, RenderInputFactory};
 use std::path::PathBuf;
 
+#[path = "rasterize.rs"]
+mod rasterize;
 #[path = "render_attestation.rs"]
 mod render_attestation;
 mod render_input;
@@ -41,6 +43,7 @@ impl DiagramCommand {
                 cache_dir,
                 source_options,
             }),
+            DiagramAction::Rasterize { input, output } => rasterize::rasterize(&input, &output),
             DiagramAction::ReferenceUpdate { fixtures } => self.update_reference(fixtures),
             DiagramAction::Compare {
                 fixtures,
@@ -66,7 +69,7 @@ impl DiagramCommand {
             attestation.capture_input(&input)?;
         }
         let output = match &mut attestation {
-            Some(attestation) => attestation.capture_render(&input.source, || {
+            Some(attestation) => attestation.capture_render(&input.source, &mut || {
                 renderer.render(&input).map_err(anyhow::Error::from)
             })?,
             None => renderer.render(&input).map_err(anyhow::Error::from)?,
@@ -101,3 +104,7 @@ mod tests;
 #[cfg(test)]
 #[path = "diagram_cmd_output_tests.rs"]
 mod output_tests;
+
+#[cfg(test)]
+#[path = "rasterize_tests.rs"]
+mod rasterize_tests;

@@ -183,6 +183,24 @@ mod tests {
     }
 
     #[test]
+    fn outline_width_keywords_and_zero_are_resolved() {
+        const THIN_OUTLINE: f32 = 1.0;
+        const MEDIUM_OUTLINE: f32 = 3.0;
+        let mut style = CssStyle::browser_default();
+        for (value, expected) in [
+            ("thin", THIN_OUTLINE),
+            ("medium", MEDIUM_OUTLINE),
+            ("0", 0.0),
+        ] {
+            style.apply("outline-width", value);
+            assert_eq!(
+                style.outline.as_ref().map(|outline| outline.width),
+                Some(expected)
+            );
+        }
+    }
+
+    #[test]
     fn outline_longhands_reset_independently_and_reject_invalid_values() -> Result<(), String> {
         let mut style = CssStyle::browser_default();
         style.apply("outline", "thick dashed red");

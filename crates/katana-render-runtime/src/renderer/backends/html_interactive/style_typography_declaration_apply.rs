@@ -116,6 +116,7 @@ impl CssStyle {
             "center" => CssTextAlign::Center,
             "right" | "end" => CssTextAlign::End,
             "left" | "start" => CssTextAlign::Start,
+            "justify" => CssTextAlign::Justify,
             _ => self.text_align,
         };
     }

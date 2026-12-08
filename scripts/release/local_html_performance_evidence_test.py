@@ -136,6 +136,54 @@ class LocalHtmlPerformanceEvidenceTests(unittest.TestCase):
                                      "owner/repo", 3, "b" * 40, "c" * 40,
                                      self.workflow, "owner", self.now, hosted_macos="26.4"))
 
+    def test_v026_visual_requires_deferred_policy_and_distinct_scope(self) -> None:
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                ["bash"], 0, "deferred-to-issue-106\n", "")) as run:
+            self.assertEqual(proof.visual_kind_for_version("0.4.26"), proof.V026_VISUAL_KIND)
+            self.assertEqual(run.call_args.args[0][-1], "0.4.26")
+        for mode in ("required", "unknown", ""):
+            with self.subTest(mode=mode), patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                    ["bash"], 0, mode, "")):
+                with self.assertRaisesRegex(mac.EvidenceError, "deferred HTML performance policy"):
+                    proof.visual_kind_for_version("0.4.26")
+        scopes = {proof.visual_scope(self.workflow, kind) for kind in proof.VISUAL_KINDS}
+        self.assertEqual(len(scopes), 3)
+        with self.assertRaises(mac.EvidenceError):
+            proof.visual_kind_for_version("0.4.27")
+
+    def test_v026_visual_api_never_satisfies_performance_or_other_version(self) -> None:
+        visual = self.visual_payload(proof.V026_VISUAL_KIND)
+        comment = {**self.comment, "body": proof.MARKER + "\n" + json.dumps(visual)}
+        with (patch.object(mac, "workflow_scope_supported", return_value=True),
+              patch.object(mac, "gh_token", return_value="token"),
+              patch.object(mac, "api_request", return_value={}),
+              patch.object(mac, "canonical_owner", return_value="owner"),
+              patch.object(mac, "validate_pr", return_value=("b" * 40, "c" * 40)),
+              patch.object(mac, "base_is_merged", return_value=True),
+              patch.object(mac, "workflow_digest", return_value=self.workflow),
+              patch.object(mac, "read_comments_api", return_value=[comment]),
+              patch.object(time, "time", return_value=self.now),
+              patch.object(proof, "workspace_version", return_value="0.4.26"),
+              patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                  ["bash"], 0, "deferred-to-issue-106\n", "")) as mode):
+            args = ("owner/repo", 3, "b" * 40, "c" * 40)
+            self.assertTrue(proof.verify_from_api(*args, visual=True))
+            self.assertFalse(proof.verify_from_api(*args))
+            mode.return_value = subprocess.CompletedProcess(["bash"], 0, "required\n", "")
+            self.assertFalse(proof.verify_from_api(*args, visual=True))
+            mode.return_value = subprocess.CompletedProcess(["bash"], 0, "deferred-to-issue-106\n", "")
+            with patch.object(proof, "workspace_version", return_value="0.4.25"):
+                self.assertFalse(proof.verify_from_api(*args, visual=True))
+            for key, bad in (("base_sha", "0" * 40), ("head_sha", "0" * 40),
+                             ("workflow_sha256", "0" * 64), ("source_digest", "invalid"),
+                             ("scope_sha256", proof.visual_scope(self.workflow, proof.DEFERRED_VISUAL_KIND))):
+                altered = {**visual, key: bad}
+                comment["body"] = proof.MARKER + "\n" + json.dumps(altered)
+                self.assertFalse(proof.verify_from_api(*args, visual=True), key)
+            comment["body"] = proof.MARKER + "\n" + json.dumps(visual)
+            comment["user"] = {"login": "other"}
+            self.assertFalse(proof.verify_from_api(*args, visual=True))
+
     def test_visual_collector_requires_validated_source_and_fixed_observer(self) -> None:
         source = "a" * 64
         with tempfile.TemporaryDirectory() as directory:

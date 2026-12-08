@@ -25,6 +25,8 @@ REUSE_COMMAND = "html_performance_source_reuse_cli.verify_reuse_request"
 VISUAL_COMMAND = "catalog-stage90-validate-captures"
 VISUAL_KIND = "v0.4.24-visual-v1"
 DEFERRED_VISUAL_KIND = "v0.4.25-visual-v1"
+V026_VISUAL_KIND = "v0.4.26-visual-v1"
+VISUAL_KINDS = (VISUAL_KIND, DEFERRED_VISUAL_KIND, V026_VISUAL_KIND)
 VISUAL_OBSERVER_SHA256 = "031c93c5e822ffd8d22121bb41ed139fb6fcc4e96f6aa1f43ea31ec36fb9242c"
 
 
@@ -43,15 +45,15 @@ def visual_scope(workflow_sha: str, verification_kind: str = VISUAL_KIND) -> str
 def visual_kind_for_version(version: str) -> str:
     if version == "0.4.24":
         return VISUAL_KIND
-    if version != "0.4.25":
-        raise mac.EvidenceError("visual evidence is limited to v0.4.24 and deferred v0.4.25")
+    if version not in ("0.4.25", "0.4.26"):
+        raise mac.EvidenceError("visual evidence is limited to v0.4.24 and deferred v0.4.25/v0.4.26")
     mode = subprocess.run(
         ["bash", str(mac.ROOT / "scripts/release/html-performance-publication-mode.sh"), version],
         cwd=mac.ROOT, text=True, capture_output=True, check=True,
     ).stdout.strip()
     if mode != "deferred-to-issue-106":
-        raise mac.EvidenceError("v0.4.25 visual evidence requires deferred HTML performance policy")
-    return DEFERRED_VISUAL_KIND
+        raise mac.EvidenceError(f"v{version} visual evidence requires deferred HTML performance policy")
+    return DEFERRED_VISUAL_KIND if version == "0.4.25" else V026_VISUAL_KIND
 
 
 def workspace_version() -> str:
@@ -166,7 +168,7 @@ def valid(comment: object, repository: str, number: int, base: str, head: str,
     if not isinstance(comment, dict) or value is None:
         return False
     verification_kind = value.get("verification_kind")
-    visual = verification_kind in (VISUAL_KIND, DEFERRED_VISUAL_KIND)
+    visual = verification_kind in VISUAL_KINDS
     if visual:
         keys = {"schema", "repository", "pull_request", "base_sha", "head_sha", "workflow_sha256",
                 "scope_sha256", "completed_at", "command", "verification_kind", "platform", "os_version",
@@ -282,7 +284,7 @@ def verify_from_api(repository: str, number: int, base: str, head: str, *,
                    and p.get("repository") == repository and p.get("pull_request") == number
                    and p.get("base_sha") == base and p.get("head_sha") == head
                    and p.get("workflow_sha256") == workflow_sha and p.get("scope_sha256") == expected_scope
-                   and (p.get("verification_kind") == visual_kind if visual else p.get("verification_kind") != VISUAL_KIND and p.get("verification_kind") != DEFERRED_VISUAL_KIND)
+                   and (p.get("verification_kind") == visual_kind if visual else p.get("verification_kind") not in VISUAL_KINDS)
                    and not mac.is_expired_receipt(item, p, now)]
         return len(current) == 1 and valid(current[0], repository, number, base, head,
                                            workflow_sha, first[0], now, hosted_macos=hosted_macos)

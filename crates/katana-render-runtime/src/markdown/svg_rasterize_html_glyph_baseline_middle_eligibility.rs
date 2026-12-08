@@ -53,6 +53,10 @@ fn source_span_has_default_spacing(span: &usvg::TextSpan) -> bool {
     span.letter_spacing() == 0.0 && span.word_spacing() == 0.0 && span.text_length().is_none()
 }
 
+#[cfg(test)]
+#[path = "svg_rasterize_html_glyph_baseline_middle_eligibility_tests.rs"]
+mod tests;
+
 pub(in crate::markdown::svg_rasterize::html_glyph::baseline) fn additional_middle_layout_supported(
     text: &usvg::Text,
 ) -> bool {

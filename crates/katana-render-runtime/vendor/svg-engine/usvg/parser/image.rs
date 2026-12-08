@@ -36,6 +36,9 @@ pub struct ImageHrefResolver<'a> {
     pub resolve_string: ImageHrefStringResolverFn<'a>,
 }
 
+#[cfg(test)]
+crate::svg_engine::owned_svg_model_tests!("../../../../src/svg_engine_parser_image_slice_bounds_tests.rs");
+
 impl Default for ImageHrefResolver<'_> {
     fn default() -> Self {
         ImageHrefResolver {
@@ -227,12 +230,14 @@ pub(crate) fn convert_inner(
     cache: &mut converter::Cache,
     parent: &mut Group,
 ) -> Option<()> {
+    let aspect = source_image_aspect(&kind, aspect);
     let (image_ts, abs_transform, abs_bounding_box) = image_geometry(actual_size, rect, aspect, parent.abs_transform)?;
     let image = Image {
         id: String::new(),
         visible,
         size: actual_size,
         rendering_mode,
+        is_bitmap_glyph: false,
         kind,
         abs_transform,
         abs_bounding_box,
@@ -240,6 +245,15 @@ pub(crate) fn convert_inner(
     let group = image_group(id, image_ts, image);
     append_image_group(group, rect, aspect, cache, parent);
     Some(())
+}
+
+fn source_image_aspect(kind: &ImageKind, mut aspect: AspectRatio) -> AspectRatio {
+    // SVG images without an authored viewBox scale to the replaced-image viewport.
+    if matches!(kind, ImageKind::SVG(tree) if !tree.has_explicit_view_box) {
+        aspect.align = svgtypes::Align::None;
+        aspect.slice = false;
+    }
+    aspect
 }
 
 fn image_geometry(
@@ -386,5 +400,24 @@ fn fit_view_box(size: Size, rect: NonZeroRect, aspect: AspectRatio) -> Size {
         size.expand_to(s)
     } else {
         size.scale_to(s)
+    }
+}
+
+#[cfg(test)]
+mod aspect_tests {
+    use super::{Options, Tree};
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
+    #[test]
+    fn nested_svg_without_viewbox_fills_image_viewport() -> Result<(), Box<dyn std::error::Error>> {
+        for (viewbox, expected) in [("", 230.0), (r#" viewBox="0 0 512 512""#, 220.0)] {
+            let nested = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"{viewbox}><circle cx="256" cy="256" r="240" fill="red"/></svg>"#);
+            let href = STANDARD.encode(nested);
+            let source = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="230" height="220"><image id="sample" width="230" height="220" preserveAspectRatio="xMidYMid meet" href="data:image/svg+xml;base64,{href}"/></svg>"#);
+            let tree = Tree::from_str(&source, &Options::default())?;
+            let node = tree.node_by_id("sample").ok_or("image node missing")?;
+            assert!((node.abs_bounding_box().width() - expected).abs() < 0.01);
+        }
+        Ok(())
     }
 }

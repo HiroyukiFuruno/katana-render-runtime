@@ -1,37 +1,15 @@
 use super::super::super::html_document::HtmlDocumentNode;
 use super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::document::node_text;
-use super::super::style::{CssStyle, CssTextAlign};
+use super::super::style::CssStyle;
 use super::super::text_metrics::text_width;
+
+#[path = "layout_inline_measure_alignment.rs"]
+mod alignment;
 
 pub(in crate::renderer::backends::html_interactive) struct InlineMeasurement;
 
 impl InlineMeasurement {
-    pub(in crate::renderer::backends::html_interactive) fn run_start_x(
-        nodes: &[HtmlDocumentNode],
-        x: f32,
-        available: f32,
-        style: &CssStyle,
-    ) -> f32 {
-        let center = match style.text_align {
-            CssTextAlign::Start => return x,
-            CssTextAlign::Center => true,
-            CssTextAlign::End => false,
-        };
-        let width = nodes
-            .iter()
-            .filter(|node| !matches!(node, HtmlDocumentNode::Text(text) if text.trim().is_empty()))
-            .map_while(|node| Self::node_width(node, style, available))
-            .sum::<f32>()
-            .min(available);
-        let remaining = (available - width).max(0.0);
-        if center {
-            x + remaining / 2.0
-        } else {
-            x + remaining
-        }
-    }
-
     pub(in crate::renderer::backends::html_interactive) fn node_width(
         node: &HtmlDocumentNode,
         inherited: &CssStyle,
@@ -126,7 +104,9 @@ impl InlineMeasurement {
 
 #[cfg(test)]
 mod tests {
-    use super::{CssStyle, CssTextAlign, HtmlDocumentNode, InlineMeasurement};
+    use super::{CssStyle, HtmlDocumentNode, InlineMeasurement};
+    use crate::renderer::backends::html_interactive::style::CssTextAlign;
+    use std::collections::HashSet;
 
     #[test]
     fn border_box_auto_inline_size_keeps_padding_but_explicit_size_is_outer() {
@@ -162,7 +142,36 @@ mod tests {
         let mut style = CssStyle::browser_default();
         style.text_align = CssTextAlign::End;
 
-        assert!(InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style) > 100.0);
+        assert!(
+            InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style, &HashSet::new()) > 100.0
+        );
+    }
+
+    #[test]
+    fn justify_starts_at_origin_and_hidden_nodes_do_not_affect_centering() {
+        const WIDTH: f32 = 200.0;
+        const ORIGIN: f32 = 10.0;
+        let visible = HtmlDocumentNode::Text("visible".to_string());
+        let nodes = [
+            HtmlDocumentNode::Element {
+                node_id: 1,
+                tag: "span".to_string(),
+                attributes: vec![("style".to_string(), "display:none".to_string())],
+                children: vec![HtmlDocumentNode::Text("long hidden content".to_string())],
+            },
+            visible.clone(),
+        ];
+        let mut style = CssStyle::browser_default();
+        style.text_align = CssTextAlign::Justify;
+        assert_eq!(
+            InlineMeasurement::run_start_x(&nodes, ORIGIN, WIDTH, &style, &HashSet::new()),
+            ORIGIN
+        );
+        style.text_align = CssTextAlign::Center;
+        assert_eq!(
+            InlineMeasurement::run_start_x(&nodes, ORIGIN, WIDTH, &style, &HashSet::new()),
+            InlineMeasurement::run_start_x(&[visible], ORIGIN, WIDTH, &style, &HashSet::new())
+        );
     }
 
     #[test]
@@ -184,7 +193,7 @@ mod tests {
             );
 
         assert_eq!(
-            InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style),
+            InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style, &HashSet::new()),
             10.0
         );
         let stats = diagnostic.finish();
@@ -199,9 +208,45 @@ mod tests {
         let expected_width = InlineMeasurement::text_width("short", &style);
 
         assert_eq!(
-            InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style),
+            InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style, &HashSet::new()),
             10.0 + (200.0 - expected_width) / 2.0
         );
+    }
+
+    #[test]
+    fn right_aligned_nested_inline_uses_first_visual_line_width() {
+        let nodes = [
+            plain_inline_element(
+                1,
+                "span",
+                vec![
+                    HtmlDocumentNode::Text("Title".to_string()),
+                    plain_inline_element(2, "br", Vec::new()),
+                    HtmlDocumentNode::Text("long second line".to_string()),
+                ],
+            ),
+            plain_inline_element(3, "span", vec![HtmlDocumentNode::Text("tail".to_string())]),
+        ];
+        let mut style = CssStyle::browser_default();
+        style.text_align = CssTextAlign::End;
+        let first_line = InlineMeasurement::text_width("Title", &style);
+        assert_eq!(
+            InlineMeasurement::run_start_x(&nodes, 10.0, 200.0, &style, &HashSet::new()),
+            10.0 + (200.0 - first_line)
+        );
+    }
+
+    fn plain_inline_element(
+        node_id: u64,
+        tag: &str,
+        children: Vec<HtmlDocumentNode>,
+    ) -> HtmlDocumentNode {
+        HtmlDocumentNode::Element {
+            node_id,
+            tag: tag.to_string(),
+            attributes: Vec::new(),
+            children,
+        }
     }
 
     #[test]

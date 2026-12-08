@@ -1,6 +1,7 @@
 use super::super::{
     FontShape, SvgInkBounds, SvgTextRunMetrics, accumulate_svg_font_run_metrics, cache,
-    empty_svg_text_metrics, include_svg_primary_strut, matching_font_face, resolved_font_runs,
+    empty_svg_text_metrics, include_svg_primary_strut, matching_font_face, metrics_for_database,
+    metrics_for_resolved_font_runs, resolved_font_runs,
 };
 use resvg::usvg::fontdb::{Database, ID};
 use std::sync::Arc;
@@ -20,6 +21,42 @@ fn fixture() -> Result<(Arc<Database>, ID, FontShape), String> {
     let database = Arc::new(database);
     let base = matching_font_face(&database, FAMILY, WEIGHT, false).ok_or("Noto Sans missing")?;
     Ok((database, base, FontShape::new(SIZE, WEIGHT, false)))
+}
+
+#[test]
+fn missing_font_run_does_not_return_partial_svg_metrics() {
+    let database = Arc::new(Database::new());
+    let font = FontShape::new(SIZE, WEIGHT, false);
+    let mut result = empty_svg_text_metrics(f32::NEG_INFINITY, f32::NEG_INFINITY);
+    assert!(
+        accumulate_svg_font_run_metrics(&database, ID::dummy(), FAMILY, "A", font, &mut result)
+            .is_none()
+    );
+    assert_eq!(result.advance, 0.0);
+    assert_eq!(result.ink_bounds, None);
+}
+
+#[test]
+fn empty_database_does_not_return_resolved_svg_metrics() {
+    let database = Arc::new(Database::new());
+    let font = FontShape::new(SIZE, WEIGHT, false);
+    assert!(metrics_for_database(&database, FAMILY, "A", font).is_none());
+    assert!(metrics_for_resolved_font_runs(&database, ID::dummy(), FAMILY, "A", font).is_none());
+}
+
+#[test]
+fn unavailable_primary_face_does_not_return_partial_fallback_metrics() -> Result<(), String> {
+    let (database, base, font) = fixture()?;
+    let runs = resolved_font_runs(&database, ID::dummy(), FAMILY, "A", WEIGHT, false);
+    assert_eq!(runs, vec![(base, "A".to_owned())]);
+    let mut partial = empty_svg_text_metrics(f32::NEG_INFINITY, f32::NEG_INFINITY);
+    assert_eq!(
+        accumulate_svg_font_run_metrics(&database, ID::dummy(), FAMILY, "A", font, &mut partial),
+        Some(false)
+    );
+    assert!(partial.advance > 0.0);
+    assert!(metrics_for_resolved_font_runs(&database, ID::dummy(), FAMILY, "A", font).is_none());
+    Ok(())
 }
 
 #[test]

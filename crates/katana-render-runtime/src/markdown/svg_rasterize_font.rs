@@ -22,6 +22,8 @@ pub(super) use html::html_font_db_for_text;
 pub(super) use html::html_rasterizer_options;
 #[cfg(target_os = "macos")]
 pub(super) use html::is_cjk_character;
+#[cfg(target_os = "macos")]
+pub(super) use html::needs_native_script_fallback;
 pub(super) use html::platform;
 #[cfg(all(test, target_os = "macos"))]
 pub(super) use html::record_actual_selected_face;
@@ -32,6 +34,11 @@ pub(super) use html::{
 };
 
 static BUNDLED_SANS_SERIF_FONT: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
+static ARCHITECTS_DAUGHTER_FONT: &[u8] =
+    include_bytes!("../../assets/fonts/ArchitectsDaughter-Regular.ttf");
+static ROCK_SALT_FONT: &[u8] = include_bytes!("../../assets/fonts/RockSalt-Regular.ttf");
+static PERMANENT_MARKER_FONT: &[u8] =
+    include_bytes!("../../assets/fonts/PermanentMarker-Regular.ttf");
 const SANS_SERIF_FAMILIES: &[&str] = &[
     "Noto Sans",
     "Noto Sans JP",
@@ -82,6 +89,7 @@ pub(super) fn rasterizer_options_with_font_db(
 ) -> usvg::Options<'static> {
     usvg::Options {
         fontdb,
+        image_href_resolver: super::embedded_background::image_resolver(),
         ..usvg::Options::default()
     }
 }
@@ -105,6 +113,29 @@ fn bundled_font_source() -> usvg::fontdb::Source {
         DATA.get_or_init(|| Arc::new(BUNDLED_SANS_SERIF_FONT)),
     ))
 }
+
+pub(super) fn requested_drawio_font_source(family: &str) -> Option<usvg::fontdb::Source> {
+    let (data, slot) = match family {
+        "architects daughter" => (ARCHITECTS_DAUGHTER_FONT, &ARCHITECTS_DAUGHTER_SOURCE),
+        "rock salt" => (ROCK_SALT_FONT, &ROCK_SALT_SOURCE),
+        "permanent marker" => (PERMANENT_MARKER_FONT, &PERMANENT_MARKER_SOURCE),
+        _ => return None,
+    };
+    /* WHY: 公式フォントは固定バイト列を共有し、HTML計測とSVG rasterizeの両方を同じsourceに束縛する。 */
+    Some(usvg::fontdb::Source::Binary(Arc::clone(
+        slot.get_or_init(|| Arc::new(data)),
+    )))
+}
+
+impl super::SvgRasterizeOps {
+    pub(crate) fn has_bundled_drawio_font(family: &str) -> bool {
+        requested_drawio_font_source(&family.to_ascii_lowercase()).is_some()
+    }
+}
+
+static ARCHITECTS_DAUGHTER_SOURCE: OnceLock<Arc<dyn AsRef<[u8]> + Send + Sync>> = OnceLock::new();
+static ROCK_SALT_SOURCE: OnceLock<Arc<dyn AsRef<[u8]> + Send + Sync>> = OnceLock::new();
+static PERMANENT_MARKER_SOURCE: OnceLock<Arc<dyn AsRef<[u8]> + Send + Sync>> = OnceLock::new();
 
 pub(super) fn configure_generic_families(database: &mut usvg::fontdb::Database) {
     database.set_sans_serif_family(first_available_family(database, SANS_SERIF_FAMILIES));

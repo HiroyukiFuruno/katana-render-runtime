@@ -123,17 +123,16 @@ fn render_tile(
 }
 
 fn copy_background(bytes: &mut [u8], width: usize, tile: Rect, target: &PixmapMut<'_>, area: Rect) {
-    if let Some(existing) = tile.intersect(area) {
-        copy_rows(
-            bytes,
-            width,
-            tile,
-            target.as_ref().data(),
-            target.width() as usize,
-            area,
-            existing,
-        );
-    }
+    /* WHY: affected は area と交差済みで、tile_origins は affected と交差するタイルのみ列挙する。 */
+    copy_rows(
+        bytes,
+        width,
+        tile,
+        target.as_ref().data(),
+        target.width() as usize,
+        area,
+        tile.overlap_bounds(area),
+    );
 }
 
 fn draw_tile(

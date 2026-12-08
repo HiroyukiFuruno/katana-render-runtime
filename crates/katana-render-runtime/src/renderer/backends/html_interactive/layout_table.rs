@@ -12,7 +12,9 @@ fn table_border_spacing(style: &CssStyle) -> f32 {
     if style.border_collapse {
         0.0
     } else {
-        TABLE_BORDER_SPACING
+        style
+            .legacy_table_cell_spacing
+            .unwrap_or(TABLE_BORDER_SPACING)
     }
 }
 
@@ -22,14 +24,18 @@ mod cell;
 mod content;
 #[path = "layout_table_geometry.rs"]
 mod geometry;
+#[path = "layout_table_measurement.rs"]
+mod measurement;
 #[path = "layout_table_paint.rs"]
 mod paint;
 #[path = "layout_table_rows.rs"]
 mod rows;
 #[cfg(test)]
 use geometry::table_cell_height;
+#[cfg(test)]
+use geometry::table_cell_style;
 use geometry::{
-    collapsed_border_width, collapsed_outer_border, table_cell_horizontal_inset, table_cell_style,
+    collapsed_border_width, collapsed_outer_border, table_cell_horizontal_inset,
     table_render_geometry,
 };
 pub(super) fn table_cell_border_inset(width: f32, style: &CssStyle) -> f32 {

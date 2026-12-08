@@ -83,7 +83,7 @@ export interface ExternalToolBinding extends ExternalToolRequest {
   verification: "observed-local-pins";
   artifactVerified: false;
   inputPins: Array<{ name: string; physicalPath: string; sha256: string }>;
-  runtime: { kind: "bun"; version: "1.4.4"; path: string; sha256: string };
+  runtime: { kind: "bun"; version: "1.4.5"; path: string; sha256: string };
   lockIdentities: Array<{
     name: string;
     version: string;
@@ -1248,7 +1248,7 @@ function observerRouteVerified(
     : undefined;
 }
 
-export const REVIEWED_SWC_VERSION = "1.16.22";
+export const REVIEWED_SWC_VERSION = "1.16.30";
 
 // レビュー済みunit全体だけを識別し、test名や動的binaryそのものを許可条件にしない。
 const NATIVE_UNIT_PROGRAM = {
@@ -1269,11 +1269,11 @@ const NATIVE_BATCH_UNIT_CALLER = {
 
 const RUNTIME_ASSET_COMPRESSOR_UNIT_PROGRAM = {
   caller: "scripts/runtime-assets/runtime-package-asset-compressor_test.ts",
-  callerSourceSha256: "a7de4db5fa763f390a4703939488ce97adcd469002671c3bdecd0525006ae06c",
-  callerAstSha256: "8906c58cb34e9e6eceb7f85ed6f048f6935c9bd871617c1418f236c0dc4555ca",
+  callerSourceSha256: "375c606972ae3a9d171bc12a85126ff141d7166c82961a89d9183f9699b963c8",
+  callerAstSha256: "cfb2244d45095e84c5652d7ac598d45b5b71196f5171b9663c9442348d59cf89",
   wrapper: "scripts/runtime-assets/runtime-package-asset-compressor.ts",
-  wrapperSourceSha256: "1eae43d7e77deaf44bda83585159c5ccde6dcd24d0d524d395d031c081621f48",
-  wrapperAstSha256: "b3b54b4f989cc4afa735785789688131dcc9f04916a2dbd24755e6208d211f85",
+  wrapperSourceSha256: "5f66e8d22affb5eb8f6a774c0997cdb73eb5098b446f3221f1d41580c9304763",
+  wrapperAstSha256: "facb42c2ca1db74898ccd2a494b427c4ba499316f745ab6f835635d51235744f",
   swcVersion: REVIEWED_SWC_VERSION,
 };
 
@@ -1315,7 +1315,7 @@ function canonicalNativeUnitAstDigest(
 
 // 実queryとsafeFileのレビュー済みASTに限定する。変更時は同じ境界の再レビューが必要。
 const TYPESCRIPT_QUERY_AST_SHA256 =
-  "5e2913016a164b4824c127629e34b0a32d73a38a4ab4285cfb7a5ca8628558be";
+  "0fb2f339aa00f0fae799338ee89cc04427059174fddc4fd57cbae2017199cbdb";
 
 function typeScriptQueryCall(
   module: Record<string, unknown>,
@@ -1657,8 +1657,10 @@ const DUPLICATION_CLI_FIXTURE = {
     "scripts/quality/duplication-check.ts",
     "scripts/quality/duplication-schema.ts",
     "scripts/quality/owned-source-inventory.ts",
+    "scripts/drawio/resource-common.ts",
+    "scripts/drawio/resource-image-validation.ts",
   ],
-  moduleAstSha256: "584f3961cc5acd276cdc32836fe13ecfec918d3f19f71341a1d1da76cef71211",
+  moduleAstSha256: "197b0836c5dd319b448c01c05b64dabc8474dd97c197f5716f8ef8705692e853",
 };
 
 // 一時repoで現sourceをhash照合してからCLIを起動するtest fixtureだけを実sourceへ結ぶ。
@@ -1694,6 +1696,41 @@ function duplicationFixtureExecutions(
   };
 }
 
+// このCLIは指定binaryをdrawio rasterizeに限って起動する。未検証binaryの実行証明ではない。
+function drawioCandidateExecutions(
+  module: Record<string, unknown>,
+  source: string,
+  context: SourceCodeContext | undefined,
+  processes: Map<string, ProcessBinding>,
+): Map<Record<string, unknown>, string[]> {
+  const result = new Map<Record<string, unknown>, string[]>();
+  if (
+    context?.name !== "scripts/drawio/candidate-svg-rasterize.ts" ||
+    sourceDigest(source) !== "1f5656e1851acaeb54e000943ea2895e5f70873362aa3cedb782f49f07ee86f3"
+  )
+    return result;
+  const entrypoint = "crates/katana-render-runtime-cli/src/main.rs";
+  const producer = "crates/katana-render-runtime-cli/src/diagram_cmd.rs";
+  const entrypointSource = context.read(entrypoint);
+  const producerSource = context.read(producer);
+  if (
+    entrypointSource === undefined ||
+    producerSource === undefined ||
+    sourceDigest(entrypointSource) !==
+      "2912ee3ce781f3f562d10c3a8988741b0d10c57fa259aee8bb7eae3e9e0c5a17" ||
+    sourceDigest(producerSource) !==
+      "7ae6af316a170f7a58b1b59f22155e1463d00c6d88b21f5d7b2a461be8ae3caa"
+  )
+    return result;
+  const calls = astNodes(module).filter((node) => {
+    if (node.type !== "CallExpression") return false;
+    const process = processMethod(object(node.callee), processes);
+    return process?.api === "node" && process.method === "spawnSync";
+  });
+  if (calls.length === 1 && calls[0]) result.set(calls[0], [entrypoint]);
+  return result;
+}
+
 export function externalToolBindingMatches(
   request: ExternalToolRequest,
   binding: ExternalToolBinding,
@@ -1709,7 +1746,7 @@ export function externalToolBindingMatches(
       (pin) => pin.physicalPath.length > 0 && /^[a-f0-9]{64}$/.test(pin.sha256),
     ) &&
     binding.runtime.kind === "bun" &&
-    binding.runtime.version === "1.4.4" &&
+    binding.runtime.version === "1.4.5" &&
     binding.runtime.path.length > 0 &&
     /^[a-f0-9]{64}$/.test(binding.runtime.sha256) &&
     binding.lockIdentities.length > 0 &&
@@ -3832,6 +3869,7 @@ function sourceCodeFromModule(
   const fixtureImports = new Map([
     ...semanticFixtureImports(moduleRecord, context),
     ...duplicationExecutions.calls,
+    ...drawioCandidateExecutions(moduleRecord, source, context, processes),
   ]);
   const ownedRtkProxyDryRunCalls = astNodes(moduleRecord).filter((node) =>
     ownedRtkProxyDryRunCallVerified(node, context, processes, moduleRecord),
@@ -4944,7 +4982,7 @@ function moonBootstrapLeaves(
   return [];
 }
 
-export const REVIEWED_MOON_VERSION = "2.6.5";
+export const REVIEWED_MOON_VERSION = "2.6.8";
 
 function moonRoots(
   policy: ContractPolicy,

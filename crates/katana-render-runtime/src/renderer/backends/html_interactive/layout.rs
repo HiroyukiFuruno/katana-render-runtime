@@ -26,6 +26,7 @@ pub(super) struct HtmlLayoutRenderer {
     pub(super) layout_error: Option<String>,
     pub(super) viewport_height: f32,
     pub(super) viewport_width: f32,
+    pub(super) vertical_inline_limit: Option<f32>,
     pub(super) next_clip_id: u64,
     pub(super) generated_clip_provenance: GeneratedClipProvenance,
     pub(super) generated_html_text_provenance: GeneratedHtmlTextProvenance,

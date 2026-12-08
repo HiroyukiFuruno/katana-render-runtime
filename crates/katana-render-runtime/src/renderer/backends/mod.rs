@@ -8,6 +8,8 @@ mod html_css_rule;
 mod html_css_selector;
 mod html_css_sources;
 mod html_debug_trace;
+#[cfg(test)]
+mod html_diagnostic_test_support;
 mod html_document;
 mod html_document_fragment;
 mod html_document_serialization;
@@ -35,6 +37,8 @@ mod html_runtime_ready_state_tests;
 mod html_runtime_svg_lifecycle_tests;
 #[cfg(test)]
 mod html_runtime_tests;
+#[cfg(test)]
+mod html_runtime_warning_tests;
 mod html_snapshot;
 mod html_subresources;
 mod html_table;
@@ -54,6 +58,7 @@ pub use html_browser::{
     HtmlBrowserSession, HtmlBrowserSessionState, HtmlBrowserSource, HtmlBrowserViewport,
     HtmlRuntime, HtmlRuntimeSession,
 };
+pub(crate) use html_interactive::StaticHtmlFragmentRenderer;
 pub use html_runtime::HtmlRuntimeError;
 #[cfg(test)]
 pub(crate) use html_runtime::StaticHtmlRuntime;

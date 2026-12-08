@@ -35,17 +35,18 @@ def select_html_policy(version: str, source_ref: str, root: Path = ROOT) -> dict
         "version": "0.4.25", "phase": "release95", "threshold": 95,
         "authorization": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/134",
     }
+    release95_continuations = {
+        "0.4.26": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/138",
+    }
     required = {
         "schema": 1, "defaultPhase": "final", "interimRelease": interim_release,
-        "release95": release95,
+        "release95": release95, "release95Continuations": release95_continuations,
     }
     if json.dumps(policy, sort_keys=True) != json.dumps(required, sort_keys=True):
         raise ValueError("invalid or unauthorized HTML fidelity release policy")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("invalid release version")
     release95_work_refs = {release95["workBranch"], f"refs/heads/{release95['workBranch']}"}
-    release95_release_ref = f"release/v{release95['version']}"
-    release95_release_refs = {release95_release_ref, f"refs/heads/{release95_release_ref}"}
     interim_refs = {
         "release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master",
         "refs/tags/v0.4.24",
@@ -54,17 +55,22 @@ def select_html_policy(version: str, source_ref: str, root: Path = ROOT) -> dict
     if source_ref not in verification_refs and source_ref.startswith(("release/v", "refs/heads/release/v", "refs/tags/v")):
         if source_ref.rsplit("v", 1)[1] != version:
             raise ValueError("release source ref and package version differ")
-    release95_selected = (
-        source_ref in release95_work_refs
-        and version in {release95["preReleaseVersion"], release95["version"]}
-    ) or (source_ref in release95_release_refs and version == release95["version"])
-    interim_selected = version == interim_release["version"] and source_ref in interim_refs
+    branch_authorizations = {str(release95["version"]): str(release95["authorization"]), **release95_continuations}
+    release95_authorization: str | None = None
+    if source_ref in release95_work_refs and version in {release95["preReleaseVersion"], release95["version"]}:
+        release95_authorization = str(release95["authorization"])
+    elif source_ref in {f"release/v{version}", f"refs/heads/release/v{version}"}:
+        release95_authorization = branch_authorizations.get(version)
     source_hash = hashlib.sha256()
     for name in SOURCE_PATHS:
         source_hash.update(str(name).encode() + b"\0" + (root / name).read_bytes() + b"\0")
-    phase = "release95" if release95_selected else "interim" if interim_selected else "final"
-    threshold = 95 if release95_selected else 90 if interim_selected else 99
-    authorization = release95["authorization"] if release95_selected else interim_release["authorization"] if interim_selected else None
+    authorization: str | None
+    if release95_authorization is not None:
+        phase, threshold, authorization = "release95", 95, release95_authorization
+    elif version == interim_release["version"] and source_ref in interim_refs:
+        phase, threshold, authorization = "interim", 90, str(interim_release["authorization"])
+    else:
+        phase, threshold, authorization = "final", 99, None
     return {"phase": phase, "threshold": threshold,
             "version": version, "authorization": authorization,
             "policy_sha256": hashlib.sha256(raw).hexdigest(), "source_sha256": source_hash.hexdigest()}

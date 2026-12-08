@@ -4,6 +4,8 @@ use serde_json::json;
 use std::sync::{Arc, Mutex};
 use tempfile::TempDir;
 
+#[path = "render_attestation_classic_incomplete_tests.rs"]
+mod incomplete;
 #[path = "render_attestation_classic_manifest_write_tests.rs"]
 mod manifest_write;
 #[path = "render_attestation_classic_typed_fields_tests.rs"]

@@ -31,6 +31,7 @@ fn malformed_family_uses_configured_fallback_instead_of_parent(
     #[case] child_attribute: &str,
     #[case] expected: usvg::FontFamily,
 ) -> Result<(), String> {
+    crate::svg_engine::init_test_logger();
     assert!(svgtypes::parse_font_families("Red/Black, sans-serif").is_err());
     let mut database = upstream_writer_font_database()?;
     std::sync::Arc::make_mut(&mut database).set_serif_family("Yellowtail");

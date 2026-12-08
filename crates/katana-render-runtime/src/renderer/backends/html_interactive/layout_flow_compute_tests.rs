@@ -71,6 +71,7 @@ fn auto_height_uses_fractional_computed_height_for_flex_stretch() -> Result<(), 
             20.0,
             100.0,
             &parent,
+            None,
         ))
         .map_err(super::layout_error)?;
     compute_flow_layout(&mut tree, &[node], &parent, 100.0, Some(40.25))?;

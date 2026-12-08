@@ -1,3 +1,4 @@
+use super::super::super::font::platform::{PlatformFontStrategy, font_platform};
 use super::{html_font_db_for_measured_text, matching_font_face};
 use std::{cell::RefCell, collections::HashMap};
 
@@ -81,11 +82,13 @@ fn measure_primary_baseline_for_face(
     size: f32,
     line_height: f32,
 ) -> Option<f32> {
+    let family = &database.face(primary)?.families.first()?.0;
     database.with_face_data(primary, |data, index| {
         let face = rustybuzz::ttf_parser::Face::parse(data, index).ok()?;
         let scale = size / face.units_per_em() as f32;
         let ascent = (face.ascender() as f32 * scale).round();
         let descent = (-face.descender() as f32 * scale).round();
+        let ascent = font_platform().web_font_ascent(family, ascent, descent);
         Some(ascent + ((line_height - ascent - descent) / 2.0).floor())
     })?
 }

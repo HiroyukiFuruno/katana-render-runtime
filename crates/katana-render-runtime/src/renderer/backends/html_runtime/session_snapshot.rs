@@ -9,12 +9,12 @@ use std::collections::HashSet;
 
 impl StaticHtmlRuntimeSession {
     pub(crate) fn update_document_url(&mut self, url: &str) -> Result<(), HtmlRuntimeError> {
-        if self.scriptless_document.is_some() {
+        if let Some(state) = &mut self.scriptless {
             super::super::script::parse_document_url(url)?;
             #[cfg(test)]
-            if let Some(observer) = &mut self.scriptless_observer {
-                url.clone_into(&mut observer.document_url);
-            }
+            url.clone_into(&mut state.observer.document_url);
+            #[cfg(not(test))]
+            let _ = state;
             return Ok(());
         }
         let result = self.run_document_url_update(url);
@@ -95,7 +95,7 @@ impl StaticHtmlRuntimeSession {
         &self,
         event_type: &str,
     ) -> Result<HashSet<u64>, HtmlRuntimeError> {
-        if self.scriptless_document.is_some() {
+        if self.scriptless.is_some() {
             return Ok(HashSet::new());
         }
         Ok(self.dom_bridge_state()?.event_target_ids(event_type))
@@ -147,8 +147,7 @@ mod tests {
         let session = StaticHtmlRuntimeSession {
             context: None,
             isolate: Some(v8::Isolate::new(Default::default())),
-            scriptless_document: None,
-            scriptless_observer: None,
+            scriptless: None,
             external_stylesheets: HashMap::new(),
         };
 

@@ -27,6 +27,14 @@ export const SharedDomFragments = {
       RuntimeFragmentFactory.verbatim("dom-layout.js", `${MERMAID_JS_RUNTIME}/dom_layout.js`),
       RuntimeFragmentFactory.verbatim("dom-metrics.js", `${MERMAID_JS_RUNTIME}/dom_metrics.js`),
       RuntimeFragmentFactory.verbatim(
+        "dom-drawio-label-measure.js",
+        `${MERMAID_JS_RUNTIME}/dom_drawio_label_measure.js`,
+      ),
+      RuntimeFragmentFactory.verbatim(
+        "dom-drawio-rich-label-measure.js",
+        `${MERMAID_JS_RUNTIME}/dom_drawio_rich_label_measure.js`,
+      ),
+      RuntimeFragmentFactory.verbatim(
         "dom-layout-prototype.js",
         `${MERMAID_JS_RUNTIME}/dom_layout_prototype.js`,
       ),

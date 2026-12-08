@@ -162,8 +162,7 @@ fn assert_missing_runtime_slots(session: &mut super::StaticHtmlRuntimeSession) {
     let mut discarded = super::StaticHtmlRuntimeSession {
         context: None,
         isolate: None,
-        scriptless_document: None,
-        scriptless_observer: None,
+        scriptless: None,
         external_stylesheets: std::collections::HashMap::new(),
     };
     assert!(discarded.query_feature_node("#state").is_none());

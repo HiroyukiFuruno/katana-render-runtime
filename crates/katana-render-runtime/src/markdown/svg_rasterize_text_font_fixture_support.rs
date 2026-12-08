@@ -9,6 +9,8 @@ const CMAP_PLATFORM_ID_WINDOWS: u16 = 3;
 const CMAP_ENCODING_ID_UNICODE_FULL_REPERTOIRE: u16 = 10;
 const CMAP_FORMAT_12: u16 = 12;
 const CMAP_FORMAT_12_LENGTH: u32 = 28;
+pub(in super::super) const B_CMAP_LENGTH: u32 =
+    CMAP_FORMAT_12_SUBTABLE_OFFSET + CMAP_FORMAT_12_LENGTH;
 
 pub(in super::super) fn b_cmap(glyph: u16) -> Vec<u8> {
     let mut cmap = Vec::with_capacity(
@@ -31,6 +33,11 @@ pub(in super::super) fn b_cmap(glyph: u16) -> Vec<u8> {
     cmap.extend_from_slice(&u32::from('B').to_be_bytes());
     cmap.extend_from_slice(&u32::from(glyph).to_be_bytes());
     cmap
+}
+
+#[test]
+fn b_cmap_length_matches_its_fixed_directory_and_subtable() {
+    assert_eq!(b_cmap(1).len(), B_CMAP_LENGTH as usize);
 }
 
 pub(in super::super) fn sfnt_checksum(bytes: &[u8]) -> u32 {

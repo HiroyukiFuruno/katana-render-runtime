@@ -9,6 +9,11 @@ mod fontconfig;
 #[path = "svg_rasterize_text_native_html_paint_family.rs"]
 mod paint_family;
 use fontconfig::FontconfigFonts;
+#[cfg(any(windows, target_os = "macos", target_os = "ios"))]
+#[path = "svg_rasterize_html_font_platform_native.rs"]
+mod native;
+#[cfg(any(windows, target_os = "macos", target_os = "ios"))]
+use native::NativeFonts;
 
 /* WHY: CoreTextを先に使う場合も、JDKの書体照会に必要なAppKitを起動時に読み込む。 */
 #[cfg(target_os = "macos")]
@@ -85,6 +90,10 @@ pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
         size
     }
 
+    fn web_font_ascent(&self, _: &str, ascent: f32, _: f32) -> f32 {
+        ascent
+    }
+
     fn face_override(
         &self,
         _: &Database,
@@ -126,77 +135,6 @@ pub(in crate::markdown::svg_rasterize) fn localized_font_family(
     })
 }
 
-#[cfg(any(windows, target_os = "macos", target_os = "ios"))]
-struct NativeFonts;
-
-#[cfg(any(windows, target_os = "macos", target_os = "ios"))]
-impl PlatformFontStrategy for NativeFonts {
-    #[cfg(target_os = "macos")]
-    fn paint_family(&self, face: &FaceInfo) -> Option<String> {
-        paint_family::paint_family(face)
-    }
-
-    fn installed_paths(&self, families: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
-        let paths = self.with_temporary_font_objects(|| super::native_system_font_paths(families));
-        if paths.is_empty() {
-            FontconfigFonts.installed_paths(families)
-        } else {
-            paths
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    fn with_temporary_font_objects<T>(&self, operation: impl FnOnce() -> T) -> T {
-        /* WHY: CLIや描画workerでもCoreTextの一時Objective-Cオブジェクトをフレーム終了時に解放する。 */
-        objc2::rc::autoreleasepool(|_| operation())
-    }
-
-    #[cfg(target_os = "macos")]
-    fn with_html_font_frame<T>(&self, operation: impl FnOnce() -> T) -> T {
-        let _inventory = super::native_paths::FontInventoryScope::enter();
-        self.with_temporary_font_objects(operation)
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    fn system_alias(&self) -> Family<'static> {
-        Family::Name("System Font")
-    }
-
-    #[cfg(target_os = "macos")]
-    fn html_sans_serif_family(&self) -> &'static str {
-        /* WHY: macOSのHTML sans-serifはChromeの実選択に合わせる。 */
-        "Helvetica"
-    }
-
-    #[cfg(target_os = "macos")]
-    fn face_override(
-        &self,
-        database: &Database,
-        family: &str,
-        names: &[String],
-        weight: u16,
-        italic: bool,
-    ) -> ControlFlow<Option<ID>> {
-        use super::super::sources::{bold_alias_id, is_internal_family};
-
-        if is_internal_family(family) || names.iter().any(|name| is_internal_family(name)) {
-            return ControlFlow::Break(None);
-        }
-        let family = family.trim().to_ascii_lowercase();
-        if weight == INTERFACE_BOLD_WEIGHT
-            && !italic
-            && matches!(
-                family.as_str(),
-                ".hiragino kaku gothic interface" | "hiragino kaku gothic interface"
-            )
-            && let Some(selected) = bold_alias_id(database)
-        {
-            return ControlFlow::Break(Some(selected));
-        }
-        ControlFlow::Continue(())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Database, Family, FontconfigFonts, PlatformFontStrategy, font_platform};
@@ -209,6 +147,16 @@ mod tests {
         fn installed_paths(&self, _: &BTreeSet<&str>) -> BTreeSet<std::path::PathBuf> {
             BTreeSet::new()
         }
+    }
+
+    #[test]
+    fn default_platform_keeps_web_font_ascent() {
+        const ASCENT: f32 = 8.0;
+        const SIZE: f32 = 12.0;
+        assert_eq!(
+            DefaultPlatform.web_font_ascent("Example", ASCENT, SIZE),
+            ASCENT
+        );
     }
 
     #[test]

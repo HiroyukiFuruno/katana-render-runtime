@@ -57,6 +57,19 @@ fn cli_rejects_malformed_plan_without_report() -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
+#[test]
+fn cli_rejects_missing_plan_without_report() -> Result<(), Box<dyn std::error::Error>> {
+    let temp = create_temp_dir()?;
+    let inputs = valid_inputs(&temp)?;
+    fs::remove_file(&inputs.plan)?;
+    let output = temp.path().join("must-not-exist.json");
+    let result = cli(&inputs, &output)?;
+    assert!(!result.status.success());
+    assert!(!output.exists());
+    assert!(!result.stderr.is_empty());
+    Ok(())
+}
+
 fn assert_report(report: &Value, inputs: &Inputs) -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(report["arm"], ARM);
     assert_eq!(report["measurement_executed"], false);

@@ -87,26 +87,5 @@ fn has_platform_condition(tokens: TokenStream) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Path, violations};
-
-    #[test]
-    fn ast_linter_font_platform_boundary_rejects_os_conditions() -> syn::Result<()> {
-        let source = concat!(
-            "#[cfg(all(test, target_os = \"linux\"))] fn first() {}\n",
-            "#[cfg_attr(not(windows), inline)] fn second() {}\n",
-            "fn third() { if cfg!(target_family = \"unix\") {} }\n",
-            "#[cfg(test)] fn platform_independent_test() {}",
-        );
-        let syntax = syn::parse_file(source)?;
-        let found = violations(Path::new("shared_fonts.rs"), &syntax);
-        assert_eq!(
-            found
-                .iter()
-                .map(|diagnostic| diagnostic.line)
-                .collect::<Vec<_>>(),
-            [1, 2, 3]
-        );
-        Ok(())
-    }
-}
+#[path = "font_platform_boundary_tests.rs"]
+mod tests;

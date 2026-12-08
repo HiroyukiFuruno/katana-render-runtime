@@ -16,31 +16,33 @@ from urllib import error, request
 
 PUBLISHED_V0422_SNAPSHOT = "185d056de67282a4056729296e57c164a6a343d6"
 PUBLISHED_V0422_RELEASE_MANIFEST_SHA256 = "1ddeddc37c0735a7278755f26f8985aee9176fc978b437766d57be7d0e342d9e"
-PUBLISHED_V0424_SNAPSHOT = "8869e4d4b194368ff1224fb70874f577fc455e0d"
-REQUIRED_LATEST_RELEASE = "v0.4.24"
-REQUIRED_TARGET_RELEASE = "v0.4.25"
+PUBLISHED_V0425_SNAPSHOT = "23146392c72e320737b30f964e438f828f0ef203"
+REQUIRED_LATEST_RELEASE = "v0.4.25"
+REQUIRED_TARGET_RELEASE = "v0.4.26"
 REQUIRED_RELEASE_COMMITS = (
-    "0a7a00e99eae99583c17aa6a14a9ca9ed7d3648d",
-    "09bd56c739aa54e118e52cd8e3ade48f1b734f1d",
+    "98231f1a35f68e988590c6f0d98b952a9d2494d5",
+    "a5734e1124b70bdec291b26f30df60844d5c049b",
+    "7145db370e1e4b3835ca59855acbc3c250d726c7",
+    "69bdeb4156814fbd2750f25258018c13c4c18a73",
 )
 # 公開snapshotが旧版の必須commitを全て含むため、今回のcommitだけを追加確認する。
 REQUIRED_RELEASE_SOURCE_COMMITS = (
-    PUBLISHED_V0424_SNAPSHOT,
+    PUBLISHED_V0425_SNAPSHOT,
     *REQUIRED_RELEASE_COMMITS,
 )
 REQUIRED_RELEASE_CANDIDATE_ANCESTORS = (
-    PUBLISHED_V0424_SNAPSHOT,
+    PUBLISHED_V0425_SNAPSHOT,
     *REQUIRED_RELEASE_COMMITS,
 )
-# squash merge 後も default history に残る v0.4.24 release snapshotを、
+# squash merge 後も default history に残る v0.4.25 release snapshotを、
 # 変更集合の起点として使う。期待値そのものは commit/tree object ではなく、
 # base からの non-gate 差分を表す不変な内容 manifest に固定する。
-REQUIRED_RELEASE_BASE = PUBLISHED_V0424_SNAPSHOT
+REQUIRED_RELEASE_BASE = PUBLISHED_V0425_SNAPSHOT
 # Gate 修正はこの digest から除外するため、squash 後の gate repair によって
 # 自己参照しない。候補source固定後にmanifest updateで新digestへ同期する。
 # raw diff は path、file mode、base/target blob を含む。
-REQUIRED_RELEASE_MANIFEST_SHA256 = "f258dd29a6bc683bb98a0dc8d7a9f12b580fdee4072acc918934cbb781d02496"
-RELEASE_VALIDATION_SNAPSHOT = "bbb96156bc0d3ee6416a1762de1d44e7d6e85731"
+REQUIRED_RELEASE_MANIFEST_SHA256 = "ecbfdf2f9f13a6e8347a2b576b7859f73163d934538eec16ae263b01b0c8b27c"
+RELEASE_VALIDATION_SNAPSHOT = "9983d6656bcee13885e30e80c83cf99d83a02ae6"
 RELEASE_GATE_PATHS = frozenset(
     {
         "scripts/release/verify-release-target.py",

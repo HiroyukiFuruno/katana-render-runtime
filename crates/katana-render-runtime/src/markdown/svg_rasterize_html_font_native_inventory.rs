@@ -89,4 +89,15 @@ mod tests {
         assert!(Rc::ptr_eq(&original, &restored));
         Ok(())
     }
+
+    #[test]
+    fn inventory_loaded_after_scope_ends_is_not_retained() {
+        let scope = FontInventoryScope::enter();
+        let result = frame_font_inventory(|| {
+            drop(scope);
+            Database::new()
+        });
+        assert!(result.is_some());
+        assert!(frame_font_inventory(Database::new).is_none());
+    }
 }

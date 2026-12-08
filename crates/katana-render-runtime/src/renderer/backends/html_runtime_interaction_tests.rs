@@ -4,6 +4,29 @@ use super::{HtmlNodeId, HtmlRenderInput, HtmlRenderer, HtmlRuntimeEvent, StaticH
 type TestResult<T = ()> = Result<T, String>;
 
 #[test]
+fn keyboard_event_preserves_json_escaped_key() -> TestResult {
+    let mut session = StaticHtmlRuntime
+        .start("<input id=field><p id=status></p><script>document.getElementById('field').addEventListener('keydown', event => { document.getElementById('status').textContent = Array.from(event.key, character => character.codePointAt(0)).join(','); });</script>")
+        .map_err(|error| error.to_string())?;
+    let node = session
+        .node_for_element_id("field")
+        .ok_or("field missing")?;
+    let key = "\"\\\n";
+    let dispatch = session
+        .dispatch(HtmlRuntimeEvent::KeyDown {
+            target: node,
+            key: key.to_owned(),
+        })
+        .map_err(|error| error.to_string())?;
+    assert!(
+        dispatch.content.contains(r#"<p id="status">34,92,10</p>"#),
+        "{}",
+        dispatch.content
+    );
+    Ok(())
+}
+
+#[test]
 fn dispatches_click_listeners_and_honors_prevent_default() -> TestResult {
     let mut session = StaticHtmlRuntime
         .start(

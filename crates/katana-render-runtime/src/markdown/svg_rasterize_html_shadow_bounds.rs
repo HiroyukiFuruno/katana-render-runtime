@@ -1,6 +1,8 @@
 use resvg::usvg::Rect;
 use tiny_skia::{PixmapMut, Point, Transform};
 
+use super::super::MAX_RASTERIZED_SVG_EDGE;
+
 const BBOX_CORNER_COUNT: usize = 4;
 
 #[derive(Clone, Copy)]
@@ -78,6 +80,37 @@ pub(in crate::markdown::svg_rasterize) fn bounded_crop(
         return None;
     }
     Some(crop)
+}
+
+/* WHY: 影のeffect全体を保持したまま、公式の最大辺とtarget交差で巨大なfilter surfaceを拒否する。 */
+pub(in crate::markdown::svg_rasterize) fn bounded_shadow_crop(
+    effect: Bounds,
+    target: &PixmapMut<'_>,
+) -> Option<Crop> {
+    let left = checked_coordinate(effect.left.floor())?;
+    let top = checked_coordinate(effect.top.floor())?;
+    let right = checked_coordinate(effect.right.ceil())?;
+    let bottom = checked_coordinate(effect.bottom.ceil())?;
+    let width = i64::from(right) - i64::from(left);
+    let height = i64::from(bottom) - i64::from(top);
+    let intersects_target =
+        right > 0 && bottom > 0 && left < target.width() as i32 && top < target.height() as i32;
+    (intersects_target
+        && width > 0
+        && height > 0
+        && width <= MAX_RASTERIZED_SVG_EDGE as i64
+        && height <= MAX_RASTERIZED_SVG_EDGE as i64)
+        .then_some(Crop {
+            left,
+            top,
+            right,
+            bottom,
+        })
+}
+
+fn checked_coordinate(value: f32) -> Option<i32> {
+    (value.is_finite() && value >= i32::MIN as f32 && value <= i32::MAX as f32)
+        .then_some(value as i32)
 }
 
 pub(in crate::markdown::svg_rasterize) fn map_bounds(

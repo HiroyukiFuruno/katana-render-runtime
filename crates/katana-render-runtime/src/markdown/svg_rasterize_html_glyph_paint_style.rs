@@ -1,6 +1,8 @@
 use super::super::{ALPHA_CHANNEL, BLUE_CHANNEL, GREEN_CHANNEL, PreparedSpan, RED_CHANNEL};
 use skia_safe::{Font, FontHinting, Paint, Typeface};
 
+const SYNTHETIC_ITALIC_SKEW_X: f32 = -0.25;
+
 pub(super) fn text_paint(span: &PreparedSpan) -> Paint {
     let mut paint = Paint::default();
     paint.set_argb(
@@ -28,7 +30,11 @@ pub(super) fn text_font(span: &PreparedSpan, typeface: &Typeface, raster_scale: 
             span.font_size * raster_scale,
         ),
     };
-    font_for_face(typeface, size)
+    let mut font = font_for_face(typeface, size);
+    if span.synthetic_italic {
+        font.set_skew_x(SYNTHETIC_ITALIC_SKEW_X);
+    }
+    font
 }
 
 fn single_span_font_size(span: &PreparedSpan, raster_scale: f32) -> Option<f32> {
@@ -41,7 +47,9 @@ fn single_span_font_size(span: &PreparedSpan, raster_scale: f32) -> Option<f32> 
 
 pub(in super::super) fn font_for_face(typeface: &Typeface, size: f32) -> Font {
     let mut font = Font::new(typeface.clone(), size);
-    font.set_subpixel(true)
+    /* WHY: Chromium/macOS は輪郭のある書体の埋込bitmap strikeを描画しない。 */
+    font.set_embedded_bitmaps(false)
+        .set_subpixel(true)
         .set_linear_metrics(true)
         .set_baseline_snap(true)
         .set_hinting(FontHinting::Normal)

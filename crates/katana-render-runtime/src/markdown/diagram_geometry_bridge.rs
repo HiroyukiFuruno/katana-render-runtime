@@ -2,7 +2,8 @@ use std::str::FromStr;
 
 use super::diagram_bridge_registration::register_callback;
 use super::{
-    DiagramTryCatchScope, completed_bridge_object, set_bridge_number_property, throw_bridge_error,
+    DiagramTryCatchScope, return_completed_bridge_object, set_bridge_number_property,
+    throw_bridge_error,
 };
 use svgtypes::Transform;
 #[cfg(target_os = "macos")]
@@ -37,6 +38,7 @@ pub(super) fn install(scope: &mut DiagramTryCatchScope<'_, '_, '_, '_>) -> Resul
     )?;
     #[cfg(target_os = "macos")]
     path_bounds::install(scope, global)?;
+    super::diagram_color_bridge::install(scope)?;
     Ok(())
 }
 
@@ -65,9 +67,7 @@ fn return_bounds(
 ) {
     let object = v8::Object::new(scope);
     let written = set_box_properties(scope, object, bounds).map_err(|_| error_message);
-    if let Some(object) = completed_bridge_object(scope, object, written) {
-        result.set(object.into());
-    }
+    return_completed_bridge_object(scope, result, object, written);
 }
 
 fn transform_box_request(

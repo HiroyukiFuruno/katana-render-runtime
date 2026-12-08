@@ -26,6 +26,28 @@ fn capture_rejects_a_removed_script_after_successful_verification() -> anyhow::R
 }
 
 #[test]
+fn capture_rejects_changed_script_after_successful_verification() -> anyhow::Result<()> {
+    let tempdir = unit_tempdir()?;
+    let capture = write_capture(tempdir.path(), capture_state()?, SOURCE)?;
+    capture.verify()?;
+    std::fs::write(
+        tempdir.path().join("classic-script-00.js"),
+        b"changed after capture",
+    )?;
+    let error = capture
+        .verify()
+        .err()
+        .context("changed script was accepted")?;
+    ensure!(
+        error
+            .to_string()
+            .contains("classic capture artifact changed"),
+        "unexpected changed script error: {error}"
+    );
+    Ok(())
+}
+
+#[test]
 fn existing_manifest_rejects_write_after_capture_programs_are_saved() -> anyhow::Result<()> {
     let tempdir = unit_tempdir()?;
     let root = tempdir.path();
@@ -94,7 +116,7 @@ fn capture_state() -> anyhow::Result<CaptureState> {
 #[test]
 fn capture_without_runtime_events_is_rejected_before_writing() -> anyhow::Result<()> {
     let artifacts = unit_tempdir()?;
-    let error = capture(artifacts.path(), SOURCE, || Ok(unit_output()))
+    let error = capture(artifacts.path(), SOURCE, &mut || Ok(unit_output()))
         .err()
         .context("capture accepted a render without runtime events")?;
     ensure!(
@@ -111,7 +133,7 @@ fn capture_without_runtime_events_is_rejected_before_writing() -> anyhow::Result
 #[test]
 fn capture_rejects_a_poisoned_runtime_subscriber_before_writing() -> anyhow::Result<()> {
     let artifacts = unit_tempdir()?;
-    let error = capture(artifacts.path(), SOURCE, || {
+    let error = capture(artifacts.path(), SOURCE, &mut || {
         tracing::dispatcher::get_default(|dispatch| {
             let subscriber = dispatch
                 .downcast_ref::<CaptureSubscriber>()
@@ -137,7 +159,7 @@ fn capture_rejects_a_poisoned_runtime_subscriber_before_writing() -> anyhow::Res
 fn capture_rejects_a_subscriber_retained_after_render() -> anyhow::Result<()> {
     let artifacts = unit_tempdir()?;
     let mut escaped_dispatch = None;
-    let error = capture(artifacts.path(), SOURCE, || {
+    let error = capture(artifacts.path(), SOURCE, &mut || {
         tracing::dispatcher::get_default(|dispatch| escaped_dispatch = Some(dispatch.clone()));
         Ok(unit_output())
     })

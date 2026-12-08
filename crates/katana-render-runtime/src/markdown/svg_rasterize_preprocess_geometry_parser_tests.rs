@@ -1,6 +1,14 @@
 use super::{FIRST_STROKE, LAST_STROKE, UNRELATED_FILL, parse_usvg_paints};
 use crate::svg_engine::usvg::{Options, Tree};
 
+#[test]
+fn empty_style_block_does_not_hide_following_geometry_rule() {
+    let source = "<svg xmlns='http://www.w3.org/2000/svg'><style/><style>rect{rx:8px}</style><rect rx='5'/></svg>";
+    let actual = super::preprocess(source);
+    assert!(actual.contains("<style/>"));
+    assert!(actual.contains("<rect rx='8px'"), "{actual}");
+}
+
 const FILL_PRIORITY_CASES: [(&str, super::Rgb); 10] = [
     ("fill:#112233!important;fill:#334455", FIRST_STROKE),
     ("fill:#112233;fill:#334455!important", LAST_STROKE),

@@ -9,6 +9,10 @@ mod registration_tests;
 #[path = "diagram_svg_font_bridge_property_rejection_tests.rs"]
 mod property_rejection_tests;
 
+#[cfg(target_os = "linux")]
+#[path = "diagram_svg_font_bridge_linux_symbol_tests.rs"]
+mod linux_symbol_tests;
+
 const BASE_METRICS: SvgTextRunMetrics = SvgTextRunMetrics {
     advance: 11.5,
     ascent: 8.25,
@@ -106,25 +110,6 @@ fn frozen_v8_object_rejects_metric_property_write() {
         for initial_advance in [None, Some(0.0)] {
             assert_frozen_write_rejected(scope, initial_advance);
         }
-    });
-}
-
-#[test]
-fn rejected_metric_dictionary_throws_and_cannot_be_returned() {
-    DiagramV8Runtime::ensure_initialized();
-    DiagramV8Runtime::with_empty_try_catch(|scope| {
-        let object = v8::Object::new(scope);
-        assert_eq!(
-            object.set_integrity_level(scope, v8::IntegrityLevel::Frozen),
-            Some(true)
-        );
-        let written = super::set_svg_metric_properties(scope, object, metric_fixture(true));
-        assert!(super::completed_bridge_object(scope, object, written).is_none());
-        assert!(scope.exception().is_some_and(|error| {
-            error
-                .to_rust_string_lossy(scope)
-                .contains("SVG font metric result allocation failed")
-        }));
     });
 }
 
@@ -246,6 +231,9 @@ fn real_v8_x_height_bridge_returns_bundled_font_metric() -> Result<(), String> {
     assert_eq!(observed, "true");
     Ok(())
 }
+
+#[path = "diagram_svg_font_metrics_bridge_tests.rs"]
+mod svg_text_metrics_tests;
 
 #[cfg(target_os = "macos")]
 #[test]

@@ -1,10 +1,11 @@
-use super::constants::FONT_WEIGHT_NORMAL;
+use super::document::{WrappedLineBreak, WrappedTextLine};
 use super::layout::HtmlLayoutRenderer;
 use super::style::{CssStyle, CssTextAlign};
-use super::svg::escape_xml;
 use super::text_metrics::text_width;
 use crate::markdown::svg_rasterize::SvgRasterizeOps;
 
+#[path = "layout_paint_text_markup.rs"]
+mod markup;
 #[path = "layout_paint_vertical.rs"]
 mod vertical;
 
@@ -34,6 +35,32 @@ impl HtmlLayoutRenderer {
         }
     }
 
+    pub(super) fn paint_wrapped_text_lines(
+        &mut self,
+        lines: &[WrappedTextLine],
+        x: f32,
+        width: f32,
+        baseline_y: f32,
+        style: &CssStyle,
+    ) {
+        for (index, line) in lines.iter().enumerate() {
+            if line.text.is_empty() {
+                continue;
+            }
+            let measured_width = text_width(&line.text, style);
+            let extra = justification_spacing(line, &line.text, style, width, measured_width);
+            let offset = text_baseline_offset(&line.text, style);
+            self.paint_text_line_with_word_spacing(
+                &line.text,
+                aligned_text_x_with_width(x, width, style, measured_width),
+                baseline_y - style.font_size + offset + index as f32 * style.line_height,
+                style,
+                measured_width,
+                extra,
+            );
+        }
+    }
+
     fn paint_text_line(
         &mut self,
         line: &str,
@@ -44,47 +71,48 @@ impl HtmlLayoutRenderer {
     ) {
         let x = x - self.scroll_x;
         let y = baseline_y - self.scroll_y;
-        let markup = self.text_line_markup(line, x, y, style, measured_width);
+        let markup = self.text_line_markup(line, x, y, style, measured_width, None);
         let markup = self.generated_html_text_provenance.record(markup);
         self.svg.push_str(&markup);
     }
+}
 
-    fn text_line_markup(
+pub(super) fn justification_spacing(
+    line: &WrappedTextLine,
+    text: &str,
+    style: &CssStyle,
+    available: f32,
+    measured: f32,
+) -> Option<f32> {
+    if style.text_align != CssTextAlign::Justify
+        || line.break_kind != WrappedLineBreak::SoftWrap
+        || available <= measured
+    {
+        return None;
+    }
+    let spaces = text.matches(' ').count();
+    (spaces > 0).then(|| (available - measured) / spaces as f32)
+}
+
+impl HtmlLayoutRenderer {
+    pub(super) fn paint_text_line_with_word_spacing(
         &mut self,
         line: &str,
         x: f32,
-        y: f32,
+        baseline_y: f32,
         style: &CssStyle,
         measured_width: f32,
-    ) -> String {
-        let transformed = style.transformed_text(line);
-        let feature_dx = font_feature_dx(&transformed, style);
-        let text_length = measured_length_markup(feature_dx.as_deref(), measured_width);
-        let (font_markup, content) = self
-            .font_markup_cache
-            .font_markup_at(&transformed, style, x);
-        format!(
-            r#"<text x="{x}" y="{y}" {} font-size="{}" fill="{}"{}{}{}{}{}{}{}>{}</text>"#,
-            font_markup,
-            SvgRasterizeOps::effective_html_font_size(style.font_size),
-            escape_xml(&style.color),
-            font_weight(style),
-            font_style(style),
-            text_decoration(style),
-            letter_spacing(style),
-            font_feature_settings(style),
-            feature_dx.as_deref().unwrap_or_default(),
-            text_length,
-            content,
-        )
+        word_spacing: Option<f32>,
+    ) {
+        let x = x - self.scroll_x;
+        let y = baseline_y - self.scroll_y;
+        let markup = self.text_line_markup(line, x, y, style, measured_width, word_spacing);
+        let markup = self.generated_html_text_provenance.record(markup);
+        self.svg.push_str(&markup);
     }
 }
 
-fn measured_length_markup(feature_dx: Option<&str>, width: f32) -> String {
-    feature_dx.map_or_else(|| text_length(width), |_| String::new())
-}
-
-fn text_baseline_offset(line: &str, style: &CssStyle) -> f32 {
+pub(super) fn text_baseline_offset(line: &str, style: &CssStyle) -> f32 {
     style.text_baseline_offset.unwrap_or_else(|| {
         SvgRasterizeOps::html_text_baseline_for_text(
             line,
@@ -109,74 +137,14 @@ fn aligned_text_x_with_width(x: f32, width: f32, style: &CssStyle, measured_widt
         CssTextAlign::Start => x,
         CssTextAlign::Center => x + (width - measured_width).max(0.0) / 2.0,
         CssTextAlign::End => x + (width - measured_width).max(0.0),
+        CssTextAlign::Justify => x,
     }
-}
-
-fn text_length(measured_width: f32) -> String {
-    format!(
-        " textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\"",
-        measured_width
-    )
-}
-
-fn font_weight(style: &CssStyle) -> String {
-    if style.font_weight == FONT_WEIGHT_NORMAL {
-        String::new()
-    } else {
-        format!(" font-weight=\"{}\"", style.font_weight)
-    }
-}
-
-fn font_style(style: &CssStyle) -> &'static str {
-    if style.italic {
-        " font-style=\"italic\""
-    } else {
-        ""
-    }
-}
-
-fn text_decoration(style: &CssStyle) -> &'static str {
-    if style.underline {
-        " text-decoration=\"underline\""
-    } else {
-        ""
-    }
-}
-
-fn letter_spacing(style: &CssStyle) -> String {
-    if style.letter_spacing == 0.0 {
-        String::new()
-    } else {
-        format!(" letter-spacing=\"{}\"", style.letter_spacing)
-    }
-}
-
-fn font_feature_settings(style: &CssStyle) -> String {
-    let Some(settings) = style.font_feature_settings.as_ref() else {
-        return String::new();
-    };
-    format!(" font-feature-settings=\"{}\"", escape_xml(settings))
-}
-
-fn font_feature_dx(text: &str, style: &CssStyle) -> Option<String> {
-    let dx = SvgRasterizeOps::shape_html_paint_dx(
-        text,
-        style.raster_font_style(),
-        style.font_feature_settings.as_deref(),
-        style.shaping_trim(true),
-    )?;
-    Some(format!(
-        " dx=\"{}\"",
-        dx.iter()
-            .map(|value| value.to_string())
-            .collect::<Vec<_>>()
-            .join(" ")
-    ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::{
+        document::{WrappedLineBreak, WrappedTextLine},
         layout::HtmlLayoutRenderer,
         style::{CssStyle, CssTextAlign},
         text_metrics::text_width,
@@ -213,6 +181,25 @@ mod tests {
                 .svg
                 .contains(" font-feature-settings=\"&quot;palt&quot; 1\"")
         );
+    }
+
+    #[test]
+    fn justified_soft_wrap_uses_word_spacing_without_text_scaling() {
+        let viewport = HtmlBrowserViewport {
+            width: 400,
+            height: 300,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        let mut style = CssStyle::browser_default();
+        style.text_align = CssTextAlign::Justify;
+        let lines = vec![WrappedTextLine {
+            text: "one two".to_string(),
+            break_kind: WrappedLineBreak::SoftWrap,
+        }];
+        renderer.paint_wrapped_text_lines(&lines, 10.0, 120.0, 24.0, &style);
+        assert!(renderer.svg.contains(" word-spacing=\""));
+        assert!(!renderer.svg.contains("textLength="));
     }
 
     fn typography_test_style() -> CssStyle {

@@ -2,6 +2,8 @@ use super::{DrawioResource, drawio_resource, selector::DrawioResourceSelector};
 use crate::markdown::runtime_asset_archive::RuntimeAssetArchive;
 
 const DRAWIO_RESOURCE_ARCHIVE: &[u8] = include_bytes!("generated/drawio-resources.bin.br");
+const DRAWIO_ARISTA_RESOURCE_ARCHIVE: &[u8] =
+    katana_render_runtime_assets::DRAWIO_ARISTA_RESOURCES_BROTLI;
 
 pub(super) type DrawioResourceArchiveEntry = (&'static str, usize, usize);
 pub(super) type DrawioResourceArchiveIndex = &'static [DrawioResourceArchiveEntry];
@@ -29,7 +31,23 @@ impl DrawioResourceArchive {
             let archive = Self::group_bytes(group)?;
             Self::collect_index(&archive, group.index, selector, resources)?;
         }
+        Self::collect_arista(selector, resources)?;
         Ok(())
+    }
+
+    fn collect_arista(
+        selector: &DrawioResourceSelector<'_>,
+        resources: &mut Vec<DrawioResource>,
+    ) -> Result<(), String> {
+        let index = katana_render_runtime_assets::DRAWIO_ARISTA_RESOURCES_INDEX;
+        if !index_is_selected(index, selector) {
+            return Ok(());
+        }
+        let archive = decode_resource_archive(
+            DRAWIO_ARISTA_RESOURCE_ARCHIVE,
+            katana_render_runtime_assets::DRAWIO_ARISTA_RESOURCES_UNCOMPRESSED_LENGTH,
+        )?;
+        Self::collect_index(&archive, index, selector, resources)
     }
 
     fn collect_index(
@@ -55,11 +73,12 @@ impl DrawioResourceArchive {
             group.compressed_start,
             group.compressed_length,
         )?;
-        validate_resource_archive(
-            RuntimeAssetArchive::brotli(compressed)?,
-            group.uncompressed_length,
-        )
+        decode_resource_archive(compressed, group.uncompressed_length)
     }
+}
+
+fn decode_resource_archive(compressed: &[u8], expected_length: usize) -> Result<Vec<u8>, String> {
+    validate_resource_archive(RuntimeAssetArchive::brotli(compressed)?, expected_length)
 }
 
 #[cfg(test)]
@@ -71,10 +90,14 @@ fn group_is_selected(
     group: &DrawioResourceArchiveGroup,
     selector: &DrawioResourceSelector<'_>,
 ) -> bool {
-    group
-        .index
-        .iter()
-        .any(|&(path, _, _)| selector.includes(path))
+    index_is_selected(group.index, selector)
+}
+
+fn index_is_selected(
+    index: DrawioResourceArchiveIndex,
+    selector: &DrawioResourceSelector<'_>,
+) -> bool {
+    index.iter().any(|&(path, _, _)| selector.includes(path))
 }
 
 #[cfg(test)]

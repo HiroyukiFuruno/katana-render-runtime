@@ -797,8 +797,8 @@ fn resolve_positions_list(text_node: SvgNode, state: &converter::State) -> Vec<C
             }
 
             resolve_element_positions(child, state, &mut list, offset);
-        } else if child.is_text() {
-            // Advance the offset.
+        } else {
+            // text要素の部分木には要素とテキストしかない。
             offset += child.text().chars().count();
         }
     }
@@ -856,8 +856,8 @@ fn resolve_rotate_list(text_node: SvgNode) -> Vec<f32> {
                     }
                 }
             }
-        } else if child.is_text() {
-            // Advance the offset.
+        } else {
+            // text要素の部分木には要素とテキストしかない。
             offset += child.text().chars().count();
         }
     }

@@ -70,6 +70,7 @@ fn missing_paint_server_uses_the_authored_fallback(
 
 #[test]
 fn malformed_fill_and_stroke_fall_back_independently() -> Result<(), String> {
+    super::init_test_logger();
     let tree = parse_path("fill='invalid' stroke='invalid'")?;
     let path = sample_path(&tree)?;
     let fill = path.fill().ok_or("default black fill missing")?;

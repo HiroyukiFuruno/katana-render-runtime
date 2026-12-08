@@ -15,6 +15,7 @@ export const FEATURES = [
 export const EXCLUDED = ["crates/usvg/src/main.rs", "crates/resvg/src/main.rs"] as const;
 export const METADATA = ["PROVENANCE.json", "README.md", "LICENSE-APACHE", "LICENSE-MIT"] as const;
 export const SOURCE_FILE_COUNT = 48;
+export const LOCAL_FILES = ["resvg/image_sampling.rs"] as const;
 export const UPSTREAM_TEST_COUNT = 2;
 export const LICENSE_FILE_COUNT = 2;
 
@@ -61,6 +62,15 @@ const provenanceSchema = z.strictObject({
   upstreamTestCount: z.literal(UPSTREAM_TEST_COUNT),
   adaptationPolicy: adaptationPolicySchema,
   files: z.array(fileSchema).length(SOURCE_FILE_COUNT),
+  localFiles: z
+    .array(
+      z.strictObject({
+        destination: z.enum(LOCAL_FILES),
+        sha256: digest,
+        bytes: z.int().nonnegative(),
+      }),
+    )
+    .length(LOCAL_FILES.length),
   licenses: z
     .array(licenseSchema)
     .length(LICENSE_FILE_COUNT)

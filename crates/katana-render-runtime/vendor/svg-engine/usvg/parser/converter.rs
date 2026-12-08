@@ -389,6 +389,7 @@ pub(crate) fn convert_doc(svg_doc: &svgtree::Document, opt: &Options) -> Result<
     let view_box = svg_view_box(svg, size);
     let background_color = svg_background(svg);
     let mut tree = empty_svg_tree(size, opt);
+    tree.has_explicit_view_box = svg.parse_viewbox().is_some();
     if !svg.is_visible_element(opt) {
         return Ok(tree);
     }
@@ -420,6 +421,7 @@ fn svg_background(svg: SvgNode) -> Option<svgtypes::Color> {
 fn empty_svg_tree(size: Size, opt: &Options) -> Tree {
     Tree {
         size,
+        has_explicit_view_box: false,
         root: Group::empty(),
         linear_gradients: Vec::new(),
         radial_gradients: Vec::new(),

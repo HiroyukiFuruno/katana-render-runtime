@@ -133,12 +133,12 @@ Object.defineProperties(KatanaNode.prototype, {
   },
   offsetWidth: {
     get() {
-      return Math.ceil(katanaElementClientBox(this).width);
+      return katanaElementOffsetDimension(this, "width");
     },
   },
   offsetHeight: {
     get() {
-      return Math.ceil(katanaElementClientBox(this).height);
+      return katanaElementOffsetDimension(this, "height");
     },
   },
   scrollWidth: {
@@ -152,6 +152,13 @@ Object.defineProperties(KatanaNode.prototype, {
     },
   },
 });
+
+function katanaElementOffsetDimension(node, dimension) {
+  const value = katanaElementClientBox(node)[dimension];
+  return katanaDrawioLabelMeasureNode(node) || katanaDrawioRichLabelMeasureNode(node)
+    ? Math.round(value)
+    : Math.ceil(value);
+}
 
 function katanaElementClientBox(node) {
   return katanaMeasuredClientBox(node);

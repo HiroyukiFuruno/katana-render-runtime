@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { gunzipSync, gzipSync, constants as zlibConstants } from "node:zlib";
 
+import { DrawioSourceKind } from "../drawio/resource-common";
 import {
   type AssetEntry,
   type AssetManifest,
@@ -90,7 +91,7 @@ function readAssetManifest(
   if (new Set(logicalPaths).size !== logicalPaths.length)
     fail("duplicate Draw.io resource logicalPath");
   for (const entry of resources) {
-    if (sourceKindForPath(entry.logicalPath) !== entry.sourceKind) {
+    if (DrawioSourceKind.fromLogicalPath(entry.logicalPath) !== entry.sourceKind) {
       fail(`Draw.io resource sourceKind does not match logicalPath: ${entry.logicalPath}`);
     }
   }
@@ -119,14 +120,6 @@ function verifyManifestJavascript(
     fail(`Draw.io asset manifest hash/size mismatch: ${entry.logicalPath}`);
   }
   return { path: absolute, sha256: entry.sha256 };
-}
-
-function sourceKindForPath(logicalPath: string): string {
-  const firstSegment = logicalPath.split("/")[0] ?? "";
-  if (firstSegment === "assets" || firstSegment === "img") return "drawio-webapp";
-  if (firstSegment === "shapes") return "drawio-shapes";
-  if (firstSegment === "stencils") return "drawio-stencils";
-  return firstSegment;
 }
 
 function filterVerifiedAssets(

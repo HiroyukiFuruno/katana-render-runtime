@@ -18,10 +18,17 @@ export interface DrawioRenderFixture {
 
 interface DrawioGraph {
   getSvg(): SVGSVGElement;
+  backgroundImage?: {
+    src?: string;
+    originalSrc?: string;
+  } | null;
 }
 
 interface DrawioViewer {
   graph: DrawioGraph;
+  diagrams: Element[];
+  getIndexById(id: string): number;
+  getImageForGraphModel(model: Element): { src: string };
 }
 
 interface DrawioGraphViewer {
@@ -30,6 +37,9 @@ interface DrawioGraphViewer {
 
 interface DrawioWindow extends Window {
   GraphViewer?: DrawioGraphViewer;
+  Editor?: {
+    parseDiagramNode(diagram: Element): Element;
+  };
 }
 
 export class OfficialDrawioRenderer {
@@ -71,14 +81,14 @@ export class OfficialDrawioRenderer {
     await page.evaluate(installDrawioDeterminism);
     await page.addScriptTag({ path: this.options.drawioJs });
     const source = prepareDrawioSource(fixture.source);
-    const svg = this.resourceResolver.resolveSvg(await this.renderSvg(page, source));
+    const svg = await this.resourceResolver.resolveSvg(await this.renderSvg(page, source));
     await this.capture(page, fixture, svg, source);
   }
 
   private renderSvg(page: PageHandle, source: string): Promise<string> {
     return page.evaluate(
       (input) =>
-        new Promise<string>((resolve) => {
+        new Promise<string>((resolve, reject) => {
           const diagram = document.getElementById("diagram") as HTMLElement;
           const container = document.createElement("div");
           container.setAttribute("class", "mxgraph");
@@ -102,10 +112,64 @@ export class OfficialDrawioRenderer {
           };
           const graphViewer = requireGraphViewer(window as DrawioWindow);
           graphViewer.createViewerForElement(container, (viewer) => {
-            const svg = viewer.graph.getSvg();
-            diagram.innerHTML = new XMLSerializer().serializeToString(svg);
-            resolve(diagram.innerHTML);
+            try {
+              clearResolvedPageBackgroundSource(viewer.graph);
+              const svg = viewer.graph.getSvg();
+              const editor = (window as DrawioWindow).Editor;
+              if (editor === undefined) {
+                throw new Error("Draw.io Editor was not registered");
+              }
+              materializeLinkedPageImages(svg, viewer, editor);
+              diagram.innerHTML = new XMLSerializer().serializeToString(svg);
+              resolve(diagram.innerHTML);
+            } catch (error) {
+              reject(error);
+            }
           });
+
+          function materializeLinkedPageImages(
+            svg: SVGSVGElement,
+            viewer: DrawioViewer,
+            editor: NonNullable<DrawioWindow["Editor"]>,
+          ) {
+            for (const image of Array.from(svg.querySelectorAll("image"))) {
+              const href =
+                image.getAttribute("href") ??
+                image.getAttributeNS("http://www.w3.org/1999/xlink", "href") ??
+                image.getAttribute("xlink:href");
+              if (href === null || !href.startsWith("data:page/id,")) {
+                continue;
+              }
+              const linkedImage = resolveLinkedPageImage(href, viewer, editor);
+              image.setAttribute("href", linkedImage.src);
+              image.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", linkedImage.src);
+            }
+
+            function resolveLinkedPageImage(
+              href: string,
+              viewer: DrawioViewer,
+              editor: NonNullable<DrawioWindow["Editor"]>,
+            ) {
+              const pageId = href.slice("data:page/id,".length);
+              const pageIndex = viewer.getIndexById(pageId);
+              if (pageIndex < 0 || viewer.diagrams[pageIndex] === undefined) {
+                throw new Error(`Draw.io linked page was not found: ${pageId}`);
+              }
+              return viewer.getImageForGraphModel(
+                editor.parseDiagramNode(viewer.diagrams[pageIndex]),
+              );
+            }
+          }
+
+          function clearResolvedPageBackgroundSource(graph: DrawioGraph) {
+            const background = graph.backgroundImage;
+            if (
+              background?.originalSrc?.startsWith("data:page/id,") &&
+              background.src?.startsWith("data:image/svg+xml")
+            ) {
+              delete background.originalSrc;
+            }
+          }
         }),
       {
         source,
@@ -155,6 +219,9 @@ const DrawioSource = {
   },
 
   uncompressedModel(xml: string): string | null {
+    if (/<mxfile(?:\s|>)/i.test(xml) && xml.includes("data:page/id,")) {
+      return null;
+    }
     const start = xml.indexOf("<mxGraphModel");
     const end = xml.indexOf("</mxGraphModel>");
     if (DrawioSource.hasModelRange(start, end)) {

@@ -1,8 +1,8 @@
 use super::super::html_document::HtmlDocumentNode;
-use super::constants::{LIST_MARKER_WIDTH, MIN_LAYOUT_WIDTH, RULE_VERTICAL_INSET};
+use super::constants::{LIST_MARKER_WIDTH, MIN_LAYOUT_WIDTH};
 use super::layout::HtmlLayoutRenderer;
 use super::style::CssStyle;
-use super::svg::escape_xml;
+use super::svg::{escape_xml, snap_paint_coordinate};
 use super::types::{DetailsContext, LayoutContext};
 use taffy::prelude::Display;
 
@@ -11,15 +11,21 @@ mod flow;
 
 impl HtmlLayoutRenderer {
     pub(super) fn render_rule(&mut self, x: f32, y: f32, width: f32, style: &CssStyle) -> f32 {
-        let line_y = y + style.margin_top + RULE_VERTICAL_INSET;
+        let line_y = y + style.margin_top;
         let x = x + style.margin_left;
         let width = (width - style.margin_left - style.margin_right).max(MIN_LAYOUT_WIDTH);
-        self.svg.push_str(&format!(
-            r#"<line x1="{x}" y1="{line_y}" x2="{}" y2="{line_y}" stroke="{}" stroke-width="1"/>"#,
-            x + width,
-            escape_xml(style.border.as_deref().unwrap_or("#c8cdd2"))
-        ));
-        line_y + RULE_VERTICAL_INSET + style.margin_bottom
+        let top = snap_paint_coordinate(line_y);
+        /* WHY: ChromiumのUA既定hrは1px inset borderの上下2pxを占める。 */
+        let height = style.height.unwrap_or(2.0).max(1.0);
+        let edges = [(0.0, "#9a9a9a"), (height - 1.0, "#eeeeee")];
+        for (offset, default_color) in edges.into_iter().take(if height == 1.0 { 1 } else { 2 }) {
+            self.svg.push_str(&format!(
+                r#"<rect x="{x}" y="{}" width="{width}" height="1" fill="{}"/>"#,
+                top + offset,
+                escape_xml(style.border.as_deref().unwrap_or(default_color))
+            ));
+        }
+        line_y + height + style.margin_bottom
     }
 
     pub(super) fn render_list(

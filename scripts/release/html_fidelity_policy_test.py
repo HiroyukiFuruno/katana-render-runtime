@@ -24,6 +24,20 @@ class HtmlPolicyTests(unittest.TestCase):
             value = POLICY.select_html_policy(version, ref)
             self.assertEqual((value["phase"], value["threshold"]), ("final", 99))
 
+    def test_issue138_selects_release95_only_on_its_versioned_release_branch(self) -> None:
+        for ref in ("release/v0.4.26", "refs/heads/release/v0.4.26"):
+            with self.subTest(ref=ref):
+                value = POLICY.select_html_policy("0.4.26", ref)
+                self.assertEqual((value["phase"], value["threshold"]), ("release95", 95))
+                self.assertTrue(value["authorization"].endswith("/issues/138"))
+                self.assertEqual(POLICY.fidelity_recipe_for_phase(value["phase"]), "html-fidelity-release95-check")
+                with self.assertRaisesRegex(ValueError, "version differ"):
+                    POLICY.select_html_policy("0.4.25", ref)
+        for ref in ("refs/tags/v0.4.26", "master", "release/html-fidelity-106", "release/verify", "release/other"):
+            with self.subTest(ref=ref):
+                value = POLICY.select_html_policy("0.4.26", ref)
+                self.assertEqual((value["phase"], value["threshold"], value["authorization"]), ("final", 99, None))
+
     def test_historical_interim90_selection_is_preserved_for_the_published_release(self) -> None:
         for ref in ("release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master", "refs/tags/v0.4.24"):
             value = POLICY.select_html_policy("0.4.24", ref)
@@ -74,13 +88,19 @@ class HtmlPolicyTests(unittest.TestCase):
 
     def test_policy_threshold_version_and_authorization_cannot_be_overridden(self) -> None:
         original = json.loads((POLICY.ROOT / POLICY.POLICY_PATH).read_text())
-        for field, value in (("threshold", 94), ("version", "0.4.26"), ("authorization", "https://example.com/134")):
+        for section, field, value in (
+            ("release95", "threshold", 94),
+            ("release95", "version", "0.4.26"),
+            ("release95", "authorization", "https://example.com/134"),
+            ("release95Continuations", "0.4.26", "https://example.com/138"),
+            ("release95Continuations", "0.4.27", original["release95Continuations"]["0.4.26"]),
+        ):
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 target = root / POLICY.POLICY_PATH
                 target.parent.mkdir(parents=True)
                 mutated = json.loads(json.dumps(original))
-                mutated["release95"][field] = value
+                mutated[section][field] = value
                 target.write_text(json.dumps(mutated))
                 with self.assertRaisesRegex(ValueError, "unauthorized"):
                     POLICY.select_html_policy("9.8.7", "release/html-fidelity-106", root)

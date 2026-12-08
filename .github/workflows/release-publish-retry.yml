@@ -13,6 +13,8 @@ permissions:
   pull-requests: read
 
 env:
+  # Cargo の新配置に容量管理を対応させるまでの互換設定（#148）。
+  __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
 
@@ -42,7 +44,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Verify immutable release source
         env:

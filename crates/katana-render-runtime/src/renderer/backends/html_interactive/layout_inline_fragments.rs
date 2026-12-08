@@ -1,7 +1,25 @@
 use super::super::layout::HtmlLayoutRenderer;
 use super::super::types::{ElementBox, InlineFragment};
+use super::state::InlineFlowState;
 
 impl HtmlLayoutRenderer {
+    pub(super) fn finish_inline_flow_box(
+        &mut self,
+        element_box_index: usize,
+        node_id: u64,
+        insertion: (f32, f32),
+        inline: &mut InlineFlowState,
+    ) {
+        let (insertion_x, insertion_y) = insertion;
+        self.finish_inline_fragment_box(element_box_index, node_id, insertion_x, insertion_y);
+        if !inline.supports_run_alignment()
+            && inline.y == insertion_y
+            && let Some(element_box) = self.element_boxes.get(element_box_index)
+        {
+            inline.cursor_x = inline.cursor_x.max(element_box.x + element_box.width);
+        }
+    }
+
     pub(in crate::renderer::backends::html_interactive) fn finish_inline_fragment_box(
         &mut self,
         index: usize,
@@ -105,5 +123,18 @@ mod tests {
         renderer.record_inline_fragment(1.0, 2.0, 4.0, 0.0);
 
         assert!(renderer.element_boxes[0].inline_fragments.is_empty());
+    }
+
+    #[test]
+    fn record_inline_fragment_ignores_owner_without_an_element_box() {
+        let viewport = HtmlBrowserViewport {
+            width: 320,
+            height: 240,
+            device_scale_factor: 1.0,
+        };
+        let mut renderer = HtmlLayoutRenderer::new(viewport, 0.0, &HashMap::new(), None);
+        renderer.ownership.inline_fragment_owners.push(7);
+        renderer.record_inline_fragment(1.0, 2.0, 4.0, 3.0);
+        assert!(renderer.element_boxes.is_empty());
     }
 }

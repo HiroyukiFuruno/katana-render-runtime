@@ -11,6 +11,7 @@ pub use api::{
     RenderKind, RenderOutput, RenderPolicy, RenderThemeMode, RenderThemeSnapshot, Renderer,
     RendererProfile, RuntimeVersion,
 };
+pub(crate) use backends::StaticHtmlFragmentRenderer;
 pub use backends::{
     DrawioRenderer, HTML_BROWSER_MAX_SOURCE_BYTES, HtmlArtifactError, HtmlArtifactProvenance,
     HtmlArtifactStore, HtmlBrowserError, HtmlBrowserFrame, HtmlBrowserInput, HtmlBrowserNavigation,

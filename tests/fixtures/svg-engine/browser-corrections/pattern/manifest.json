@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "browser_executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "browser_version": "158.0.8127.108",
+  "browser_sha256": "ba5c0957218608175ae9a97f6641b9ba6228cda4c32145e79b07a4a511ba3065",
+  "width": 300,
+  "height": 300,
+  "device_scale_factor": 1,
+  "background": "transparent",
+  "font": "tests/fixtures/svg-engine/upstream/resvg/tests/fonts/NotoSans-Regular.ttf",
+  "font_sha256": "6b04c8dd65af6b73eb4279472ed1580b29102d6496a377340e80a40cdb3b22c9",
+  "font_loading": "base64 embedded; document.fonts.ready awaited",
+  "capture": "SVG element dimensions verified",
+  "cases": [
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/pattern-on-child.svg",
+      "source_sha256": "f30e6c64d8ebffd746db11f37e6c6ca30025de0c28e8d159f6086e2848f7b508",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/pattern-on-child.png",
+      "upstream_sha256": "bb94eefc8342b29843da98ae6e992663b3d4a3794bb48abf6b79ddd047f2f2e2",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/pattern-on-child.png",
+      "browser_sha256": "b290df81844ecfefe987287b54bdcf59de5ab394566b77b3921e3a2afe2c8f52"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/recursive-on-child.svg",
+      "source_sha256": "dd329b77c1f3b4a79b57ed3c2c01cdf99e6422e667918e80fa3ca8faf7dfb602",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/recursive-on-child.png",
+      "upstream_sha256": "d84c6aa9ee402bf2c8c7dbea00127b6801fda17a4f488d3243e9ba04833e24cb",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/recursive-on-child.png",
+      "browser_sha256": "4184da7646d8cc87333425dc79b20a67e7a4d7e5ff84a2bae0d8f71003465868"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/painting/context/with-pattern-and-transform-in-use.svg",
+      "source_sha256": "ad3cb0d204259a56f4855ab0a947b951a6472dd9600c951189d0d4ea92a7e604",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/painting/context/with-pattern-and-transform-in-use.png",
+      "upstream_sha256": "6d358f814a04fe97866350b585d1d8e2d709deafb374db596b738360c16220e5",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/with-pattern-and-transform-in-use.png",
+      "browser_sha256": "a9466e35dabef9c51e3d6fd3955042145816d08698f5fd2fda531cc71ccaf19a"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/invalid-patternUnits-and-patternContentUnits.svg",
+      "source_sha256": "93c879508917b8d317d18e075cebc7cf8c73500d3aa1794f95ec40ecd5f2a828",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/invalid-patternUnits-and-patternContentUnits.png",
+      "upstream_sha256": "80e0498caae5548afd9153606e6f0ff2240eab8b1f794e0c6e4bcb9d5031bc90",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/invalid-patternUnits-and-patternContentUnits.png",
+      "browser_sha256": "8b2a222d66cb339ba1f7a889da9e374b69b6ebf0f73c778a60d2526173650131"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/out-of-order-referencing.svg",
+      "source_sha256": "3fffcde56e858b583a06546a62fb68c4fb0ffcd88c998a0919b697fde25ca6b3",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/out-of-order-referencing.png",
+      "upstream_sha256": "76ec51e1d58a30e1a1a6e7f2da569ba648a969c7c2a5d8404463335a1e45e4ae",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/out-of-order-referencing.png",
+      "browser_sha256": "695d8fe4505b7ebbb3cceb273d066c8cf82c40e473a52fb07a6edd8e2faeea3f"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/painting/context/with-pattern-objectBoundingBox-in-use.svg",
+      "source_sha256": "dca7cb6d9e1d48afbf0febac698f2c3c57769a49a4909e6c383f081fc7cc6b0c",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/painting/context/with-pattern-objectBoundingBox-in-use.png",
+      "upstream_sha256": "4a5881e3a93cbf9a40603630990de91e317183129e81f2ad3d69e544f336ab8d",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/with-pattern-objectBoundingBox-in-use.png",
+      "browser_sha256": "f9b96125ac515844993e9914ba07c70e8587bf136343071f212b30d7f1ef11db"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/self-recursive-on-child.svg",
+      "source_sha256": "f256e6082a26d516b735565a6e3141b28d77a81c5f8c4cb6bf4b38c9f9c64338",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/self-recursive-on-child.png",
+      "upstream_sha256": "ac48d10e2e833e3ebd2a941f8784c6d2bac6eb960d83f3e58e9f71e3b52bde6f",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/self-recursive-on-child.png",
+      "browser_sha256": "10e655ef2a38d083f24095c12ac1ae1b1e553722fe818c9ad01dbd46ef6df932"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/self-recursive.svg",
+      "source_sha256": "6cd3b11970b08e963a5b33761dbb7fb620f1a62dc1e74059649d744666d66825",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/self-recursive.png",
+      "upstream_sha256": "ac48d10e2e833e3ebd2a941f8784c6d2bac6eb960d83f3e58e9f71e3b52bde6f",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/self-recursive.png",
+      "browser_sha256": "10e655ef2a38d083f24095c12ac1ae1b1e553722fe818c9ad01dbd46ef6df932"
+    },
+    {
+      "source": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/text-child.svg",
+      "source_sha256": "30b2b6cecfa3665bd3c8fd947fa31b7a422f6e2666c754da7b2fe72eced234b3",
+      "upstream": "tests/fixtures/svg-engine/upstream/resvg/tests/tests/paint-servers/pattern/text-child.png",
+      "upstream_sha256": "95e81deec8fafbc2b27bed2b6e8cdddbf17352867969c51b125f3518f71518bc",
+      "browser": "tests/fixtures/svg-engine/browser-corrections/pattern/text-child.png",
+      "browser_sha256": "f67851b5425bca17034ee08447393618beab42d3b6e8d6353ed9f487de284c39"
+    }
+  ]
+}

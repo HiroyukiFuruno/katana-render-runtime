@@ -1,6 +1,6 @@
 use super::{
     Error, PixmapExt, apply, apply_morphology, apply_offset, apply_primitives, apply_turbulence,
-    get_input,
+    clear_outside_subregion, get_input, primitive_subregion,
 };
 use crate::svg_engine::usvg::{self, filter};
 
@@ -19,6 +19,30 @@ fn source() -> Result<tiny_skia::Pixmap, String> {
     let [red, green, blue, alpha] = SOURCE_RGBA;
     pixmap.fill(tiny_skia::Color::from_rgba8(red, green, blue, alpha));
     Ok(pixmap)
+}
+
+#[test]
+fn clear_outside_subregion_clears_right_and_bottom_edges() -> Result<(), String> {
+    let canvas_end = CANVAS_SIZE as i32;
+    for (start, end) in [(0, canvas_end), (1, canvas_end - 1), (-1, 1)] {
+        let size = (end - start) as u32;
+        let subregion =
+            tiny_skia::IntRect::from_xywh(start, start, size, size).ok_or("invalid subregion")?;
+        let result = clear_outside_subregion(
+            super::Image::from_image(source()?, usvg::filter::ColorInterpolation::SRGB),
+            subregion,
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        for y in 0..CANVAS_SIZE {
+            for x in 0..CANVAS_SIZE {
+                let pixel = result.pixel(x, y).ok_or("pixel missing")?;
+                let inside =
+                    (start..end).contains(&(x as i32)) && (start..end).contains(&(y as i32));
+                assert_eq!(pixel.alpha() != 0, inside, "unexpected pixel at ({x}, {y})");
+            }
+        }
+    }
+    Ok(())
 }
 
 fn empty_filter() -> Result<filter::Filter, String> {
@@ -73,6 +97,26 @@ fn missing_reference_clones_source_graphic() -> Result<(), String> {
     assert_eq!(image.image.data(), original.as_slice());
     assert_eq!(image.region, region);
     assert_eq!(image.color_space, filter::ColorInterpolation::SRGB);
+    Ok(())
+}
+
+#[test]
+fn offset_subregion_without_matching_result_keeps_primitive_bounds() -> Result<(), String> {
+    let rect = usvg::NonZeroRect::from_xywh(0.0, 0.0, CANVAS_SIZE as f32, CANVAS_SIZE as f32)
+        .ok_or("invalid primitive rectangle")?;
+    let primitive = filter::Primitive {
+        rect,
+        color_interpolation: filter::ColorInterpolation::SRGB,
+        result: "offset".to_owned(),
+        kind: filter::Kind::Offset(filter::Offset {
+            input: filter::Input::Reference("missing".to_owned()),
+            dx: 0.0,
+            dy: 0.0,
+        }),
+    };
+    let actual = primitive_subregion(&primitive, usvg::Transform::identity(), &[])
+        .map_err(|error| format!("{error:?}"))?;
+    assert_eq!(actual, region()?);
     Ok(())
 }
 

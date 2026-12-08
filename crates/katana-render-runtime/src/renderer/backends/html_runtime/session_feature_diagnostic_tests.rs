@@ -44,10 +44,8 @@ impl StaticHtmlRuntimeSession {
     fn observation_context(
         &mut self,
     ) -> Result<(&mut v8::OwnedIsolate, &v8::Global<v8::Context>), String> {
-        if let (Some(document), Some(observer)) =
-            (&self.scriptless_document, &mut self.scriptless_observer)
-        {
-            return observer.prepare(document);
+        if let Some(state) = &mut self.scriptless {
+            return state.observer.prepare(&state.document);
         }
         let isolate = self.isolate.as_mut().ok_or("missing runtime isolate")?;
         let context = self.context.as_ref().ok_or("missing runtime context")?;

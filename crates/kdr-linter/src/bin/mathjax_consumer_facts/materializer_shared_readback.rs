@@ -37,8 +37,7 @@ fn project_readback(block: &Block, expected: Expr) -> Result<(), String> {
         return Err("default-materializer:helper-callback-error".into());
     }
     *read.arms[0].body = expected;
-    *read.arms[2].body = syn::parse_str("Err(runtime_asset_error(error))")
-        .map_err(|_| "default-materializer:helper-template")?;
+    *read.arms[2].body = syn::parse_quote!(Err(runtime_asset_error(error)));
     super::same_bytes_body(&projected)
 }
 

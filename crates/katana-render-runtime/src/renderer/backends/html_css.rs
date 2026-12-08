@@ -123,6 +123,21 @@ mod tests {
     use super::super::html_css_cascade::resolve_css_variables;
     use super::super::html_document::{HtmlDocument, HtmlDocumentNode};
     use super::{CssPseudoElement, CssPseudoRequest, HtmlAttributes, StaticCss};
+
+    #[test]
+    fn invalid_svg_variable_declaration_does_not_publish_empty_style() {
+        use crate::renderer::backends::html_css_rule::CssRuleMatchState;
+        let document = HtmlDocument::parse("<svg><rect id='target'/></svg>");
+        let css = StaticCss::from_document(&document.document);
+        let attributes = vec![
+            ("id".to_owned(), "target".to_owned()),
+            ("style".to_owned(), "fill: var(--missing)".to_owned()),
+        ];
+        let state = CssRuleMatchState::element_with_type("rect", &attributes, &[], 1, 1, 1, false);
+        let (computed, overrides) = css.apply_with_svg_variable_overrides(state);
+        assert_eq!(computed, vec![("id".to_owned(), "target".to_owned())]);
+        assert!(overrides.is_empty());
+    }
     use std::collections::{HashMap, HashSet};
 
     #[test]

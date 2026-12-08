@@ -1,7 +1,8 @@
 use super::diagram_bridge_registration::install_callback;
 use super::diagram_font_bridge::{font_measure_number, font_measure_request_with_size_policy};
 use super::{
-    DiagramTryCatchScope, completed_bridge_object, set_bridge_number_property, throw_bridge_error,
+    DiagramTryCatchScope, return_completed_bridge_object, set_bridge_number_property,
+    throw_bridge_error,
 };
 
 #[path = "diagram_svg_fragment_font_bridge.rs"]
@@ -51,9 +52,7 @@ fn svg_font_measure_callback(
     };
     let object = v8::Object::new(scope);
     let written = set_svg_metric_properties(scope, object, metrics);
-    if let Some(object) = completed_bridge_object(scope, object, written) {
-        return_value.set(object.into());
-    }
+    return_completed_bridge_object(scope, &mut return_value, object, written);
 }
 
 fn svg_font_x_height_callback(

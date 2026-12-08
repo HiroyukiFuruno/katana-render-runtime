@@ -385,6 +385,8 @@ function writeRuntimeAssetUnitFixtures(root: string): void {
     "scripts/quality/duplication-check.ts",
     "scripts/quality/duplication-schema.ts",
     "scripts/quality/owned-source-inventory.ts",
+    "scripts/drawio/resource-common.ts",
+    "scripts/drawio/resource-image-validation.ts",
   ]);
   for (const name of actualRuntimeAssetUnitPaths())
     write(
@@ -1283,23 +1285,23 @@ test.each([
   ["runner", `just ${playwrightMacosRecipe}`, "just browser-contract-test"],
   [
     "Windows just availability",
-    "      - name: Install just\n        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
-    "      - name: Install just\n        if: matrix.os != 'windows-latest'\n        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
+    "      - name: Install just\n        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
+    "      - name: Install just\n        if: matrix.os != 'windows-latest'\n        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
   ],
   [
     "unreviewed just SHA",
-    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
-    "uses: taiki-e/install-action@0000000000000000000000000000000000000000 # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@0000000000000000000000000000000000000000 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome",
   ],
   [
     "unpinned just action",
-    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
-    "uses: taiki-e/install-action@just # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@just # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome",
   ],
   [
     "missing just tool",
-    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n        with:\n          tool: just\n\n      - name: Install Chrome",
-    "uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome",
+    "uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n\n      - name: Install Chrome",
   ],
   [
     "missing Chrome install",
@@ -1500,7 +1502,7 @@ test("fixture sources stay classified when its shell registration is unsupported
   expect(report.languageCounts).toEqual({
     rust: 2,
     typescript:
-      14 +
+      16 +
       playwrightUnitPaths.length +
       3 +
       runtimeUnitPaths.filter((name) => name.endsWith(".ts")).length +
@@ -1550,7 +1552,10 @@ test("generated Rust outputs are separately fingerprinted without claiming byte 
   const before = inspectOwnedValidationContract(root);
   expect(before.issues).toEqual([]);
   expect(before.verifiedAssets).toBe(2);
-  expect(before.generatedRustAssets.paths).toHaveLength(3);
+  expect(before.generatedRustAssets.paths).toHaveLength(4);
+  expect(before.generatedRustAssets.paths).toContain(
+    "crates/katana-render-runtime-assets/src/drawio_arista_resources_index.rs",
+  );
   expect(before.generatedRustAssets.inputCount).toBe(3);
   expect(before.generatedRustAssets.inputDigest).toMatch(/^[a-f0-9]{64}$/);
   expect(before.generatedRustAssets.byteVerification).toBe("not-executed");
@@ -3391,6 +3396,19 @@ test("KRR keeps the temporary rusty_v8 Rust sources in the validation inventory"
   expect(unbound).not.toContain(binding);
   expect(unbound).toContain(other);
   expect(report.languageCounts.rust).toBe(rustCount + 2);
+});
+test("KRR-authored SVG sampling stays owned while transplanted sources stay verified", () => {
+  const root = fixture();
+  const rustCount = inspectOwnedValidationContract(root).languageCounts.rust;
+  const vendor = "crates/katana-render-runtime/vendor/svg-engine";
+  fs.mkdirSync(path.dirname(path.join(root, vendor)), { recursive: true });
+  fs.cpSync(path.join(import.meta.dir, "../..", vendor), path.join(root, vendor), {
+    recursive: true,
+  });
+  track(root);
+  const report = inspectOwnedValidationContract(root);
+  expect(report.languageCounts.rust).toBe(rustCount + 1);
+  expect(report.issues.some((issue) => issue.code === "svg-engine-provenance-invalid")).toBe(false);
 });
 test.each(["unbound", "valid", "tampered"] as const)(
   "generated/vendor owned code is %s",

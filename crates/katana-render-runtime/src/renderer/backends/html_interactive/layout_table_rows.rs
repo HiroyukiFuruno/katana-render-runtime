@@ -2,6 +2,8 @@ use super::content::MeasuredTableRow;
 use super::geometry::{TableRowLayout, row_bottom_border, table_row_cell_layout};
 use super::table_border_spacing;
 use super::{CssStyle, HtmlLayoutRenderer, TableCell, TableGrid};
+#[path = "layout_table_row_height_distribution.rs"]
+mod row_height_distribution;
 
 struct TablePaintContext<'a> {
     column_widths: &'a [f32],
@@ -115,6 +117,8 @@ fn table_row_heights(measured_rows: &[MeasuredTableRow<'_>], style: &CssStyle) -
             extend_rowspan_height(&mut heights, cell, style);
         }
     }
+    let proportional = row_height_distribution::all_rows_unconstrained(measured_rows, style);
+    row_height_distribution::distribute_explicit_table_height(&mut heights, style, proportional);
     heights
 }
 

@@ -10,10 +10,13 @@ export interface DrawioSvgCaptureInput {
   outputDir: string;
 }
 
+export const DRAWIO_COMPARISON_FRAME = { padding: 12, background: "#1e1e1e" } as const;
+
 export function drawioCaptureHtml(): string {
+  const { padding, background } = DRAWIO_COMPARISON_FRAME;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-html,body{margin:0;background:#1e1e1e;color:#e0e0e0;color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-#capture{display:block;overflow:hidden;padding:12px;box-sizing:border-box;background:#1e1e1e}
+html,body{margin:0;background:${background};color:#e0e0e0;color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#capture{display:block;overflow:hidden;padding:${padding}px;box-sizing:border-box;background:${background}}
 #diagram{display:block}
 #diagram svg{display:block}
 </style></head><body><div id="capture"><div id="diagram"></div></div></body></html>`;
@@ -74,13 +77,18 @@ export async function captureDrawioSvg(page: PageHandle, input: DrawioSvgCapture
 function waitForSvgImages(page: PageHandle): Promise<void> {
   return page.evaluate(() =>
     Promise.all(
-      Array.from(document.querySelectorAll("#diagram image")).map(
-        (element) =>
-          new Promise<void>((resolve) => {
-            const href = element.getAttribute("href") ?? element.getAttribute("xlink:href") ?? "";
+      Array.from(document.querySelectorAll("#diagram image, #diagram foreignObject img")).map(
+        (element, index) =>
+          new Promise<void>((resolve, reject) => {
+            const href =
+              element.getAttribute("href") ??
+              element.getAttribute("xlink:href") ??
+              element.getAttribute("src") ??
+              "";
             const image = new Image();
             image.onload = () => resolve();
-            image.onerror = () => resolve();
+            image.onerror = () =>
+              reject(new Error(`Official Draw.io image ${index + 1} failed to load`));
             image.src = href;
           }),
       ),
@@ -89,7 +97,7 @@ function waitForSvgImages(page: PageHandle): Promise<void> {
 }
 
 function sizeCaptureToSvg(page: PageHandle): Promise<void> {
-  return page.evaluate(() => {
+  return page.evaluate((padding) => {
     const svg = document.querySelector("#diagram svg") as SVGSVGElement;
     const box = svg.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) {
@@ -98,9 +106,9 @@ function sizeCaptureToSvg(page: PageHandle): Promise<void> {
     const width = Math.ceil(box.width);
     const height = Math.ceil(box.height);
     const capture = document.getElementById("capture") as HTMLElement;
-    capture.style.width = `${width + 24}px`;
-    capture.style.height = `${height + 24}px`;
-  });
+    capture.style.width = `${width + padding * 2}px`;
+    capture.style.height = `${height + padding * 2}px`;
+  }, DRAWIO_COMPARISON_FRAME.padding);
 }
 
 function svgAttributeSnapshot(page: PageHandle): Promise<string> {

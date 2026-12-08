@@ -1,5 +1,7 @@
-use objc2_core_foundation::{CFRetained, CFType, CFURL};
-use objc2_core_text::{CTFont, CTFontTableOptions, kCTFontTableName, kCTFontURLAttribute};
+use crate::markdown::svg_rasterize::coretext_descriptor::descriptor_path;
+#[cfg(test)]
+use crate::markdown::svg_rasterize::coretext_descriptor::file_path_from_url_attribute;
+use objc2_core_text::{CTFont, CTFontTableOptions, kCTFontTableName};
 use resvg::usvg::fontdb::{Database, ID, Source};
 use rustybuzz::ttf_parser::{self, name_id};
 use std::{io::Read, path::PathBuf};
@@ -92,13 +94,8 @@ fn same_file(font: &CTFont, path: &std::path::Path) -> bool {
 
 fn canonical_file_path(font: &CTFont) -> Option<PathBuf> {
     let descriptor = unsafe { font.font_descriptor() };
-    let attribute = unsafe { descriptor.attribute(kCTFontURLAttribute) };
-    let path = file_path_from_url_attribute(attribute)?;
+    let path = descriptor_path(&descriptor)?;
     std::fs::canonicalize(path).ok()
-}
-
-fn file_path_from_url_attribute(attribute: Option<CFRetained<CFType>>) -> Option<PathBuf> {
-    attribute?.downcast::<CFURL>().ok()?.to_file_path()
 }
 
 fn read_font_bytes(path: &std::path::Path) -> Option<Vec<u8>> {

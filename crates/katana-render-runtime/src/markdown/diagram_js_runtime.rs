@@ -5,6 +5,8 @@ use crate::v8_script::ScriptCompiler;
 
 #[path = "diagram_bridge_registration.rs"]
 mod diagram_bridge_registration;
+#[path = "diagram_color_bridge.rs"]
+mod diagram_color_bridge;
 #[path = "diagram_font_bridge.rs"]
 mod diagram_font_bridge;
 #[path = "diagram_geometry_bridge.rs"]
@@ -19,25 +21,23 @@ type DiagramTryCatchScope<'pin, 'scope, 'object, 'isolate> =
     v8::PinnedRef<'pin, v8::TryCatch<'scope, 'object, v8::HandleScope<'isolate>>>;
 
 fn throw_bridge_error(scope: &mut v8::PinScope, message: &str) {
-    if let Some(message) = v8::String::new(scope, message) {
+    let message = v8::String::new(scope, message);
+    throw_bridge_error_with_message(scope, message);
+}
+
+fn throw_bridge_error_with_message<'scope>(
+    scope: &mut v8::PinScope<'scope, '_>,
+    message: Option<v8::Local<'scope, v8::String>>,
+) {
+    if let Some(message) = message {
         let error = v8::Exception::error(scope, message);
         scope.throw_exception(error);
     }
 }
 
-fn completed_bridge_object<'scope>(
-    scope: &mut v8::PinScope<'scope, '_>,
-    object: v8::Local<'scope, v8::Object>,
-    written: Result<(), &'static str>,
-) -> Option<v8::Local<'scope, v8::Object>> {
-    match written {
-        Ok(()) => Some(object),
-        Err(message) => {
-            throw_bridge_error(scope, message);
-            None
-        }
-    }
-}
+#[path = "diagram_bridge_result.rs"]
+mod diagram_bridge_result;
+use diagram_bridge_result::return_completed_bridge_object;
 
 fn set_bridge_number_property(
     scope: &mut v8::PinScope,
@@ -81,17 +81,17 @@ pub(crate) struct DiagramV8Runtime;
 
 impl DiagramV8Runtime {
     #[cfg(test)]
-    pub(crate) fn with_empty_try_catch(
+    pub(crate) fn with_empty_try_catch<R>(
         assert_empty: impl for<'pin, 'scope, 'object, 'isolate> FnOnce(
             &mut DiagramTryCatchScope<'pin, 'scope, 'object, 'isolate>,
-        ),
-    ) {
+        ) -> R,
+    ) -> R {
         let mut isolate = v8::Isolate::new(Default::default());
         v8::scope!(let handle_scope, &mut isolate);
         let context = v8::Context::new(handle_scope, Default::default());
         let context_scope = &mut v8::ContextScope::new(handle_scope, context);
         v8::tc_scope!(let scope, &mut **context_scope);
-        assert_empty(scope);
+        assert_empty(scope)
     }
 
     pub(crate) fn render(scripts: &[DiagramRuntimeScript<'_>]) -> Result<String, String> {

@@ -435,6 +435,7 @@ fn png_glyph_image(image: &BitmapGlyph<'_>, data: &[u8]) -> Option<Image> {
         visible: true,
         size,
         rendering_mode: ImageRendering::OptimizeQuality,
+        is_bitmap_glyph: true,
         kind: ImageKind::PNG(Arc::new(data.to_vec())),
         abs_transform: Transform::default(),
         abs_bounding_box: size.to_non_zero_rect(0.0, 0.0),
@@ -491,12 +492,21 @@ fn colr_glyph(
     let mut svg = colr_svg_writer();
     let mut path_buf = String::with_capacity(256);
     svg.start_element("g");
-    let mut painter =
-        new_glyph_painter(font, LocationRef::from(&location), &mut svg, &mut path_buf);
-    font.color_glyphs()
-        .get(glyph_id.into())?
-        .paint(&location, &mut painter)
-        .ok()?;
+    let paint_result = {
+        let mut painter =
+            new_glyph_painter(font, LocationRef::from(&location), &mut svg, &mut path_buf);
+        font.color_glyphs()
+            .get(glyph_id.into())?
+            .paint(&location, &mut painter)
+    };
+    finish_colr_glyph(svg, paint_result)
+}
+
+fn finish_colr_glyph(
+    mut svg: XmlWriter,
+    paint_result: Result<(), skrifa::color::PaintError>,
+) -> Option<Tree> {
+    paint_result.ok()?;
     svg.end_element();
     Tree::from_data(svg.end_document().as_bytes(), &Options::default()).ok()
 }

@@ -6,12 +6,28 @@ const KATANA_DRAWIO_SOURCE_TOP_PADDING_LIMIT = 12;
 const KATANA_DRAWIO_PAINT_EDGE_TOLERANCE = 2;
 
 function katanaRemoveOversizedDrawioLabelBackgrounds(svg) {
+  const sourceGeometry = new Map(
+    katanaDrawioAllSourceGeometryEntries().map((entry) => [entry.id, entry]),
+  );
   Array.from(svg.querySelectorAll("rect"))
-    .filter(katanaIsDrawioTextLabelBackground)
+    .filter((rect) => !katanaDrawioIsSourceShapeRect(rect, sourceGeometry))
+    .filter(
+      (rect) =>
+        katanaIsDrawioTextLabelBackground(rect) || katanaIsDrawioPageSizedLabelBackground(rect),
+    )
     .forEach(katanaRemoveDrawioNode);
-  Array.from(svg.querySelectorAll("rect"))
-    .filter(katanaIsDrawioPageSizedLabelBackground)
-    .forEach(katanaRemoveDrawioNode);
+}
+
+function katanaDrawioIsSourceShapeRect(rect, sourceGeometry) {
+  const entry = sourceGeometry.get(katanaDrawioElementCellId(rect));
+  const width = Number(rect.getAttribute("width"));
+  const height = Number(rect.getAttribute("height"));
+  return Boolean(
+    entry?.vertex &&
+      !entry.edge &&
+      Math.abs(entry.width - width) < 0.01 &&
+      Math.abs(entry.height - height) < 0.01,
+  );
 }
 
 function katanaRemoveDrawioNode(node) {
@@ -278,9 +294,6 @@ function katanaDrawioMeasuredContentBox(svg) {
 
 function katanaDrawioPreferredContentBox(svg) {
   const sourceBox = katanaDrawioSourceBoxWithLeftLabelPadding(katanaDrawioPreferredSourceBox(svg));
-  if (katanaDrawioIsKanbanExamplesSource()) {
-    return sourceBox ?? katanaDrawioContentBox(svg);
-  }
   const contentBox = katanaDrawioContentBox(svg);
   if (
     katanaDrawioSourceDisablesPageBounds() &&
@@ -339,24 +352,12 @@ function katanaDrawioCanUseSourceContentBox(box) {
 }
 
 function katanaDrawioShouldMeasureRenderedContent(svg) {
-  if (katanaDrawioIsKanbanExamplesSource()) {
-    return false;
-  }
   return [
     katanaDrawioRequestSource().includes("mxgraph.aws3d."),
     katanaDrawioIsAwsSaasSource(),
     katanaDrawioRequestSource().includes("mxgraph.aws"),
     katanaDrawioNeedsMeasuredContentBox(svg),
   ].some(Boolean);
-}
-
-function katanaDrawioIsKanbanExamplesSource() {
-  const source = katanaDrawioRequestSource();
-  return [
-    source.includes("shape=partialRectangle"),
-    source.includes("shape=mxgraph.ios.iPin"),
-    source.includes("shape=table"),
-  ].every(Boolean);
 }
 
 function katanaDrawioNeedsMeasuredContentBox(svg) {

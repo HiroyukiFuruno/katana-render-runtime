@@ -2,7 +2,7 @@ use super::super::super::super::html_document::HtmlDocumentNode;
 use super::super::super::constants::MIN_LAYOUT_WIDTH;
 use super::super::super::layout::HtmlLayoutRenderer;
 use super::super::super::layout_flow_measure::{assign_leaf_height, item_style};
-use super::super::super::style::CssStyle;
+use super::super::super::style::{BOX_EDGE_COUNT, CssStyle};
 use super::super::super::types::LayoutContext;
 use super::super::compute::{flow_stretch_heights, layout_error};
 use taffy::prelude::TaffyTree;
@@ -78,11 +78,9 @@ impl HtmlLayoutRenderer {
             .iter()
             .zip(items)
             .map(|(&node, item)| {
-                let (width, item_layout) = flow_measurement_layout(tree, node, layout);
+                let (width, item_layout, padding) = flow_measurement_layout(tree, node, layout);
                 let mut css_style = item_style(item, layout.style, layout.width, items.len());
-                if let Some(padding) = item_layout.resolved_padding {
-                    css_style.apply_resolved_padding(padding);
-                }
+                css_style.apply_resolved_padding(padding);
                 self.measure_flow_item_height(item, width, item_layout, &css_style, list_mode)
                     .map(|height| (node, css_style, height))
             })
@@ -94,7 +92,7 @@ fn flow_measurement_layout<'a>(
     tree: &TaffyTree<()>,
     node: taffy::tree::NodeId,
     layout: LayoutContext<'a>,
-) -> (f32, LayoutContext<'a>) {
+) -> (f32, LayoutContext<'a>, [f32; BOX_EDGE_COUNT]) {
     let node_layout = tree.unrounded_layout(node);
     let padding = [
         node_layout.padding.top,
@@ -105,5 +103,6 @@ fn flow_measurement_layout<'a>(
     (
         node_layout.size.width.max(MIN_LAYOUT_WIDTH),
         layout.with_resolved_padding(padding),
+        padding,
     )
 }

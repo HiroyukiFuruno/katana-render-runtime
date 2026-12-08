@@ -42,9 +42,17 @@ pub fn fill_path(
         crate::svg_engine::usvg::FillRule::EvenOdd => tiny_skia::FillRule::EvenOdd,
     };
 
-    with_path_paint(fill.paint(), || fill.opacity(), blend_mode, ctx, transform, path, |paint| {
-        pixmap.fill_path(path.data(), paint, rule, transform, None);
-    })
+    with_path_paint(
+        fill.paint(),
+        || fill.opacity(),
+        blend_mode,
+        ctx,
+        transform,
+        path,
+        |paint| {
+            pixmap.fill_path(path.data(), paint, rule, transform, None);
+        },
+    )
 }
 
 fn stroke_path(
@@ -55,9 +63,17 @@ fn stroke_path(
     pixmap: &mut tiny_skia::PixmapMut,
 ) -> Option<()> {
     let stroke = path.stroke()?;
-    with_path_paint(stroke.paint(), || stroke.opacity(), blend_mode, ctx, transform, path, |paint| {
-        pixmap.stroke_path(path.data(), paint, &stroke.to_tiny_skia(), transform, None);
-    })
+    with_path_paint(
+        stroke.paint(),
+        || stroke.opacity(),
+        blend_mode,
+        ctx,
+        transform,
+        path,
+        |paint| {
+            pixmap.stroke_path(path.data(), paint, &stroke.to_tiny_skia(), transform, None);
+        },
+    )
 }
 
 fn with_path_paint(
@@ -185,15 +201,22 @@ fn render_pattern_pixmap(
         (rect.width() * sx).round() as u32,
         (rect.height() * sy).round() as u32,
     )?;
+    let raster_sx = img_size.width() as f32 / rect.width();
+    let raster_sy = img_size.height() as f32 / rect.height();
     let mut pixmap = tiny_skia::Pixmap::new(img_size.width(), img_size.height())?;
 
-    let transform = tiny_skia::Transform::from_scale(sx, sy);
-    crate::svg_engine::resvg::render::render_nodes(pattern.root(), ctx, transform, &mut pixmap.as_mut());
+    let transform = tiny_skia::Transform::from_scale(raster_sx, raster_sy);
+    crate::svg_engine::resvg::render::render_nodes(
+        pattern.root(),
+        ctx,
+        transform,
+        &mut pixmap.as_mut(),
+    );
 
     let mut ts = tiny_skia::Transform::default();
     ts = ts.pre_concat(pattern.transform());
     ts = ts.pre_translate(rect.x(), rect.y());
-    ts = ts.pre_scale(1.0 / sx, 1.0 / sy);
+    ts = ts.pre_scale(1.0 / raster_sx, 1.0 / raster_sy);
 
     Some((pixmap, ts))
 }

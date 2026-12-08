@@ -52,6 +52,13 @@ pub(crate) enum DiagramAction {
         #[command(flatten)]
         source_options: DiagramSourceOptions,
     },
+    #[command(hide = true)]
+    Rasterize {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
     ReferenceUpdate {
         #[arg(long)]
         fixtures: PathBuf,
@@ -135,6 +142,26 @@ mod tests {
             cli.command,
             Commands::Drawio {
                 action: DiagramAction::Compare { .. }
+            }
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn parses_hidden_drawio_rasterize_command() -> Result<(), Box<dyn std::error::Error>> {
+        let cli = Cli::try_parse_from([
+            "krr",
+            "drawio",
+            "rasterize",
+            "--input",
+            "input.svg",
+            "--output",
+            "output.png",
+        ])?;
+        assert!(matches!(
+            cli.command,
+            Commands::Drawio {
+                action: DiagramAction::Rasterize { .. }
             }
         ));
         Ok(())

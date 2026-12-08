@@ -5,6 +5,8 @@ use super::layout_vertical_columns::{ColumnItem, VerticalColumns};
 use super::style::{CssStyle, CssTextOrientation, CssWhiteSpace};
 use super::text_metrics::text_width;
 use std::rc::Rc;
+#[path = "layout_vertical_inline_children.rs"]
+mod children;
 #[path = "layout_vertical_orientation.rs"]
 mod orientation;
 #[path = "layout_vertical_inline_paint.rs"]
@@ -29,6 +31,7 @@ pub(super) struct VerticalInlinePlan {
     columns: VerticalColumns,
     events: Vec<InlineEvent>,
     pending_space: Option<Rc<CssStyle>>,
+    previous_block_end_margin: Option<f32>,
     inline_end: f32,
     inline_limit: f32,
 }
@@ -36,9 +39,10 @@ pub(super) struct VerticalInlinePlan {
 impl VerticalInlinePlan {
     pub(super) fn new(nodes: &[HtmlDocumentNode], style: &CssStyle, limit: f32) -> Self {
         let mut plan = Self {
-            columns: VerticalColumns::new(limit),
+            columns: VerticalColumns::new(),
             events: Vec::new(),
             pending_space: None,
+            previous_block_end_margin: None,
             inline_end: 0.0,
             inline_limit: limit,
         };
@@ -62,21 +66,14 @@ impl VerticalInlinePlan {
                     self.columns.finish_column(inherited.line_height);
                     self.inline_end = 0.0;
                     self.pending_space = None;
+                    self.previous_block_end_margin = None;
                 }
                 HtmlDocumentNode::Element {
                     node_id,
                     tag,
                     attributes,
                     children,
-                } => {
-                    let mut style = CssStyle::from_element(tag, attributes, inherited);
-                    if style.display != taffy::style::Display::None {
-                        style.resolve_text_line_height(children);
-                        self.events.push(InlineEvent::Enter(*node_id));
-                        self.add_nodes(children, &Rc::new(style));
-                        self.events.push(InlineEvent::Leave(*node_id));
-                    }
-                }
+                } => self.add_element(*node_id, tag, attributes, children, inherited),
             }
         }
     }
@@ -90,6 +87,7 @@ impl VerticalInlinePlan {
         if text.is_empty() {
             return;
         }
+        self.previous_block_end_margin = None;
         let mut start = 0;
         for end in css_auto_linebreak_ends(&text) {
             self.add_text_segment(&text[start..end], style);
@@ -148,7 +146,7 @@ impl VerticalInlinePlan {
             && self.inline_end > 0.0
             && self.inline_end + total > self.inline_limit;
         if wraps {
-            self.columns.wrap_before(total);
+            self.columns.finish_column(0.0);
             self.inline_end = 0.0;
         } else if let Some(space_style) = pending {
             self.columns.place(space_advance, space_style.line_height);
@@ -171,3 +169,7 @@ impl VerticalInlinePlan {
 fn space_is_sideways(style: &CssStyle) -> bool {
     oriented_runs(" ", style.text_flow.orientation)[0].1
 }
+
+#[cfg(test)]
+#[path = "layout_vertical_inline_coverage_tests.rs"]
+mod coverage_tests;

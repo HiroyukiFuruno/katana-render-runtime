@@ -6,6 +6,8 @@ use skrifa::{MetadataProvider, prelude::Size};
 use std::{collections::HashSet, path::Path};
 type ProbeResult<T> = Result<T, Box<dyn std::error::Error>>;
 const FAMILY: &str = "Recursive Variable, arial, sans-serif";
+#[path = "svg_rasterize_text_bbox_probe_contract_tests.rs"]
+mod contract_tests;
 #[path = "svg_rasterize_text_recursive_probe.rs"]
 mod recursive_probe;
 #[test]
@@ -19,14 +21,19 @@ fn records_library_bbox_for_live_font_declaration() -> ProbeResult<()> {
         ("Animal", 700),
         ("+int age", 400),
     ];
+    record_probe_rows(&cases, Path::new(&output))
+}
+
+fn record_probe_rows(cases: &[(&str, u16)], output: &Path) -> ProbeResult<()> {
     let rows = cases
-        .into_iter()
+        .iter()
+        .copied()
         .map(|(text, weight)| observe(text, weight))
         .collect::<ProbeResult<Vec<_>>>()?;
     let record = json!({"schema": "usvg-text-bbox-probe-r1", "rows": rows,
         "coordinate_domain": "identity local SVG user units; not Live client pixels",
         "actual_live_font_proven": false, "score_accepted": false});
-    write_fresh(Path::new(&output), &serde_json::to_vec_pretty(&record)?)?;
+    write_fresh(output, &serde_json::to_vec_pretty(&record)?)?;
     Ok(())
 }
 
