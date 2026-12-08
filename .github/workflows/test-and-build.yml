@@ -2642,7 +2642,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ec666bca4f416dd4f662582651309677b05b98e8
+          ref: 994cd13ca798cce972f6c45884d7cf871f1c0ff0
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
@@ -2654,15 +2654,23 @@ jobs:
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
         with:
           tool: cargo-nextest@0.9.148
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
+        with:
+          tool: just
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: ci-v2-ubuntu-latest-stable-default
       - name: Confirm fixed candidate and run capacity and coverage contracts
         run: |
-          test "$(git rev-parse HEAD)" = "ec666bca4f416dd4f662582651309677b05b98e8"
+          test "$(git rev-parse HEAD)" = "994cd13ca798cce972f6c45884d7cf871f1c0ff0"
           cargo --version
           cargo llvm-cov --version
           for suite in active_profile build_profile split_build; do
             python3 -m unittest discover -s scripts/build -p "cargo_capacity_guard_${suite}_test.py"
           done
           python3 -m unittest discover -s scripts/release -p native_nextest_retry_library_contract_test.py
+      - name: Run only the Draw.io export-bound regression cases
+        run: just --command cargo test -p katana-render-runtime --test drawio_katana_transfer --all-features --locked packaged_drawio_keeps_complete_export_bounds -- --nocapture --test-threads=1
   verify-windows-regressions:
     name: Windows targeted render regressions
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && inputs.verify_filter != 'linux'
@@ -2677,7 +2685,7 @@ jobs:
           git config --global core.eol lf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 450e08e3e30679c0b155cd696471d502cd02cb68
+          ref: 994cd13ca798cce972f6c45884d7cf871f1c0ff0
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
@@ -2696,41 +2704,16 @@ jobs:
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
         with:
           tool: just
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: "1.4.5"
-      - name: Install comparison dependencies
-        shell: pwsh
-        run: |
-          bun install --frozen-lockfile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bunx playwright install chromium
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Rebuild V8 static archive on Windows
         shell: pwsh
         run: |
-          if ((git rev-parse HEAD) -ne "450e08e3e30679c0b155cd696471d502cd02cb68") { throw "Wrong source commit" }
+          if ((git rev-parse HEAD) -ne "994cd13ca798cce972f6c45884d7cf871f1c0ff0") { throw "Wrong source commit" }
           cargo clean -p katana-render-runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build -p katana-render-runtime-cli --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Reproduce the use-case origin regression
-        continue-on-error: true
+      - name: Run only the Draw.io export-bound regression cases
         shell: pwsh
         run: |
-          just --command cargo nextest run --workspace --all-targets --all-features --locked --no-fail-fast --retries 0 --user-config-file scripts/release/nextest-local-user.toml --test-threads 1 -E 'test(~packaged_drawio_keeps_complete_export_bounds::case_5_use_case_origin)'
+          just --command cargo test -p katana-render-runtime --test drawio_katana_transfer --all-features --locked packaged_drawio_keeps_complete_export_bounds -- --nocapture --test-threads=1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Compare the single case against independent Chrome
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path tmp/verify-use-case-input | Out-Null
-          Copy-Item tests/fixtures/drawio/official/examples/uml-use-case-example.drawio tmp/verify-use-case-input/
-          just drawio-compare-prebuilt tmp/verify-use-case-input 99 tmp/verify-use-case-output
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Preserve the diagnostic comparison
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: drawio-windows-use-case-origin
-          path: tmp/verify-use-case-output
-          if-no-files-found: error
