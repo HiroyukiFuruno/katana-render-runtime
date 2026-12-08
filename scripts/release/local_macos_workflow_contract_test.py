@@ -517,6 +517,15 @@ class LocalMacOSWorkflowContractTest(unittest.TestCase):
         self.assertEqual(install["run"], "brew install imagemagick")
         self.assertNotIn("continue-on-error", install)
 
+    def test_linux_runtime_asset_lane_installs_pinned_cargo_shear(self) -> None:
+        name = "Install cargo-shear for Linux runtime asset validation"
+        names = [step.get("name", "") for step in self.steps]
+        self.assertLess(names.index(name), names.index("Run runtime asset script tests"))
+        self.assertEqual(self.steps[names.index(name)]["if"], "matrix.os == 'ubuntu-latest'")
+        section = self.workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("tool: cargo-shear@1.14.1", section)
+        self.assertIn("fallback: none", section)
+
     def test_browser_tests_install_both_required_browser_channels(self) -> None:
         names = [step.get("name", "") for step in self.steps]
         for name, browser_test, command in (

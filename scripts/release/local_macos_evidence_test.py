@@ -505,6 +505,8 @@ class LocalMacosEvidenceTest(unittest.TestCase):
         self.assertTrue(EVIDENCE.workflow_scope_supported())
         self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
                             "2a66ca31212293ce045597858b053160f4721c12cab35a7afc970c919275c729")
+        self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
+                            "91de47a9d53c30419203891af107595e0a0551d86804e586002fd7023a88eac2")
 
     def test_nextest_binding_is_required_and_official(self) -> None:
         payload = json.loads(comment_body(valid_comment()).split("\n", 1)[1])
