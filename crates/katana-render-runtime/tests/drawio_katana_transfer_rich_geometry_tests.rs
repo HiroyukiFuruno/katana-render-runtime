@@ -29,27 +29,34 @@ fn packaged_drawio_preserves_rich_title_and_multiline_label_geometry() -> TestRe
 #[rstest::rstest]
 #[case::rich_inline_fallback(
     include_str!("../../../tests/fixtures/drawio/official/blog/concept-maps.drawio"),
-    (924, 638)
+    (924, 638),
+    0
 )]
 #[case::disabled_page_infographic(
     include_str!("../../../tests/fixtures/drawio/official/blog/feature-flag-incremental-rollout.drawio"),
-    (753, 251)
+    (753, 251),
+    0
 )]
 #[case::infographic_origin(
     include_str!("../../../tests/fixtures/drawio/official/templates/infographic/t-chart-infographic.drawio"),
-    (1442, 565)
+    (1442, 565),
+    0
 )]
 #[case::watermark_origin(
     include_str!("../../../tests/fixtures/drawio/official/blog/watermark-three-examples.drawio"),
-    (1103, 687)
+    (1103, 687),
+    0
 )]
+// WHY: 独立Chromeの実描画では左端のインクがmacOSでx=0、Windowsでx=1に現れる。
 #[case::use_case_origin(
     include_str!("../../../tests/fixtures/drawio/official/examples/uml-use-case-example.drawio"),
-    (1120, 601)
+    (1120, 601),
+    1
 )]
 fn packaged_drawio_keeps_complete_export_bounds(
     #[case] source: &str,
     #[case] expected: (u32, u32),
+    #[case] maximum_left_margin: usize,
 ) -> TestResult<()> {
     let image = verify_export_size(source, expected)?;
     assert!(
@@ -61,15 +68,16 @@ fn packaged_drawio_keeps_complete_export_bounds(
             .take(image.width as usize)
             .any(|pixel| pixel[3] > 0)
     );
-    assert!(
-        image
-            .rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .step_by(image.width as usize)
-            .any(|pixel| pixel[3] > 0)
-    );
+    let first_ink_column = image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, pixel)| pixel[3] > 0)
+        .map(|(index, _)| index % image.width as usize)
+        .min();
+    assert!(first_ink_column.is_some_and(|column| column <= maximum_left_margin));
     Ok(())
 }
 
