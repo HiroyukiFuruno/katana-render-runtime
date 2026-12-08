@@ -345,7 +345,9 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             'else just "$recipe"; fi',
         )
 
-        environment = dict(os.environ, GITHUB_HEAD_REF="master")
+        # 限定CIはPRのheadをcheckoutするため、runnerのGITHUB_SHA（merge SHA）とは異なる。
+        checkout_head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        environment = dict(os.environ, GITHUB_HEAD_REF="master", PR_HEAD_SHA=checkout_head)
         selection = subprocess.run(
             [
                 "python3",
