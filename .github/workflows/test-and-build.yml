@@ -769,10 +769,13 @@ jobs:
       inputs.verify_platform == 'linux-root-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 65
+    env:
+      __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
+      TEST_THREADS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 04252cc4a53159955ba9f40099cc26f46d7d5e3c
+          ref: 709486ee29286bafb88b6a93116732d3a8da3e61
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -780,7 +783,7 @@ jobs:
           java-version: "21"
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           components: clippy, rustfmt, llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -788,22 +791,20 @@ jobs:
           save-if: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.13.0"
           enable-cache: false
-      - uses: taiki-e/install-action@4ccefd7d26b61bbb81f4ff01165e8a6880a1bd59 # just
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814
         with:
-          tool: cargo-llvm-cov@0.9.1,cargo-nextest@0.9.148
+          tool: just,cargo-llvm-cov@0.9.4,cargo-nextest@0.9.148
       - name: Prepare Linux root coverage environment
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "04252cc4a53159955ba9f40099cc26f46d7d5e3c"
+          test "$(git rev-parse HEAD)" = "709486ee29286bafb88b6a93116732d3a8da3e61"
           bun install --frozen-lockfile
-          sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+          bash scripts/release/install-linux-runtime-prerequisites.sh
           bunx playwright install --with-deps chrome chromium
           magick_dir="$RUNNER_TEMP/imagemagick"
           mkdir -p "$magick_dir/bin"
@@ -909,6 +910,12 @@ jobs:
                   if file["summary"]["lines"]["count"] != file["summary"]["lines"]["covered"]
               }
               approved = {root / name for name in tracked} & incomplete
+              for mapping in report["data"]:
+                  for file in mapping["files"]:
+                      source = Path(os.path.normpath(root / file["filename"]))
+                      lines = file["summary"]["lines"]
+                      if source in approved:
+                          print(f"Uncovered file {source.relative_to(root)}: {lines['count'] - lines['covered']}/{lines['count']}")
               with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as directory:
                   annotation = Path(directory) / "annotated.txt"
                   env = dict(os.environ)
