@@ -59,6 +59,7 @@ def candidate_build_locks(root: Path) -> Iterator[None]:
         lock_paths = (
             root / ".moon/cache/krr-terminal-report.lock",
             root / "tmp/quality/standalone-performance-coverage/root-nextest-producer.lock",
+            root / "tmp/.managed-validation-output.html-stage90.lock",
         )
         for path in lock_paths:
             path.parent.mkdir(parents=True, exist_ok=True)

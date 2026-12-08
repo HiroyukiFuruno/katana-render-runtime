@@ -522,7 +522,8 @@ html-fidelity-probe-build:
 
 # Compare independent KRR frames with the installed Google Chrome without resizing.
 html-diagram-consumer-check phase output:
-    @run_dir={{quote(output)}}/"$(bun -e 'process.stdout.write(crypto.randomUUID())')"; \
+    @set -euo pipefail; mkdir -p {{quote(output)}}; run_dir="$(mktemp -d {{quote(output)}}/consumer.XXXXXX)"; \
+      trap 'rm -rf -- "$run_dir"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; \
       for fixture in mermaid-class-diagram drawio-class-diagram; do \
         bun scripts/html/fidelity-suite.ts --binary {{quote(HTML_PROBE_BIN)}} --input "tests/fixtures/html-diagram-consumer/$fixture.html" --output "$run_dir/$fixture" --phase {{quote(phase)}} --min-score {{if phase == "interim" { "90" } else if phase == "release95" { "95" } else { "99" }}} || exit "$?"; \
       done
@@ -534,6 +535,10 @@ html-fidelity-fresh-root run_root:
       mkdir -p tmp/html-fidelity-runs; mkdir "$root"
 
 html-fidelity-check run_root='':
+    @root={{quote(run_root)}}; if [[ -n "$root" ]]; then python3 scripts/hooks/managed_validation_output.py --family html-fidelity --output "$root" -- just html-fidelity-check-owned "$root"; else just html-fidelity-check-owned; fi
+
+[private]
+html-fidelity-check-owned run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
       if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; else mkdir -p "$base"; fi; \
       just html-fidelity-probe-build; \
@@ -552,6 +557,10 @@ html-fidelity-check run_root='':
 
 # Explicit v0.4.24 interim release; the final recipe above retains its 99 gate.
 html-fidelity-interim-check run_root='':
+    @root={{quote(run_root)}}; if [[ -n "$root" ]]; then python3 scripts/hooks/managed_validation_output.py --family html-fidelity --output "$root" -- just html-fidelity-interim-check-owned "$root"; else just html-fidelity-interim-check-owned; fi
+
+[private]
+html-fidelity-interim-check-owned run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
       if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; fi; \
       mkdir -p "$base/interim"; just html-fidelity-probe-build; \
@@ -569,6 +578,10 @@ html-fidelity-interim-check run_root='':
 
 # Issue #134 release gate: full catalog, images, scroll/operation and performance-adjacent checks.
 html-fidelity-release95-check run_root='':
+    @root={{quote(run_root)}}; if [[ -n "$root" ]]; then python3 scripts/hooks/managed_validation_output.py --family html-fidelity --output "$root" -- just html-fidelity-release95-check-owned "$root"; else just html-fidelity-release95-check-owned; fi
+
+[private]
+html-fidelity-release95-check-owned run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
       if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; fi; \
       mkdir -p "$base/release95"; just html-fidelity-probe-build; \
@@ -778,6 +791,10 @@ html-performance-evidence-promote evidence_dir promotion_evidence_dir run_id reu
 
 # 既存catalog CLIで84条件のstage90 raw capture manifestを作る。
 html-performance-catalog-captures output_root prior_observation='' prior_finalized='' chrome_executable='' chrome_sha256='' font_observer='false' diagnostic_conditions='':
+    @set -euo pipefail; root={{quote(output_root)}}; retention=(); if [[ -n {{quote(prior_observation)}} || -n {{quote(diagnostic_conditions)}} ]]; then retention+=(--keep-previous); fi; python3 scripts/hooks/managed_validation_output.py --family html-stage90 --output "$root" "${retention[@]}" -- just html-performance-catalog-captures-owned "$root" {{quote(prior_observation)}} {{quote(prior_finalized)}} {{quote(chrome_executable)}} {{quote(chrome_sha256)}} {{quote(font_observer)}} {{quote(diagnostic_conditions)}}
+
+[private]
+html-performance-catalog-captures-owned output_root prior_observation='' prior_finalized='' chrome_executable='' chrome_sha256='' font_observer='false' diagnostic_conditions='':
     @set -euo pipefail; \
       output_relative={{quote(output_root)}}; \
       prior_observation={{quote(prior_observation)}}; \
@@ -1126,8 +1143,12 @@ drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline
 
 # Compare representative Draw.io patterns for CI/CD
 drawio-compare-ci min_score='99':
+    @set -euo pipefail; run_root="tmp/krr-drawio-ci.$(bun -e 'process.stdout.write(crypto.randomUUID())')"; python3 scripts/hooks/managed_validation_output.py --family drawio-ci --output "$run_root" -- just drawio-compare-ci-owned {{quote(min_score)}} "$run_root"
+
+[private]
+drawio-compare-ci-owned min_score run_root:
     just krr-build
-    @set -euo pipefail; run_root="$(mktemp -d tmp/krr-drawio-ci.XXXXXX)"; output="$run_root/representative"; echo "Draw.io comparison output: $output"; just drawio-compare-prebuilt tests/fixtures/drawio/representative "{{min_score}}" "$output" tests/fixtures/drawio/representative/score-baseline.json
+    @set -euo pipefail; run_root={{quote(run_root)}}; output="$run_root/representative"; echo "Draw.io comparison output: $output"; just drawio-compare-prebuilt tests/fixtures/drawio/representative "{{min_score}}" "$output" tests/fixtures/drawio/representative/score-baseline.json
 
 # Compare basic Draw.io patterns as a smoke check
 drawio-compare-basic min_score='99':
@@ -1136,9 +1157,13 @@ drawio-compare-basic min_score='99':
 
 # Compare full Draw.io fixture sets for local release validation
 drawio-compare-full min_score='99':
+    @set -euo pipefail; output="tmp/krr-drawio-full.$(bun -e 'process.stdout.write(crypto.randomUUID())')"; python3 scripts/hooks/managed_validation_output.py --family drawio-full --output "$output" -- just drawio-compare-full-owned {{quote(min_score)}} "$output"
+
+[private]
+drawio-compare-full-owned min_score output:
     just krr-build
     @set -euo pipefail; \
-    output="$(mktemp -d tmp/krr-drawio-full.XXXXXX)"; \
+    output={{quote(output)}}; \
     echo "Draw.io comparison output: $output"; \
     mkdir -p "$output/logs"; \
     root="tests/fixtures/drawio"; \

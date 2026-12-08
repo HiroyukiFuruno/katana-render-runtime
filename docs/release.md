@@ -96,6 +96,12 @@ rtk proxy gh workflow run test-and-build.yml --ref release/verify \
   -f verify_platform=windows -f "verify_filter=${NEXTTEST_FILTER}"
 ```
 
+## 一時検証出力のライフサイクル
+
+HTMLの個別run・stage90とDraw.ioの比較は、`Justfile` の管理済み実行入口から開始する。失敗・中断した使い捨て出力は結果回収時に削除し、成功した画像は次の正常runが成立するまで残す。古い管理済みrunはその時点で回収する。診断・再開run、性能の現行保持バンドルが参照する原本、`CARGO_CAPACITY_PROTECTED_REFS` は保護する。入口ごとに所有を登録し、未登録の資料や過去runを自動削除しない。
+
+ネイティブCLIのビルド失敗時は、そのattemptを生成側で回収する。成功時のfrozen実体は下流検証の物理証跡なので、利用終了まで保持する。全量検証の最終所有者による回収は #156 の範囲とする。
+
 ## 依存更新の実行メモ
 
 依存更新は `just depends-update-all` で実施し、score 99・完全check・coverageまでの終了結果を確認する。更新ファイルが生成されたことだけで成功扱いにしない。

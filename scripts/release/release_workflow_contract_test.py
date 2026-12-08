@@ -148,7 +148,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             with self.subTest(recipe=recipe):
                 command = next(
                     line.strip()
-                    for line in self.just_dry_run(recipe).splitlines()
+                    for line in self.just_dry_run(f"{recipe}-owned").splitlines()
                     if "status=0;" in line
                 )
                 terminal = command.rsplit(";", 1)[-1].strip()
@@ -162,6 +162,23 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                             text=True,
                         )
                         self.assertEqual(completed.returncode, expected_status)
+
+    def test_explicit_visual_runs_use_the_managed_output_owner(self) -> None:
+        for recipe in ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"):
+            with self.subTest(recipe=recipe):
+                command = self.just_dry_run(recipe, "tmp/html-fidelity-runs/example")
+                self.assertIn("managed_validation_output.py --family html-fidelity", command)
+                self.assertIn(f"-- just {recipe}-owned", command)
+        for family in ("drawio-full", "drawio-ci"):
+            recipe = family.replace("drawio-", "drawio-compare-")
+            with self.subTest(recipe=recipe):
+                command = self.just_dry_run(recipe)
+                self.assertIn(f"managed_validation_output.py --family {family}", command)
+                self.assertIn(f"-- just {recipe}-owned", command)
+        stage = self.just_dry_run("html-performance-catalog-captures", "tmp/html-performance-stage90/example")
+        self.assertIn("managed_validation_output.py --family html-stage90", stage)
+        self.assertIn("--keep-previous", stage)
+        self.assertIn("-- just html-performance-catalog-captures-owned", stage)
 
     def test_html_fidelity_fresh_root_rejects_reuse_and_invalid_paths(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -188,7 +205,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             with self.subTest(recipe=recipe):
                 command = next(
                     line.strip()
-                    for line in self.just_dry_run(recipe).splitlines()
+                    for line in self.just_dry_run(f"{recipe}-owned").splitlines()
                     if "status=0;" in line
                 )
                 command = 'root=""; base="tmp/html-fidelity"; status=0;' + command.split("status=0;", 1)[1]
@@ -266,15 +283,15 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 ("--retain-build-profile release", "build --release"),
             ),
             (
-                "html-fidelity-check",
+                "html-fidelity-check-owned",
                 ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
             ),
             (
-                "html-fidelity-interim-check",
+                "html-fidelity-interim-check-owned",
                 ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
             ),
             (
-                "html-fidelity-release95-check",
+                "html-fidelity-release95-check-owned",
                 ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
             ),
             (
@@ -317,7 +334,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
                 ),
             ),
             (
-                "html-performance-catalog-captures",
+                "html-performance-catalog-captures-owned",
                 ("cargo test --release -p katana-render-runtime", "test-build.jsonl"),
                 ("tmp/html-performance-stage90/contract",),
             ),
@@ -402,7 +419,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
         self.assertEqual(dispatched.returncode, 0, dispatched.stderr)
         self.assertEqual(dispatched.stdout.strip(), selection)
 
-        target = self.just_dry_run(selection)
+        target = self.just_dry_run(f"{selection}-owned")
         phase, threshold = {
             "html-fidelity-check": ("final", "99"),
             "html-fidelity-interim-check": ("interim", "90"),
@@ -449,7 +466,7 @@ class ReleaseWorkflowContractTest(unittest.TestCase):
             ),
         ):
             with self.subTest(phase=phase):
-                parent_command = self.just_dry_run(parent)
+                parent_command = self.just_dry_run(f"{parent}-owned")
                 self.assertIn('base="${root:-tmp/html-fidelity}"', parent_command)
                 suffix = "diagram-consumer" if phase == "final" else f"{phase}/diagram-consumer"
                 self.assertIn(

@@ -20,6 +20,8 @@ AUTOMATION_FILES = frozenset(
         "docs/release.md",
         "scripts/hooks/check_automation_changes.sh",
         "scripts/hooks/pre-push.sh",
+        "scripts/hooks/managed_validation_output.py",
+        "scripts/hooks/managed_validation_output_test.py",
         "scripts/hooks/os_limited_fix_check.py",
         "scripts/hooks/os_limited_fix_check_test.py",
         "scripts/hooks/merge_os_limited_fix.py",
