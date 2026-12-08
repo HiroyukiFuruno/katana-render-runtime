@@ -31,6 +31,61 @@ def provide_rtk(test: unittest.TestCase) -> Path:
     return executable
 
 
+class AttemptCleanupTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name).resolve()
+        self.attempt = self.root / "tmp/native-cli-managed-build" / ("a" * 64)
+        self.attempt.parent.mkdir(parents=True)
+        self.bound_source = self.root / "source.rs"
+        self.bound_source.write_text("bound\n")
+        self.target_binary = self.root / "target/debug/krr"
+        self.target_binary.parent.mkdir(parents=True)
+        self.target_binary.write_bytes(b"frozen elsewhere")
+
+    def _fail_after_partial(self, *args: object) -> Path:
+        attempt = cast(Path, args[-2])
+        (attempt / "partial.bin").write_bytes(b"partial")
+        raise RuntimeError("rejected")
+
+    def test_failed_producer_removes_only_its_attempt(self) -> None:
+        with (
+            patch.object(producer.secrets, "token_hex", return_value="a" * 64),
+            patch.object(
+                producer,
+                "_produce_attempt",
+                side_effect=self._fail_after_partial,
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "rejected"):
+                producer.produce(self.root, *(cast(Path, value) for value in (None,) * 7))
+        self.assertFalse(self.attempt.exists())
+        self.assertEqual(self.bound_source.read_text(), "bound\n")
+        self.assertEqual(self.target_binary.read_bytes(), b"frozen elsewhere")
+
+    def test_interrupted_producer_removes_only_its_attempt(self) -> None:
+        with (
+            patch.object(producer.secrets, "token_hex", return_value="a" * 64),
+            patch.object(producer, "_produce_attempt", side_effect=KeyboardInterrupt),
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                producer.produce(self.root, *(cast(Path, value) for value in (None,) * 7))
+        self.assertFalse(self.attempt.exists())
+
+    def test_successful_producer_preserves_frozen_attempt(self) -> None:
+        receipt = self.attempt / "receipt.json"
+        with (
+            patch.object(producer.secrets, "token_hex", return_value="a" * 64),
+            patch.object(producer, "_produce_attempt", return_value=receipt),
+        ):
+            self.assertEqual(
+                producer.produce(self.root, *(cast(Path, value) for value in (None,) * 7)),
+                receipt,
+            )
+        self.assertTrue(self.attempt.exists())
+
+
 class InputAdmissionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.rtk = provide_rtk(self)

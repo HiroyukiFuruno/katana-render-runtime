@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -179,11 +181,24 @@ def validate_build_admission(root: Path, environment: dict[str, str]) -> guard.A
     return guard.validate_request(root, command, environment)
 
 
-def produce(root: Path, expected_source: Path, expected_sha: str, registry: Path,
-            registry_sha: str, cargo: Path, rustc: Path, runtime: Path) -> Path:
-    nonce = secrets.token_hex(32)
-    attempt = root / "tmp/native-cli-managed-build" / nonce
-    attempt.mkdir(parents=True, exist_ok=False)
+def _cleanup_failed_attempt(root: Path, attempt: Path) -> None:
+    """Remove only this producer-owned attempt; never touch bound inputs or target."""
+    managed_root = (root / "tmp/native-cli-managed-build").resolve()
+    try:
+        if attempt.parent.resolve() != managed_root or attempt.name != attempt.name.lower():
+            return
+        if len(attempt.name) != 64 or any(char not in "0123456789abcdef" for char in attempt.name):
+            return
+        shutil.rmtree(attempt)
+    except OSError:
+        # Preserve the original producer failure; the owner can inspect this attempt explicitly.
+        print("native CLI build attempt cleanup failed", file=sys.stderr)
+        return
+
+
+def _produce_attempt(root: Path, expected_source: Path, expected_sha: str, registry: Path,
+                     registry_sha: str, cargo: Path, rustc: Path, runtime: Path,
+                     attempt: Path, nonce: str) -> Path:
     bindings = construct_bindings(root, attempt, expected_source, expected_sha, registry, registry_sha, cargo, rustc)
     initial = bindings.snapshot()
     _capacity_preflight(bindings, root, attempt)
@@ -288,6 +303,19 @@ def produce(root: Path, expected_source: Path, expected_sha: str, registry: Path
     output = attempt / "receipt.json"
     guard.exclusive_json(output, receipt)
     return output
+
+
+def produce(root: Path, expected_source: Path, expected_sha: str, registry: Path,
+            registry_sha: str, cargo: Path, rustc: Path, runtime: Path) -> Path:
+    nonce = secrets.token_hex(32)
+    attempt = root / "tmp/native-cli-managed-build" / nonce
+    attempt.mkdir(parents=True, exist_ok=False)
+    try:
+        return _produce_attempt(root, expected_source, expected_sha, registry, registry_sha,
+                                cargo, rustc, runtime, attempt, nonce)
+    except BaseException:
+        _cleanup_failed_attempt(root, attempt)
+        raise
 
 
 def main() -> int:

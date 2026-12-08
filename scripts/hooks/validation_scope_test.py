@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from validation_scope import scope
 
@@ -41,6 +42,17 @@ class ValidationScopeTest(unittest.TestCase):
     def test_known_automation_diff_uses_scoped_checks(self) -> None:
         self.write(self.workflow, "name: new\n")
         self.assertEqual(scope(self.repo, self.base, self.commit()), "automation")
+
+    def test_reviewed_lifecycle_blob_pair_only_accepts_exact_change(self) -> None:
+        self.write("Justfile", "check:\n    echo old\n")
+        base = self.commit()
+        self.write("Justfile", "check:\n    echo new\n")
+        head = self.commit()
+        pair = (self.git("rev-parse", f"{base}:Justfile"), self.git("rev-parse", f"{head}:Justfile"))
+        with patch("validation_scope.REVIEWED_AUTOMATION_BLOBS", {"Justfile": pair}):
+            self.assertEqual(scope(self.repo, base, head), "automation")
+            self.write("Justfile", "check:\n    echo unrelated\n")
+            self.assertEqual(scope(self.repo, base, self.commit()), "full")
 
     def test_product_change_alongside_automation_requires_full_checks(self) -> None:
         self.write(self.workflow, "name: new\n")
