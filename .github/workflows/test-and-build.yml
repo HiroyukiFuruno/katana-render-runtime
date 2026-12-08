@@ -2695,7 +2695,7 @@ jobs:
           if-no-files-found: error
   verify-linux-assets-current:
     name: Linux targeted runtime asset validation
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && inputs.verify_filter == 'linux-assets-current'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && (inputs.verify_filter == 'linux-assets-current' || inputs.verify_filter == 'linux-coverage-four')
     runs-on: ubuntu-latest
     env:
       __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
@@ -2753,6 +2753,7 @@ jobs:
           echo "$IMAGEMAGICK_DIR/bin" >> "$GITHUB_PATH"
           bin/magick -version
       - name: Run the exact failed runtime asset validation lane
+        if: inputs.verify_filter == 'linux-assets-current'
         timeout-minutes: 35
         run: |
           asset_python="$RUNNER_TEMP/krr-asset-python"
@@ -2760,6 +2761,18 @@ jobs:
           uv pip sync --python "$asset_python/bin/python3" --require-hashes scripts/release/html-performance-requirements.lock
           export PATH="$asset_python/bin:$PATH"
           just runtime-asset-script-test
+      - name: Run the four exact instrumented Linux test cases
+        if: inputs.verify_filter == 'linux-coverage-four'
+        env:
+          TEST_THREADS: "1"
+          KRR_CASES: >-
+            test(=markdown::drawio_renderer::js_runtime::page_bounds_tests::fake_bundle_aligns_positive_page_origin_to_source_vertex_bounds) |
+            test(=markdown::drawio_renderer::js_runtime::page_bounds_tests::fake_bundle_preserves_non_image_page_origin) |
+            test(=markdown::drawio_renderer::js_runtime::page_bounds_tests::fake_bundle_preserves_scaled_page_origin) |
+            test(=renderer::backends::html_interactive::static_fragment::tests::metrics_tests::nested_inline_run_advances_following_text)
+        run: |
+          python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
+          just native-nextest-diagnostic "$KRR_CASES"
   verify-windows-regressions:
     name: Windows targeted render regressions
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && (inputs.verify_filter == '' || inputs.verify_filter == 'windows')
