@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import cargo_capacity_guard as guard
 from cargo_capacity_guard_build_script_ownership import source_pin
+from cargo_capacity_guard_lock import _rust_session_lock_name
 from cargo_capacity_guard_active_profile_fixtures import (
     CompilerMessage,
     GuardReport,
@@ -382,15 +383,37 @@ class CheckDomainTests(unittest.TestCase):
             cargo = shutil.which("cargo")
             if cargo is None:
                 self.fail("real Cargo is required")
-            for value in (7, 8, 9):
+            incremental = root / "target/debug/incremental"
+            saved: list[tuple[Path, Path]] = []
+            for index, value in enumerate((7, 8, 9)):
                 (root / "crates/katana-render-runtime/src/lib.rs").write_text(
                     f"pub fn value() -> usize {{ {value} }}\n")
                 built = subprocess.run([cargo, *self.command("root")[1:]], cwd=root, env=environment,
                                        text=True, capture_output=True, timeout=120, check=False)
                 self.assertEqual(built.returncode, 0, built.stderr)
+                if index < 2:
+                    # WHY: Rust 1.100が自動整理する旧セッションを、実際に生成された閉鎖済みの状態で保持する。
+                    sessions = sorted(path for path in incremental.glob("*/s-*") if path.is_dir())
+                    self.assertTrue(sessions, "real Cargo must produce an incremental session")
+                    for session in sessions:
+                        lock_name = _rust_session_lock_name(session.name)
+                        self.assertIsNotNone(lock_name)
+                        if lock_name is None:
+                            self.fail("Cargo incremental session name is unsupported")
+                        lock = session.parent / lock_name
+                        self.assertTrue(lock.is_file(), "incremental session lock must exist")
+                        for path in (session, lock):
+                            destination = root / "closed-sessions" / str(index) / path.relative_to(incremental)
+                            destination.parent.mkdir(parents=True, exist_ok=True)
+                            path.rename(destination)
+                            saved.append((destination, path))
+            for source, destination in saved:
+                self.assertFalse(destination.exists())
+                source.rename(destination)
             current = self.measured_bytes(root / "target")
             baseline = max(1, (current - 1) // 2)
-            self.capacity_state(root, root / "target", baseline)
+            state_before = self.capacity_state(root, root / "target", baseline)
+            target_before = self.target_snapshot(root / "target")
             result = self.run_guard_clippy(root, environment, "root")
             self.assertEqual(result.returncode, 1, result.stderr)
             report = json.loads(result.stderr.splitlines()[0])
@@ -398,6 +421,13 @@ class CheckDomainTests(unittest.TestCase):
             self.assertFalse(report["cleanup_goal_reached"])
             self.assertTrue(report["remaining_over_capacity"])
             self.assertGreater(report["finite_cleanup"]["estimated_candidate_bytes"], 0)
+            candidates = [root / "target" / path for path in report["finite_cleanup"]["candidate_paths"]]
+            self.assertTrue(any(path.is_relative_to(destination)
+                                for path in candidates for _, destination in saved if destination.is_dir()))
+            after = self.target_snapshot(root / "target")
+            self.assertTrue(set(target_before).issubset(after))
+            self.assertEqual({name: after[name] for name in target_before}, target_before)
+            self.assertEqual((root / "tmp/.cargo-capacity-guard-v2.json").read_bytes(), state_before)
 
     def test_metadata_epoch_rejects_lock_config_and_environment_drift(self) -> None:
         for drift in ("lock", "config", "environment", "toolchain"):
