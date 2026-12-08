@@ -72,7 +72,7 @@ Ubuntu CIはruntime asset script test、automation contract test、runtime packa
 
 1. 失敗した実行のOS・SHA・対象テストの完全名を特定し、自己レビューを済ませてコミットする。
 2. 変更言語の実行対象をJSON配列で指定する（Rustは `KRR_OS_FIX_RUST_CASES`、Bunは `KRR_OS_FIX_BUN_TESTS` に `./scripts/..._test.ts`、Pythonは `KRR_OS_FIX_PYTHON_CASES` に unittest の完全名）。通常pushのhookが軽量静的検査・限定テスト・変更行カバレッジ100%を検査する。ローカルOSで計測できないファイルは明記し、対象OSへ委ねる。完全品質ゲートはここで再実行しない。
-3. 対象 `release/vX.Y.Z` 宛てにDraft PRを作成し、レビュー・指摘対応を行う。`release/verify` の手動実行では候補HEADをcheckout（履歴を含む）し、失敗したOSで同じ対象を指定して次の限定検査を実行する。
+3. 対象 `release/vX.Y.Z` 宛てにDraft PRを作成し、レビュー・指摘対応を行う。`release/verify` に対する `os-limited-fix.yml` の手動実行にbase/head SHA、対象OS、同じ対象ケースを入力する。workflowが候補HEADをcheckoutして、失敗したOSで次の限定検査を実行する。候補ごとのworkflow編集は不要。
 
    ```bash
    python3 scripts/hooks/os_limited_fix_check.py --base "$BASE_SHA" --head "$CANDIDATE_SHA" --target

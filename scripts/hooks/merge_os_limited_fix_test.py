@@ -34,7 +34,7 @@ def valid_run() -> dict[str, object]:
     return {
         "event": "workflow_dispatch",
         "headBranch": "release/verify",
-        "workflowName": "CI",
+        "workflowName": "OS limited fix",
         "conclusion": "success",
     }
 

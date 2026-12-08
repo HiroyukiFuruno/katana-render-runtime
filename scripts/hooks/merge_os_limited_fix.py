@@ -37,7 +37,7 @@ def validate(pr: dict[str, object], run: dict[str, object], receipt: dict[str, o
     if pr.get("isCrossRepository") is not False or pr.get("reviewDecision") == "CHANGES_REQUESTED":
         raise ValueError("correction PR violates repository/review scope")
     if (run.get("event") != "workflow_dispatch" or run.get("headBranch") != "release/verify"
-            or run.get("workflowName") != "CI" or run.get("conclusion") != "success"):
+            or run.get("workflowName") != "OS limited fix" or run.get("conclusion") != "success"):
         raise ValueError("target verification must be a successful manual verify run")
     if receipt.get("base") != pr.get("baseRefOid") or receipt.get("head") != pr.get("headRefOid"):
         raise ValueError("target evidence does not match current PR base and head")

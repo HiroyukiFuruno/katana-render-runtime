@@ -9,6 +9,7 @@ from pathlib import Path
 import platform
 import re
 import subprocess
+import sys
 import tempfile
 
 
@@ -58,29 +59,79 @@ def changed_languages(base: str, head: str) -> set[str]:
     return languages
 
 
-def run(*argv: str, env: dict[str, str] | None = None) -> str:
-    result = subprocess.run(argv, env=env, text=True, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, check=False)
-    print(result.stdout, end="", flush=True)
+def _write_json(path: Path, value: dict[str, object], *, exclusive: bool) -> None:
+    mode = "x" if exclusive else "w"
+    with path.open(mode, encoding="utf-8") as stream:
+        json.dump(value, stream, ensure_ascii=False, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _command_record(run_dir: Path, argv: tuple[str, ...]) -> Path:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    record = Path(tempfile.mkdtemp(prefix="command-", dir=run_dir))
+    _write_json(record / "argv.json", {"argv": list(argv)}, exclusive=True)
+    return record
+
+
+def run(
+    *argv: str,
+    env: dict[str, str] | None = None,
+    run_dir: Path,
+) -> str:
+    record = _command_record(run_dir, argv)
+    stdout_path = record / "stdout.raw"
+    stderr_path = record / "stderr.raw"
+    try:
+        with stdout_path.open("xb") as stdout_file, stderr_path.open("xb") as stderr_file:
+            result = subprocess.run(
+                argv,
+                env=env,
+                stdout=stdout_file,
+                stderr=stderr_file,
+                check=False,
+            )
+    except BaseException as error:
+        _write_json(
+            record / "result.json",
+            {"argv": list(argv), "error": str(error), "exit_code": None},
+            exclusive=True,
+        )
+        raise
+    stdout = stdout_path.read_bytes().decode("utf-8", errors="replace")
+    stderr = stderr_path.read_bytes().decode("utf-8", errors="replace")
+    _write_json(
+        record / "result.json",
+        {"argv": list(argv), "exit_code": result.returncode},
+        exclusive=True,
+    )
+    if stdout:
+        sys.stdout.write(stdout)
+        sys.stdout.flush()
+    if stderr:
+        sys.stderr.write(stderr)
+        sys.stderr.flush()
     result.check_returncode()
-    return result.stdout
+    return stdout + stderr
 
 
 def rust_report(root: Path, output: Path) -> Path:
     cases = selected("KRR_OS_FIX_RUST_CASES", RUST_CASE)
-    run("just", "fmt-check")
-    run("just", "ast-lint")
+    run("just", "fmt-check", run_dir=output)
+    run("just", "ast-lint", run_dir=output)
     env = {**os.environ, "CARGO_TARGET_DIR": str(root / "target"),
            "CARGO_LLVM_COV_TARGET_DIR": str(root / "target/llvm-cov-target")}
     run("just", "--command", "python3", "scripts/build/cargo_capacity_guard.py",
         "--coverage-domain", "root", "--", "cargo", "llvm-cov", "clean", "--workspace",
-        "--profraw-only", env=env)
+        "--profraw-only", env=env, run_dir=output)
     expression = " | ".join(f"test(={case})" for case in cases)
-    observed = run("just", "native-nextest-diagnostic", expression)
+    observed = run("just", "native-nextest-diagnostic", expression, run_dir=output)
     verify_rust_cases(observed, cases)
     report = output / "rust.lcov"
     run("just", "--command", "cargo", "llvm-cov", "report", "--workspace", "--profile",
-        "krr-coverage", "--locked", "--lcov", "--output-path", str(report), env=env)
+        "krr-coverage", "--locked", "--lcov", "--output-path", str(report), env=env,
+        run_dir=output)
     return report
 
 
@@ -96,25 +147,51 @@ def typescript_report(output: Path) -> Path:
     for test in tests:
         if ".." in Path(test).parts or not Path(test).is_file():
             raise ValueError(f"missing exact Bun test: {test}")
-    run("just", "biome")
-    run("just", "typecheck")
+    run("just", "biome", run_dir=output)
+    run("just", "typecheck", run_dir=output)
     observed = run("bun", "test", "--coverage", "--path-ignore-patterns", "tmp/**", "--coverage-reporter=lcov",
-                   f"--coverage-dir={output}", *tests)
-    if not re.search(r"(?m)^\s*[1-9][0-9]* pass\s*$", observed):
-        raise ValueError("Bun did not execute a passing test")
+                   f"--coverage-dir={output}", *tests, run_dir=output)
+    verify_bun_tests(observed)
     return output / "lcov.info"
+
+
+def verify_bun_tests(observed: str) -> None:
+    counts = {
+        label: int(value)
+        for value, label in re.findall(r"(?m)^\s*([0-9]+)\s+(pass|fail|skip|todo)\b", observed)
+    }
+    if counts.get("pass", 0) == 0:
+        raise ValueError("Bun did not execute a passing test")
+    for label in ("fail", "skip", "todo"):
+        if counts.get(label, 0) != 0:
+            raise ValueError(f"Bun reported non-passing {label} tests")
+
+
+def verify_python_cases(observed: str, cases: list[str]) -> None:
+    result_pattern = re.compile(
+        r"(?m)^\s*\S+ \(([^)]+)\) \.\.\. (ok|FAIL|ERROR|skipped|expected failure|unexpected success)\s*$"
+    )
+    results = result_pattern.findall(observed)
+    passed = [case for case, status in results if status == "ok"]
+    if sorted(passed) != sorted(cases) or len(results) != len(cases):
+        raise ValueError("Python unittest result catalog does not match exact passing cases")
+    count = re.search(r"(?m)^Ran ([0-9]+) tests? in ", observed)
+    if count is None or int(count.group(1)) != len(cases):
+        raise ValueError("Python unittest did not report its executed test count")
+    if re.search(r"(?m)^OK\s*$", observed) is None:
+        raise ValueError("Python unittest did not complete with an exact passing result")
 
 
 def python_report(output: Path) -> Path:
     tests = selected("KRR_OS_FIX_PYTHON_CASES", PYTHON_CASE)
-    run("just", "python-lint")
+    run("just", "python-lint", run_dir=output)
     env = {**os.environ, "COVERAGE_FILE": str(output / ".coverage"),
            "PYTHONPATH": os.pathsep.join(("scripts/hooks", "scripts/release", "scripts/build", "scripts/quality"))}
-    observed = run(*PYTHON_COVERAGE, "run", "--source=scripts", "-m", "unittest", *tests, env=env)
-    if not re.search(r"(?m)^Ran [1-9][0-9]* tests? in ", observed):
-        raise ValueError("Python did not execute a passing test")
+    observed = run(*PYTHON_COVERAGE, "run", "--source=scripts", "-m", "unittest", "-v", *tests,
+                   env=env, run_dir=output)
+    verify_python_cases(observed, tests)
     report = output / "python.lcov"
-    run(*PYTHON_COVERAGE, "lcov", "-o", str(report), env=env)
+    run(*PYTHON_COVERAGE, "lcov", "-o", str(report), env=env, run_dir=output)
     return report
 
 
@@ -162,13 +239,18 @@ def check(base: str, head: str, target: bool = False) -> Path:
         raise ValueError("OS-only check requires exact current and target SHAs")
     if git("status", "--porcelain", "--untracked-files=all"):
         raise ValueError("OS-only check requires a clean checkout")
-    run("git", "merge-base", "--is-ancestor", base, head)
-    run("git", "diff", "--check", base, head)
     languages = changed_languages(base, head)
     root = Path.cwd().resolve()
     parent = root / "tmp/quality/os-limited-fix"
     parent.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix=f"{head}-", dir=parent))
+    _write_json(
+        output / "run.json",
+        {"base": base, "head": head, "target": target},
+        exclusive=True,
+    )
+    run("git", "merge-base", "--is-ancestor", base, head, run_dir=output)
+    run("git", "diff", "--check", base, head, run_dir=output)
     reports: list[Path] = []
     if "rust" in languages:
         reports.append(rust_report(root, output))
@@ -179,7 +261,8 @@ def check(base: str, head: str, target: bool = False) -> Path:
     if any(not report.is_file() or report.stat().st_size == 0 for report in reports):
         raise ValueError("fresh local coverage report missing")
     run(*DIFF_COVER, *(str(report) for report in reports), "--compare-branch", base,
-        "--fail-under", "100", "--show-uncovered", "--format", f"json:{output / 'diff.json'}")
+        "--fail-under", "100", "--show-uncovered", "--format", f"json:{output / 'diff.json'}",
+        run_dir=output)
     if git("rev-parse", "HEAD") != head or git("status", "--porcelain", "--untracked-files=all"):
         raise ValueError("source changed during local OS-only verification")
     write_receipt(output, base, head, reports, target)
