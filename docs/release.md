@@ -66,7 +66,23 @@ Ubuntu CIはruntime asset script test、automation contract test、runtime packa
 - 作業領域（workspace）内部依存の版番号（version）一致
 - `katana-render-runtime-cli` の梱包（package）収録対象確認
 
-### Windowsで失敗したテストの限定再実行
+### OS固有の失敗を修正する限定PR
+
+必須CIで単一OSに限定された実装・テストの修正が必要になった場合、依存更新・共通機能変更を混ぜず、対象リリースブランチから `release/os-fix-vX.Y.Z-<Issue番号>` を作る。masterへの直接マージは不可。
+
+1. 失敗した実行のOS・SHA・対象テストの完全名を特定し、自己レビューを済ませてコミットする。
+2. 変更言語の実行対象をJSON配列で指定する（Rustは `KRR_OS_FIX_RUST_CASES`、Bunは `KRR_OS_FIX_BUN_TESTS` に `./scripts/..._test.ts`、Pythonは `KRR_OS_FIX_PYTHON_CASES` に unittest の完全名）。通常pushのhookが軽量静的検査・限定テスト・変更行カバレッジ100%を検査する。ローカルOSで計測できないファイルは明記し、対象OSへ委ねる。完全品質ゲートはここで再実行しない。
+3. 対象 `release/vX.Y.Z` 宛てにDraft PRを作成し、レビュー・指摘対応を行う。`release/verify` の手動実行では候補HEADをcheckout（履歴を含む）し、失敗したOSで同じ対象を指定して次の限定検査を実行する。
+
+   ```bash
+   python3 scripts/hooks/os_limited_fix_check.py --base "$BASE_SHA" --head "$CANDIDATE_SHA" --target
+   ```
+
+   対象OSのテスト・変更行カバレッジが成功した場合だけ、ステップ出力 `receipt` のファイルを `os-limited-fix-${CANDIDATE_SHA}` という名前のActions artifactにアップロードする。候補・対象のSHAを再取得して一致を確認する。
+4. レビュー完了後Readyにし、`python3 scripts/hooks/merge_os_limited_fix.py --pr <番号> --run <手動実行ID> --os <linux|windows|macos> --apply` で対象リリースブランチへ取り込む。手動検証ブランチ自体はマージしない。
+5. リリースPRの新HEADに対する必須CIで完全検査を行う。ローカル全体検査の反復は不要。masterの保護・必須CI・公開条件は従来通り維持する。
+
+### Windowsで失敗したテストの限定再実行（診断）
 
 Windows固有の失敗を修正した場合は、バージョン付きリリースPRの完全検査を再開する前に、既存の `release/verify` で該当テストの実行結果を回収する。
 
