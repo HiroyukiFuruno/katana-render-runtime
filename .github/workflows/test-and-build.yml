@@ -2675,26 +2675,23 @@ jobs:
       - name: Run only the Draw.io export-bound regression cases
         if: inputs.verify_filter != 'linux-geometry'
         run: just --command cargo test -p katana-render-runtime --test drawio_katana_transfer --all-features --locked packaged_drawio_keeps_complete_export_bounds -- --nocapture --test-threads=1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - name: Recover the raw native PNG for the existing independent Chrome pair
         if: inputs.verify_filter == 'linux-geometry'
-        with:
-          bun-version: "1.4.5"
-      - name: Compare the rich-inline geometry against independent Chrome
-        if: inputs.verify_filter == 'linux-geometry'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           test "$(git rev-parse HEAD)" = "994cd13ca798cce972f6c45884d7cf871f1c0ff0"
-          bun install --frozen-lockfile
-          just browser-install
           just krr-build
-          mkdir -p tmp/verify-concept-map-input
-          cp tests/fixtures/drawio/official/blog/concept-maps.drawio tmp/verify-concept-map-input/
-          just drawio-compare-prebuilt tmp/verify-concept-map-input 99 tmp/verify-concept-map-output
-      - name: Preserve the Linux diagnostic comparison
+          gh run download 47964739512 --name drawio-linux-concept-map-origin --dir tmp/verify-concept-map-origin
+          mkdir -p tmp/verify-concept-map-raw
+          ./target/debug/krr drawio rasterize --input tmp/verify-concept-map-origin/rendered-native --output tmp/verify-concept-map-raw
+          sha256sum tmp/verify-concept-map-origin/rendered-native/concept-maps.svg tmp/verify-concept-map-raw/concept-maps.png
+      - name: Preserve the Linux raw native PNG
         if: always() && inputs.verify_filter == 'linux-geometry'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: drawio-linux-concept-map-origin
-          path: tmp/verify-concept-map-output
+          name: drawio-linux-concept-map-raw
+          path: tmp/verify-concept-map-raw
           if-no-files-found: error
   verify-windows-regressions:
     name: Windows targeted render regressions
