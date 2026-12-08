@@ -2642,7 +2642,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 450e08e3e30679c0b155cd696471d502cd02cb68
+          ref: ec666bca4f416dd4f662582651309677b05b98e8
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
@@ -2656,7 +2656,7 @@ jobs:
           tool: cargo-nextest@0.9.148
       - name: Confirm fixed candidate and run capacity and coverage contracts
         run: |
-          test "$(git rev-parse HEAD)" = "450e08e3e30679c0b155cd696471d502cd02cb68"
+          test "$(git rev-parse HEAD)" = "ec666bca4f416dd4f662582651309677b05b98e8"
           cargo --version
           cargo llvm-cov --version
           for suite in active_profile build_profile split_build; do
