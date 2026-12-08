@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -24,6 +25,9 @@ class PrePushDispatcherTest(unittest.TestCase):
         self.remote_log = self.root / "review-remote.log"
         self.remote_url_log = self.root / "review-remote-url.log"
         self.origin_url = "https://example.test/repository.git"
+        self.real_git = shutil.which("git")
+        if self.real_git is None:
+            raise RuntimeError("git is required")
         self.repository.mkdir()
         self.bin_directory.mkdir()
         subprocess.run(
@@ -73,6 +77,8 @@ class PrePushDispatcherTest(unittest.TestCase):
             'printf "%s\\n" "$*" > "$ISSUE_ARGUMENTS_LOG"; cat > "$ISSUE_STDIN_LOG" ;;\n'
             '  scripts/hooks/pre_push_head_guard.py) printf "head-guard\\n" >> "$ORDER_LOG"; '
             'cat >/dev/null ;;\n'
+            '  scripts/hooks/release_self_review_gate.py) printf "self-review\\n" >> "$ORDER_LOG" ;;\n'
+            '  scripts/hooks/run_locked_command.py) printf "scoped:%s\\n" "$*" >> "$ORDER_LOG" ;;\n'
             '  *) exit 2 ;;\n'
             'esac\nexit 0\n',
         )
@@ -92,6 +98,7 @@ class PrePushDispatcherTest(unittest.TestCase):
         push_input: str = "",
         just_consume_stdin: bool = False,
         dispatcher_arguments: tuple[str, ...] = (),
+        target_drift: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         environment = os.environ.copy()
         environment["PATH"] = f"{self.bin_directory}:{environment['PATH']}"
@@ -102,6 +109,8 @@ class PrePushDispatcherTest(unittest.TestCase):
         environment["REVIEW_REMOTE_URL_LOG"] = str(self.remote_url_log)
         environment["JUST_EXIT"] = str(just_exit)
         environment["JUST_CONSUME_STDIN"] = "1" if just_consume_stdin else "0"
+        environment["TARGET_DRIFT"] = "1" if target_drift else "0"
+        environment["TARGET_COUNT"] = str(self.root / "target-count")
         return subprocess.run(
             ["bash", str(SCRIPT), *dispatcher_arguments],
             cwd=self.repository,
@@ -129,6 +138,68 @@ class PrePushDispatcherTest(unittest.TestCase):
             capture_output=True,
             text=True,
         )
+
+    def prepare_os_fix(self) -> tuple[str, str]:
+        branch = "release/os-fix-v0.4.27-153"
+        subprocess.run(["git", "switch", "-c", branch], cwd=self.repository,
+                       check=True, capture_output=True, text=True)
+        self.write_executable(
+            "git",
+            '#!/bin/sh\n'
+            'if [ "$1" = "ls-remote" ]; then\n'
+            '  count=0; [ ! -f "$TARGET_COUNT" ] || count=$(cat "$TARGET_COUNT")\n'
+            '  count=$((count + 1)); printf "%s\\n" "$count" > "$TARGET_COUNT"\n'
+            '  if [ "$TARGET_DRIFT" = 1 ] && [ "$count" -gt 1 ]; then\n'
+            '    printf "%040d\\trefs/heads/release/v0.4.27\\n" 2\n'
+            '  else printf "%040d\\trefs/heads/release/v0.4.27\\n" 1; fi\n'
+            'else\n'
+            f'  exec "{self.real_git}" "$@"\n'
+            'fi\n',
+        )
+        return branch, self.head_sha()
+
+    def test_os_fix_push_runs_review_and_scoped_check_without_full_check(self) -> None:
+        branch, head = self.prepare_os_fix()
+        update = f"refs/heads/{branch} {head} refs/heads/{branch} {'0' * 40}\n"
+        result = self.run_dispatcher(push_input=update, dispatcher_arguments=("origin", self.origin_url))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            "issue", "head-guard", "self-review",
+            "scoped:scripts/hooks/run_locked_command.py -- python3 scripts/hooks/os_limited_fix_check.py "
+            f"--base {'0' * 39}1 --head {head}", "head-guard",
+        ])
+        self.assertEqual(self.issue_stdin.read_text(), update)
+
+    def test_os_fix_rejects_wrong_remote_refs_multiple_updates_and_head(self) -> None:
+        branch, head = self.prepare_os_fix()
+        good = f"refs/heads/{branch} {head} refs/heads/{branch} {'0' * 40}\n"
+        cases = [
+            (good, ("upstream", self.origin_url)),
+            (good, ("origin", "https://example.test/wrong.git")),
+            (good.replace(f"refs/heads/{branch} ", "refs/heads/other ", 1), ("origin", self.origin_url)),
+            (f"refs/heads/{branch} {head} refs/heads/other {'0' * 40}\n", ("origin", self.origin_url)),
+            (good + good, ("origin", self.origin_url)),
+            (good.replace(head, "f" * 40), ("origin", self.origin_url)),
+        ]
+        for update, arguments in cases:
+            with self.subTest(update=update, arguments=arguments):
+                result = self.run_dispatcher(push_input=update, dispatcher_arguments=arguments)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("self-review", self.log.read_text())
+                self.assertNotIn("check:", self.log.read_text())
+                self.log.unlink()
+
+    def test_os_fix_rejects_target_release_head_drift(self) -> None:
+        branch, head = self.prepare_os_fix()
+        update = f"refs/heads/{branch} {head} refs/heads/{branch} {'0' * 40}\n"
+        result = self.run_dispatcher(push_input=update, dispatcher_arguments=("origin", self.origin_url),
+                                     target_drift=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("対象release HEADが変わりました", result.stderr)
+        lines = self.log.read_text().splitlines()
+        self.assertEqual(lines[:3], ["issue", "head-guard", "self-review"])
+        self.assertTrue(lines[3].startswith("scoped:"))
+        self.assertEqual(len(lines), 4)
 
     def assert_quality_check_runs(
         self, push_input: str, dispatcher_arguments: tuple[str, ...] = ()
