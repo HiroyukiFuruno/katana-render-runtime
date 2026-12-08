@@ -37,7 +37,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/test-and-build.yml"
-SUPPORTED_WORKFLOW_SHA256 = "2a66ca31212293ce045597858b053160f4721c12cab35a7afc970c919275c729"
+SUPPORTED_WORKFLOW_SHA256 = "91de47a9d53c30419203891af107595e0a0551d86804e586002fd7023a88eac2"
 SCHEMA = 1
 FRESHNESS_SECONDS = 24 * 60 * 60
 MARKER = "<!-- krr-local-macos-evidence:v1 -->"
@@ -70,6 +70,7 @@ COMMANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("runtime-asset-checksums", ("just", "runtime-asset-check")),
 )
 SCOPE_PARAMETERS = {
+    "__CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT": "1",
     "CARGO": "cargo",
     "CARGO_BUILD_TARGET": "aarch64-apple-darwin",
     "CARGO_BUILD_RUSTFLAGS": "-D warnings",

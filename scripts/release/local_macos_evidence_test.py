@@ -492,6 +492,20 @@ def snapshots(
 
 
 class LocalMacosEvidenceTest(unittest.TestCase):
+    def test_managed_workflows_and_local_scope_pin_cargo_layout_compatibility(self) -> None:
+        name = "__CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT"
+        setting = f'  {name}: "1"\n'
+        for workflow in ("test-and-build.yml", "release-preflight.yml", "release.yml",
+                         "release-publish-retry.yml"):
+            with self.subTest(workflow=workflow):
+                content = (EVIDENCE.ROOT / ".github/workflows" / workflow).read_text(encoding="utf8")
+                self.assertEqual(content.count(setting), 1)
+                self.assertIn(setting, content.split("\njobs:", 1)[0].split("\nenv:\n", 1)[1])
+        self.assertEqual(EVIDENCE.SCOPE_PARAMETERS[name], "1")
+        self.assertTrue(EVIDENCE.workflow_scope_supported())
+        self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
+                            "2a66ca31212293ce045597858b053160f4721c12cab35a7afc970c919275c729")
+
     def test_nextest_binding_is_required_and_official(self) -> None:
         payload = json.loads(comment_body(valid_comment()).split("\n", 1)[1])
         tools = payload["tools"]
