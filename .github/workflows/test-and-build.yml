@@ -2661,6 +2661,7 @@ jobs:
         with:
           shared-key: ci-v2-ubuntu-latest-stable-default
       - name: Confirm fixed candidate and run capacity and coverage contracts
+        if: inputs.verify_filter != 'linux-geometry'
         run: |
           test "$(git rev-parse HEAD)" = "994cd13ca798cce972f6c45884d7cf871f1c0ff0"
           cargo --version
@@ -2672,10 +2673,32 @@ jobs:
       - name: Install Linux runtime test prerequisites
         run: bash scripts/release/install-linux-runtime-prerequisites.sh
       - name: Run only the Draw.io export-bound regression cases
+        if: inputs.verify_filter != 'linux-geometry'
         run: just --command cargo test -p katana-render-runtime --test drawio_katana_transfer --all-features --locked packaged_drawio_keeps_complete_export_bounds -- --nocapture --test-threads=1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        if: inputs.verify_filter == 'linux-geometry'
+        with:
+          bun-version: "1.4.5"
+      - name: Compare the rich-inline geometry against independent Chrome
+        if: inputs.verify_filter == 'linux-geometry'
+        run: |
+          test "$(git rev-parse HEAD)" = "994cd13ca798cce972f6c45884d7cf871f1c0ff0"
+          bun install --frozen-lockfile
+          just browser-install
+          just krr-build
+          mkdir -p tmp/verify-concept-map-input
+          cp tests/fixtures/drawio/official/blog/concept-maps.drawio tmp/verify-concept-map-input/
+          just drawio-compare-prebuilt tmp/verify-concept-map-input 99 tmp/verify-concept-map-output
+      - name: Preserve the Linux diagnostic comparison
+        if: always() && inputs.verify_filter == 'linux-geometry'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: drawio-linux-concept-map-origin
+          path: tmp/verify-concept-map-output
+          if-no-files-found: error
   verify-windows-regressions:
     name: Windows targeted render regressions
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && inputs.verify_filter != 'linux'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/verify' && inputs.verify_platform == 'release26-spot' && (inputs.verify_filter == '' || inputs.verify_filter == 'windows')
     runs-on: windows-latest
     env:
       __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
