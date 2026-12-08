@@ -37,7 +37,7 @@ fn centered_unwrapped_mixed_inline_run_keeps_one_group() -> Result<(), Box<dyn s
 #[test]
 fn nested_inline_run_advances_following_text() -> Result<(), Box<dyn std::error::Error>> {
     let svg = render(
-        r#"<!doctype html><body style="margin:0;background:transparent"><div style="width:560px;font-size:30px;font-family:Lato;white-space:nowrap"><span>FORCES THAT <span style="color:#bd6300">PROMOTE</span> CHANGE</span></div></body>"#,
+        r#"<!doctype html><body style="margin:0;background:transparent"><div style="width:560px;font-size:30px;font-family:Lato;white-space:nowrap"><span>FORCES THAT<span style="color:#bd6300">PROMOTE</span>CHANGE</span></div></body>"#,
     )?;
     let document = roxmltree::Document::parse(&svg)?;
     let lines = text_extents(&document)?;
