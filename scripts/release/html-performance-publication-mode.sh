@@ -4,7 +4,7 @@ set -euo pipefail
 readonly version="${1#v}"
 case "$version" in
     0.4.25) readonly release_input_head=598b0dc0adf74fda1b91609c9a279882ef55577d ;;
-    0.4.26) readonly release_input_head=b7b2496b4c77d271370f753872d49f0419a21652 ;;
+    0.4.26) readonly release_input_head=faa330763b28dca0ca93816730490d420acdc88c ;;
     *) printf '%s\n' required; exit 0 ;;
 esac
 render_inputs=(Cargo.toml Cargo.lock rust-toolchain.toml crates scripts/build scripts/html tests/fixtures/html package.json bun.lock)
