@@ -47,10 +47,15 @@ function readCompareRecipes(source: string): CompareRecipes {
     throw new Error("Unsupported Draw.io CI compare command");
   }
   if (
-    !/run_root="\$\(mktemp -d tmp\/krr-drawio-ci\.XXXXXX\)"/.test(ci) ||
+    !/run_root="tmp\/krr-drawio-ci\.\$\(bun -e 'process\.stdout\.write\(crypto\.randomUUID\(\)\)'\)"/.test(
+      ci,
+    ) ||
+    !ci.includes(
+      'python3 scripts/hooks/managed_validation_output.py --family drawio-ci --output "$run_root" -- just drawio-compare-ci-owned {{quote(min_score)}} "$run_root"',
+    ) ||
     !/output="\$run_root\/representative"/.test(ci)
   ) {
-    throw new Error("Draw.io CI output must be a new representative child directory");
+    throw new Error("Draw.io CI output must use managed fresh representative storage");
   }
   const prebuilt = recipeBody(
     source,
