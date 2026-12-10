@@ -15,9 +15,11 @@ LEGACY_PRODUCER_SHA256 = frozenset({
     "721ec42d4ba7ce2e06beba9cda6458e68f7b0e27222b3f9cd1fb16e6eec63736",
 })
 # 現行の測定には実行ファイルの固定処理も含めて照合する。
-CPU_PRODUCER_SHA256 = "e22d240c16cfe3650e340472709f7a9e6fa1b6470c2ef898f4e523e41e135f20"
+# e31c4db1 は観測・実行ファイル固定を維持し、stage90 の回収との排他だけを追加した。
+CPU_PRODUCER_SHA256 = "7ad1129007805de0f8afc46ca590c0badef0ce8a1d72cdb8c9e10a65211e5a60"
 HISTORICAL_FROZEN_CPU_PRODUCER_SHA256 = frozenset({
     "9ba41f12d73e0e9afaab9ca3d6f94d3c25860fb6bffae6e24fffb6841fae6b5a",
+    "e22d240c16cfe3650e340472709f7a9e6fa1b6470c2ef898f4e523e41e135f20",
 })
 HISTORICAL_CPU_PRODUCER_SHA256 = frozenset({
     "d85831696766a9087f9c589c2bc3a545ce918e40d7d79094ee769824f236dc4e",
