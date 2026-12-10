@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import managed_validation_output as managed
+from local_review_state import ReviewError
 
 
 class ManagedValidationOutputTest(unittest.TestCase):
@@ -75,6 +76,20 @@ class ManagedValidationOutputTest(unittest.TestCase):
         self.assertEqual(managed.run_managed("html-stage90", new, command, self.root, keep_previous=True), 0)
         self.assertTrue(old.is_dir())
         self.assertTrue(new.is_dir())
+
+    def test_stage90_capture_rejects_while_performance_producer_holds_ownership(self) -> None:
+        release_scripts = Path(__file__).resolve().parents[1] / "release"
+        with patch.object(sys, "path", [str(release_scripts), *sys.path]):
+            from produce_html_performance_evidence import candidate_build_locks
+
+        output = self.root / "tmp/html-performance-stage90/capture"
+        code = "from pathlib import Path; Path('tmp/html-performance-stage90/capture').mkdir()"
+        with candidate_build_locks(self.root):
+            with self.assertRaisesRegex(ReviewError, "another local review is active"):
+                self.execute("html-stage90", output, code)
+            self.assertFalse(output.exists())
+        self.assertEqual(self.execute("html-stage90", output, code), 0)
+        self.assertTrue(output.is_dir())
 
     def test_retained_bundle_reference_protects_previous_stage(self) -> None:
         old = self.root / "tmp/html-performance-stage90/old"

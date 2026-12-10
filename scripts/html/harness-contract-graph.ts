@@ -465,6 +465,9 @@ const RTK_PROXY_DRY_RUN_RECIPES = [
   "html-fidelity-check",
   "html-fidelity-interim-check",
   "html-fidelity-release95-check",
+  "html-fidelity-check-owned",
+  "html-fidelity-interim-check-owned",
+  "html-fidelity-release95-check-owned",
   "build-capacity-check",
 ] as const;
 
@@ -4912,7 +4915,7 @@ const MOON_TERMINAL_SOURCES = {
   "scripts/hooks/run_parallel_checks.py":
     "243154bf4192bb1e24f218fea13c53b43bc4a7c6a81c7220320a5d81c0152a90",
   "scripts/html/harness-contract-cli.ts":
-    "4936fe8b6c50636ffada2938130fddea2bc8e4b68d1d9758a5ba4e87bb33aaf5",
+    "4fdc5cb271bc6896fe454b220849d97eeb4278c99c00ac03998da18e55d6212b",
 } as const;
 
 function moonTerminalSourcesRegistered(

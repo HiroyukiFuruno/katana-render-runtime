@@ -238,16 +238,21 @@ class CurrentHostLoadPreflightTest(unittest.TestCase):
             host._method(records)
 
     def test_historical_frozen_producer_still_requires_reviewed_freeze_helper(self) -> None:
-        previous = "9ba41f12d73e0e9afaab9ca3d6f94d3c25860fb6bffae6e24fffb6841fae6b5a"
-        records = {
-            host.PRODUCER: (previous, 1),
-            host.ADAPTER: (host.CPU_ADAPTER_SHA256, 1),
-            host.FREEZE_HELPER: (host.FREEZE_HELPER_SHA256, 1),
-        }
-        self.assertEqual(host._method(records), "cpu-busy")
-        records[host.FREEZE_HELPER] = ("0" * 64, 1)
-        with self.assertRaisesRegex(ValueError, "unreviewed"):
-            host._method(records)
+        for previous in (
+            "9ba41f12d73e0e9afaab9ca3d6f94d3c25860fb6bffae6e24fffb6841fae6b5a",
+            "e22d240c16cfe3650e340472709f7a9e6fa1b6470c2ef898f4e523e41e135f20",
+        ):
+            with self.subTest(producer=previous):
+                records = {
+                    host.PRODUCER: (previous, 1),
+                    host.ADAPTER: (host.CPU_ADAPTER_SHA256, 1),
+                    host.FREEZE_HELPER: (host.FREEZE_HELPER_SHA256, 1),
+                }
+                self.assertEqual(host._method(records), "cpu-busy")
+                for source in (host.ADAPTER, host.FREEZE_HELPER):
+                    modified = {**records, source: ("0" * 64, 1)}
+                    with self.assertRaisesRegex(ValueError, "unreviewed"):
+                        host._method(modified)
 
     def test_historical_cpu_producer_is_not_a_current_observer(self) -> None:
         with TemporaryDirectory() as directory:

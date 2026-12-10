@@ -13,6 +13,7 @@ import {
   moonStaticTaskProjection,
   policyContract,
   REVIEWED_MOON_VERSION,
+  RUNTIME_QUALITY_LEAVES,
 } from "./harness-contract-graph";
 import moonAuthorityInputs from "./moon-authority-inputs.json";
 import { nativeCoverageCacheTask } from "./native-coverage-cache-contract";
@@ -340,6 +341,40 @@ export function runtimeBundleCacheActionAuthorized(
   );
 }
 
+function runtimeQualityCacheActionAuthorized(contract: MoonRunContract, target: string): boolean {
+  const entry = RUNTIME_QUALITY_LEAVES.find(([id]) => target === `krr:${id}-producer`);
+  if (!entry) return false;
+  const [id] = entry;
+  const task = contract.tasks[`${id}-producer`];
+  return (
+    task?.leaf === "runtime-unused-script-verify-run" &&
+    task.options.cache === "local" &&
+    task.deps.join("\0") === "runtime-classic-generation-evidence"
+  );
+}
+
+function validateRuntimeQualityCachedProducers(
+  contract: MoonRunContract,
+  actions: Map<string, MoonTaskAction>,
+): void {
+  const usedCache = RUNTIME_QUALITY_LEAVES.some(
+    ([id]) => actions.get(`krr:${id}-producer`)?.status === "cached",
+  );
+  if (!usedCache) return;
+  // キャッシュの復元だけでは各証跡の現在性を保証できないため、ensure-all の実行を必須にする。
+  const aggregate = contract.tasks["runtime-unused-script-regression"];
+  const aggregateAction = actions.get("krr:runtime-unused-script-regression");
+  if (
+    aggregate?.leaf !== "runtime-unused-script-final-verify-run" ||
+    aggregate.options.cache !== false ||
+    aggregate.deps.join("\0") !==
+      RUNTIME_QUALITY_LEAVES.map(([id]) => `${id}-producer`).join("\0") ||
+    !aggregateAction ||
+    aggregateAction.status !== "passed"
+  )
+    throw new Error("cached runtime quality requires an uncached ensure-all aggregate");
+}
+
 function nativeCoverageProducerForTarget(
   contract: MoonRunContract,
   target: string,
@@ -513,6 +548,7 @@ function validateReportActions(
   if ([...actions.keys()].sort().join("\0") !== targets.join("\0"))
     throw new Error("Moon task actions differ from the coverage closure");
   validateNativeCachedProducers(root, actions, nativeCachedProducers);
+  validateRuntimeQualityCachedProducers(contract, actions);
   return actions;
 }
 
@@ -528,7 +564,9 @@ function validateOneReportAction(
 ): "root" | "performance" | undefined {
   const nativeProducer = nativeCoverageProducerForTarget(contract, target);
   const allowCached =
-    runtimeBundleCacheActionAuthorized(contract, target) || nativeProducer !== undefined;
+    runtimeBundleCacheActionAuthorized(contract, target) ||
+    runtimeQualityCacheActionAuthorized(contract, target) ||
+    nativeProducer !== undefined;
   validateTaskAction(action, task, targetHash, allowCached, startedNs, finishedNs);
   if (action.status === "cached" && runtimeBundleCacheActionAuthorized(contract, target))
     validateRuntimeBundleCacheManifest(root, targetHash);

@@ -680,6 +680,10 @@ describe("fixed native artifact and Python collector bindings", () => {
         (value: string) => value.replace('    "html-dynamic-fidelity-interim-check",\n', ""),
       ],
       [
+        "owned recipe substituted",
+        (value: string) => value.replace('"html-fidelity-check-owned",', '"other-recipe",'),
+      ],
+      [
         "loop binding",
         (value: string) => value.replace('["--dry-run", recipe]', '["--dry-run", otherRecipe]'),
       ],
@@ -5163,6 +5167,66 @@ test("runtime bundle cache leaf is authorized in the coverage closure but synthe
     expect(() => verifyMoonRun(fixture.root, request)).toThrow(
       "cached Moon report is not the current on-disk run report",
     );
+  });
+});
+
+function cacheRuntimeQualityProducerAction(
+  fixture: TerminalFixture,
+  hash: string,
+  terminalType = "output-hydration",
+): TerminalAction {
+  const action = terminalAction(fixture, "krr:runtime-quality-owned-validation-contract-producer");
+  action.status = "cached";
+  action.operations = [
+    { status: "passed", meta: { type: "hash-generation", hash } },
+    { status: "cached", meta: { type: terminalType } },
+  ];
+  return action;
+}
+
+test("runtime quality producer cache is authorized only with the uncached ensure-all aggregate", () => {
+  withTerminalFixture((fixture) => {
+    const target = "krr:runtime-quality-owned-validation-contract-producer";
+    const targetHash = fixture.report.context.targetStates[target]?.hash;
+    if (!targetHash) throw new Error("runtime quality target hash is missing");
+    cacheRuntimeQualityProducerAction(fixture, targetHash);
+    const proof: unknown = verifyMoonRun(fixture.root, terminalRequest(fixture));
+    expect(proof).toMatchObject({ schema: 1, status: "verified" });
+  });
+});
+
+test.each([
+  "missing aggregate",
+  "cached aggregate",
+  "wrong target",
+  "wrong terminal operation",
+  "wrong action hash",
+] as const)("runtime quality producer cache rejects %s", (mutation) => {
+  withTerminalFixture((fixture) => {
+    const target = "krr:runtime-quality-owned-validation-contract-producer";
+    const targetHash = fixture.report.context.targetStates[target]?.hash;
+    if (!targetHash) throw new Error("runtime quality target hash is missing");
+    const action = cacheRuntimeQualityProducerAction(
+      fixture,
+      mutation === "wrong action hash" ? "2".repeat(64) : targetHash,
+      mutation === "wrong terminal operation" ? "sync-operation" : undefined,
+    );
+    if (mutation === "missing aggregate") {
+      fixture.report.actions = fixture.report.actions.filter(
+        (candidate) =>
+          candidate !== terminalAction(fixture, "krr:runtime-unused-script-regression"),
+      );
+    } else if (mutation === "cached aggregate") {
+      const aggregate = terminalAction(fixture, "krr:runtime-unused-script-regression");
+      aggregate.status = "cached";
+      aggregate.operations = [
+        { status: "passed", meta: { type: "hash-generation", hash: "1".repeat(64) } },
+        { status: "cached", meta: { type: "output-hydration" } },
+      ];
+    } else if (mutation === "wrong target") {
+      action.node.params.target = "krr:runtime-quality-unknown-producer";
+    }
+    expect(() => verifyMoonRun(fixture.root, terminalRequest(fixture))).toThrow();
   });
 });
 
