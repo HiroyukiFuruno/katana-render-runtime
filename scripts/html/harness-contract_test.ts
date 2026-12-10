@@ -680,6 +680,10 @@ describe("fixed native artifact and Python collector bindings", () => {
         (value: string) => value.replace('    "html-dynamic-fidelity-interim-check",\n', ""),
       ],
       [
+        "owned recipe substituted",
+        (value: string) => value.replace('"html-fidelity-check-owned",', '"other-recipe",'),
+      ],
+      [
         "loop binding",
         (value: string) => value.replace('["--dry-run", recipe]', '["--dry-run", otherRecipe]'),
       ],

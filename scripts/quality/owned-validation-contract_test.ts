@@ -924,6 +924,9 @@ test.each([
     "html-fidelity-check",
     "html-fidelity-interim-check",
     "html-fidelity-release95-check",
+    "html-fidelity-check-owned",
+    "html-fidelity-interim-check-owned",
+    "html-fidelity-release95-check-owned",
   ]) {
     const result = spawnSync("just", ["--dry-run", recipe], {
       cwd: root,
@@ -932,6 +935,12 @@ test.each([
     });
     expect(result.status).toBe(0);
     const output = `${result.stdout}\n${result.stderr}`;
+    if (recipe.startsWith("html-fidelity-") && !recipe.endsWith("-owned")) {
+      const ownedRecipe = `${recipe}-owned`;
+      expect(output).toContain(`-- just ${ownedRecipe} "$root"`);
+      expect(output).toContain(`else just ${ownedRecipe}; fi`);
+      continue;
+    }
     const buildCommands = [
       ...output.matchAll(
         /(?:^|;\s*)((?:rtk proxy )?cargo test --release -p katana-render-runtime --lib --no-run[^;>\n]*)(?=\s*>)/gu,

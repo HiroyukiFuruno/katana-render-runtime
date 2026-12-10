@@ -465,6 +465,9 @@ const RTK_PROXY_DRY_RUN_RECIPES = [
   "html-fidelity-check",
   "html-fidelity-interim-check",
   "html-fidelity-release95-check",
+  "html-fidelity-check-owned",
+  "html-fidelity-interim-check-owned",
+  "html-fidelity-release95-check-owned",
   "build-capacity-check",
 ] as const;
 
