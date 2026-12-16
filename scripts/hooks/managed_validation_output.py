@@ -72,7 +72,26 @@ def _marker(path: Path) -> Path:
     return path.parent / f".{path.name}.managed.json"
 
 
-def _references(root: Path) -> list[Path]:
+def _lease(path: Path) -> Path:
+    return _marker(path).with_suffix(".lease")
+
+
+def _open_lease(output: Path, *, create: bool = False) -> int:
+    import fcntl
+
+    flags = os.O_RDWR | os.O_NOFOLLOW
+    if create:
+        flags |= os.O_CREAT | os.O_EXCL
+    descriptor = os.open(_lease(output), flags, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def _references(root: Path, family: str) -> list[Path]:
     raw = os.environ.get("CARGO_CAPACITY_PROTECTED_REFS")
     values: object = json.loads(raw) if raw is not None else []
     if not isinstance(values, list):
@@ -82,6 +101,9 @@ def _references(root: Path) -> list[Path]:
         if not isinstance(item, str) or not Path(item).is_absolute():
             raise ValueError("protected references must be absolute paths")
         refs.append(Path(item).resolve(strict=False))
+    if family == "scratch":
+        # 使い捨ての出力に対する再利用予約は、明示された保護参照から取得する。
+        return refs
     # 測定の現行基準・候補が原本に束縛される場合は、そのrun全体を保護する。
     tmp = root / "tmp"
     retained = tmp / "html-performance-retained"
@@ -142,15 +164,55 @@ def _remove_owned(path: Path, marker: Path) -> None:
     marker.unlink()
 
 
-def _dispose(output: Path, info: dict[str, object], references: list[Path]) -> None:
-    if _overlaps(output, references):
-        _write_marker(output, info)
-        return
+def _process_table() -> dict[int, tuple[int, int, str]]:
+    raw = subprocess.check_output(
+        ["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,lstart="],
+        env={**os.environ, "LC_ALL": "C"}, text=True, timeout=5,
+    )
+    table = {}
+    for line in raw.splitlines():
+        pid, parent, group, state, started = line.split(None, 4)
+        if not state.startswith("Z"):
+            table[int(pid)] = (int(parent), int(group), started)
+    if os.getpid() not in table:
+        raise ValueError("cannot verify current process identity")
+    return table
+
+
+def _scratch_processes_active(info: dict[str, object]) -> bool:
+    tracked = info.get("cargo_descendants")
+    if tracked is None:
+        return False
+    if not isinstance(tracked, dict):
+        return True
     try:
+        table = _process_table()
+        return any(str(pid) in tracked and tracked[str(pid)] == started
+                   for pid, (_, _, started) in table.items())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return True
+
+
+def _dispose(output: Path, info: dict[str, object], references: list[Path]) -> bool:
+    if _overlaps(output, references) or _scratch_processes_active(info):
+        _write_marker(output, info)
+        return False
+    descriptor = None
+    try:
+        if info.get("scratch_lease") is True:
+            descriptor = _open_lease(output)
         _remove_owned(output, _marker(output))
+        if descriptor is not None:
+            _lease(output).unlink()
     except (OSError, ValueError) as error:
         print(f"managed validation output cleanup failed: {error}", file=sys.stderr)
-        _write_marker(output, info)
+        if _marker(output).exists():
+            _write_marker(output, info)
+        return False
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+    return True
 
 
 def _resumable_stage(family: str, output: Path) -> bool:
@@ -172,7 +234,8 @@ def _dispose_unless_resumable(family: str, output: Path, info: dict[str, object]
 def _recover_abandoned(family: str, namespace: Path, references: list[Path]) -> None:
     for marker in namespace.glob(".*.managed.json"):
         info = _read_marker(marker)
-        if not info or info.get("family") != family or info.get("status") not in ("running", "failed", "interrupted"):
+        recoverable = ("running", "failed", "interrupted", "cleanup_pending")
+        if not info or info.get("family") != family or info.get("status") not in recoverable:
             continue
         pid, child_pid = info.get("pid"), info.get("child_pid")
         # Windowsには安全なkill(0)がない。POSIXでもchild情報欠落時は保守的に残す。
@@ -222,30 +285,90 @@ def _child_group_alive(child: subprocess.Popen[bytes]) -> bool:
     return True
 
 
-def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT, *, keep_previous: bool = False) -> int:
+def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
+                          info: dict[str, object], signum: int) -> None:
+    if info.get("cargo_descendants") == "unverified":
+        # 通知で親子関係が失われる前に、継承FDを閉じた子のPIDと開始時刻を保存する。
+        try:
+            table = _process_table()
+            parents: dict[int, list[int]] = {}
+            descendants = [pid for pid, (_, group, _) in table.items() if group == child.pid]
+            if not descendants:
+                raise ValueError("Cargo process group exited before observation")
+            for pid, (parent, _, _) in table.items():
+                parents.setdefault(parent, []).append(pid)
+            tracked: dict[str, str] = {}
+            while descendants:
+                pid = descendants.pop()
+                if str(pid) not in tracked:
+                    tracked[str(pid)] = table[pid][2]
+                    descendants.extend(parents.get(pid, ()))
+            info["cargo_descendants"] = tracked
+            _write_marker(output, info)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            info["cargo_descendants"] = "unverified"
+            print(f"managed validation output cannot verify Cargo descendants: {error}", file=sys.stderr)
+    try:
+        os.killpg(child.pid, signum)
+    except ProcessLookupError:
+        pass
+
+
+def _wait_for_scratch_cargo(child: subprocess.Popen[bytes], output: Path, info: dict[str, object],
+                            pending: list[int]) -> int:
+    while True:
+        if pending:
+            _signal_scratch_cargo(child, output, info, pending.pop(0))
+        try:
+            status = child.wait(timeout=0.1)
+        except subprocess.TimeoutExpired:
+            continue
+        if not pending:
+            return status
+
+
+def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT, *,
+                keep_previous: bool = False, scratch_cargo: bool = False) -> int:
     root = root.resolve()
     output = validate_output(family, str(output), root)
+    if scratch_cargo and (family != "scratch" or any(
+        arg == "--target-dir" or arg.startswith("--target-dir=") for arg in command
+    )):
+        raise ValueError("scratch Cargo requires the scratch family and owns the target directory")
+    environment = None
+    if scratch_cargo:
+        environment = {**os.environ, "CARGO_TARGET_DIR": str(output),
+                       "CARGO_BUILD_BUILD_DIR": str(output / "build")}
     namespace = output.parent
     namespace.mkdir(parents=True, exist_ok=True)
     lock_path = root / "tmp" / f".managed-validation-output.{family}.lock"
     with review_lock(lock_path):
         validate_output(family, str(output), root)
-        references = _references(root)
+        references = _references(root, family)
         _recover_abandoned(family, namespace, references)
         info: dict[str, object] = {"family": family, "output": str(output), "pid": os.getpid(), "status": "running"}
+        if scratch_cargo and os.name != "nt":
+            info["scratch_lease"] = True
+            # 起動後にマーカーを書けない場合でも、終了不明の出力を次の実行から保護する。
+            info["cargo_descendants"] = "unverified"
         with _marker(output).open("x", encoding="utf-8") as marker:
             json.dump(info, marker, sort_keys=True)
         child: subprocess.Popen[bytes] | None = None
         interrupted: int | None = None
+        pending: list[int] = []
 
         def stop(signum: int, _frame: FrameType | None) -> None:
             nonlocal interrupted
-            interrupted = signum
-            if child is not None and child.poll() is None:
+            if interrupted is None:
+                interrupted = signum
+            if info.get("scratch_lease"):
+                pending.append(signum)
+                return
+            if child is not None:
                 try:
                     if os.name != "nt":
-                        os.killpg(child.pid, signal.SIGTERM)
-                    else:
+                        os.killpg(child.pid, signum)
+                    elif child.poll() is None:
                         child.terminate()
                 except ProcessLookupError:
                     pass
@@ -258,16 +381,32 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
             for sig in old:
                 signal.signal(sig, stop)
             try:
-                child = subprocess.Popen(command, cwd=root, start_new_session=(os.name != "nt"))
+                lease = _open_lease(output, create=True) if info.get("scratch_lease") else None
+                try:
+                    # 子孫が別のプロセスグループへ移っても、継承したFDで出力を保護する。
+                    child = subprocess.Popen(command, cwd=root, env=environment,
+                                             start_new_session=(os.name != "nt"),
+                                             pass_fds=(lease,) if lease is not None else ())
+                finally:
+                    if lease is not None:
+                        os.close(lease)
                 info["child_pid"] = child.pid
                 _write_marker(output, info)
-                if interrupted is not None:
-                    stop(interrupted, None)
-                status = child.wait()
+                if lease is not None:
+                    status = _wait_for_scratch_cargo(child, output, info, pending)
+                    if interrupted is None:
+                        info.pop("cargo_descendants", None)
+                else:
+                    if interrupted is not None:
+                        stop(interrupted, None)
+                    status = child.wait()
             except OSError as error:
                 print(f"managed validation output: {error}", file=sys.stderr)
                 if child is not None and child.poll() is None:
-                    stop(int(signal.SIGTERM), None)
+                    if info.get("scratch_lease"):
+                        _signal_scratch_cargo(child, output, info, interrupted or signal.SIGTERM)
+                    else:
+                        stop(int(signal.SIGTERM), None)
                     try:
                         child.wait(timeout=5)
                     except subprocess.TimeoutExpired:
@@ -293,11 +432,12 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
             return status
         info["status"] = "success"
         if family == "scratch":
-            _dispose(output, info, _references(root))
+            info["status"] = "cleanup_pending"
+            _dispose(output, info, _references(root, family))
         else:
             _write_marker(output, info)
         if family != "scratch" and not keep_previous:
-            _retire_previous(family, namespace, output, _references(root))
+            _retire_previous(family, namespace, output, _references(root, family))
         return 0
 
 
@@ -306,13 +446,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--family", required=True, choices=sorted(FAMILIES))
     parser.add_argument("--output", required=True)
     parser.add_argument("--keep-previous", action="store_true")
+    parser.add_argument("--scratch-cargo", action="store_true",
+                        help="Keep Cargo target and intermediate output in the managed scratch directory")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if not args.command or args.command[0] != "--" or len(args.command) == 1:
         parser.error("use -- COMMAND [ARG ...]")
     try:
         output = validate_output(args.family, args.output)
-        return run_managed(args.family, output, args.command[1:], keep_previous=args.keep_previous)
+        return run_managed(args.family, output, args.command[1:],
+                           keep_previous=args.keep_previous, scratch_cargo=args.scratch_cargo)
     except (OSError, ValueError) as error:
         print(f"managed validation output: {error}", file=sys.stderr)
         return 2
