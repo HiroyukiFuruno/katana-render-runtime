@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,29 @@ class ManagedValidationOutputTest(unittest.TestCase):
         self.assertEqual(managed.run_managed("html-stage90", new, second, self.root), 0)
         self.assertTrue(old.is_dir())
 
+    def test_scratch_skips_retained_bundles_and_keeps_explicit_reservations(self) -> None:
+        bundle = self.root / "tmp/html-performance-retained/run-a/measurement/bundle/bundle.json"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_text("unfinished bundle")
+        output = self.root / "tmp/validation-scratch/reserved"
+        script = (
+            "import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); "
+            "from managed_validation_output import run_managed; "
+            "raise SystemExit(run_managed('scratch',Path(sys.argv[3]),sys.argv[4:],Path(sys.argv[2])))"
+        )
+        argv = [sys.executable, "-B", "-c", script, str(Path(managed.__file__).parent),
+                str(self.root), str(output), sys.executable, "-c",
+                "from pathlib import Path; Path('tmp/validation-scratch/reserved').mkdir()"]
+        with patch.dict(os.environ, {"CARGO_CAPACITY_PROTECTED_REFS": json.dumps([str(output)])}):
+            self.assertEqual(subprocess.run(argv, timeout=10, check=False).returncode, 0)
+        self.assertTrue(output.is_dir())
+        successor = output.with_name("successor")
+        self.assertEqual(self.execute("scratch", successor,
+            "from pathlib import Path; Path('tmp/validation-scratch/successor').mkdir()"), 0)
+        self.assertFalse(output.exists())
+        self.assertFalse(successor.exists())
+        self.assertEqual(bundle.read_text(), "unfinished bundle")
+
     def test_malformed_protection_fails_closed_before_execution(self) -> None:
         output = self.output("drawio-ci", "krr-drawio-ci.invalid")
         with patch.dict(os.environ, {"CARGO_CAPACITY_PROTECTED_REFS": "not-json"}):
@@ -100,6 +124,33 @@ class ManagedValidationOutputTest(unittest.TestCase):
         self.assertEqual(self.execute("scratch", output, "from pathlib import Path; Path('tmp/validation-scratch/probe').mkdir()"), 0)
         self.assertFalse(output.exists())
         self.assertFalse((output.parent / ".probe.managed.json").exists())
+
+    def test_scratch_cargo_removes_build_output_but_preserves_external_log(self) -> None:
+        for status in (0, 7):
+            with self.subTest(status=status):
+                output = self.root / f"tmp/validation-scratch/cargo-{status}"
+                log = self.root / f"result-{status}.txt"
+                command = [
+                    sys.executable, "-c",
+                    "import os, pathlib, sys; target = pathlib.Path(os.environ['CARGO_TARGET_DIR']); "
+                    "build = pathlib.Path(os.environ['CARGO_BUILD_BUILD_DIR']); "
+                    "assert build.parent == target; build.mkdir(parents=True); "
+                    "(build / 'artifact').touch(); pathlib.Path(sys.argv[1]).touch(); "
+                    "raise SystemExit(int(sys.argv[2]))",
+                    str(log), str(status),
+                ]
+                self.assertEqual(managed.run_managed(
+                    "scratch", output, command, self.root, scratch_cargo=True,
+                ), status)
+                self.assertFalse(output.exists())
+                self.assertTrue(log.is_file())
+
+    def test_scratch_cargo_rejects_target_directory_override(self) -> None:
+        output = self.root / "tmp/validation-scratch/probe"
+        with self.assertRaisesRegex(ValueError, "owns the target directory"):
+            managed.run_managed("scratch", output, ["cargo", "build", "--target-dir", "other"],
+                                self.root, scratch_cargo=True)
+        self.assertFalse(output.exists())
 
     def test_released_protection_does_not_keep_old_run_forever(self) -> None:
         old = self.output("drawio-ci", "krr-drawio-ci.first")
@@ -122,23 +173,98 @@ class ManagedValidationOutputTest(unittest.TestCase):
         self.assertFalse(old.exists())
 
     @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
-    def test_interruption_cleans_output(self) -> None:
-        output = self.output("html-fidelity", "run-1")
-        output.parent.mkdir()
-        child_code = "import pathlib,time; pathlib.Path('tmp/html-fidelity-runs/run-1').mkdir(); time.sleep(30)"
-        script = (
-            f"import sys; sys.path.insert(0, {str(Path(managed.__file__).parent)!r}); import managed_validation_output as m; "
-            f"from pathlib import Path; raise SystemExit(m.run_managed('html-fidelity', Path({str(output)!r}), "
-            f"[sys.executable, '-c', {child_code!r}], Path({str(self.root)!r})))"
+    def test_scratch_cargo_recovers_after_detached_child_releases_lease(self) -> None:
+        self.assert_detached_child_is_protected(True)
+
+    @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
+    def test_interrupted_scratch_cargo_protects_detached_child_without_lease(self) -> None:
+        self.assert_detached_child_is_protected(False)
+
+    def assert_detached_child_is_protected(self, inherit_lease: bool) -> None:
+        output = self.root / "tmp/validation-scratch/detached"
+        ready = self.root / "ready"
+        release = self.root / "release"
+        result = self.root / "result"
+        child_code = (
+            "import sys,time; from pathlib import Path; output,ready,release,result=map(Path,sys.argv[1:]); "
+            "ready.touch(); deadline=time.monotonic()+4\n"
+            "while not release.exists() and time.monotonic()<deadline: time.sleep(.01)\n"
+            "result.write_text(str(output.is_dir()))"
         )
-        process = subprocess.Popen([sys.executable, "-c", script], cwd=self.root)
-        marker = output.parent / ".run-1.managed.json"
-        deadline = time.monotonic() + 5
-        while (not marker.exists() or not output.exists()) and time.monotonic() < deadline:
-            time.sleep(0.01)
-        process.terminate()
-        self.assertEqual(process.wait(timeout=10), 143)
+        parent_code = (
+            "import os,subprocess,sys,time; from pathlib import Path; "
+            "output,ready,release,result=map(Path,sys.argv[1:5]); output.mkdir(); "
+            "lease=output.parent/('.'+output.name+'.managed.lease'); inode=lease.stat().st_ino; "
+            "fds=[]\n"
+            "for fd in range(3,128):\n"
+            " try:\n  if os.fstat(fd).st_ino==inode: fds.append(fd)\n"
+            " except OSError: pass\n"
+            "assert len(fds)==1\n"
+            "subprocess.Popen([sys.executable,'-c',sys.argv[5],*sys.argv[1:5]], "
+            "start_new_session=True,pass_fds=tuple(fds) if sys.argv[6]=='True' else ()); "
+            "deadline=time.monotonic()+4\n"
+            "while not ready.exists() and time.monotonic()<deadline: time.sleep(.01)\n"
+            "assert ready.exists()\n"
+            "if sys.argv[6]=='False': time.sleep(4)"
+        )
+        parent = [sys.executable, "-c", parent_code, *map(str, (output, ready, release, result)),
+                  child_code, str(inherit_lease)]
+        launch = (
+            "import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); "
+            "from managed_validation_output import run_managed; "
+            "raise SystemExit(run_managed('scratch',Path(sys.argv[3]),sys.argv[4:],Path(sys.argv[2]),scratch_cargo=True))"
+        )
+        argv = [sys.executable, "-c", launch, str(Path(managed.__file__).parent),
+                str(self.root), str(output), *parent]
+        with subprocess.Popen(argv) as launcher:
+            deadline = time.monotonic() + 4
+            while not ready.exists() and launcher.poll() is None and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertTrue(ready.exists())
+            if not inherit_lease:
+                launcher.send_signal(signal.SIGINT)
+            self.assertEqual(launcher.wait(timeout=10), 0 if inherit_lease else 130)
+        self.assertTrue(output.is_dir())
+        successor = output.with_name("successor")
+        command = [sys.executable, "-c", "import os; from pathlib import Path; Path(os.environ['CARGO_TARGET_DIR']).mkdir()"]
+        self.assertEqual(managed.run_managed("scratch", successor, command, self.root, scratch_cargo=True), 0)
+        self.assertTrue(output.is_dir())
+        release.touch()
+        deadline = time.monotonic() + 4
+        while output.exists() and time.monotonic() < deadline:
+            if result.is_file():
+                self.assertEqual(managed.run_managed("scratch", successor, command, self.root, scratch_cargo=True), 0)
+            time.sleep(.01)
+        self.assertEqual(result.read_text(), "True")
         self.assertFalse(output.exists())
+        self.assertFalse(managed._lease(output).exists())
+
+    @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
+    def test_interruption_cleans_output(self) -> None:
+        script = (
+            "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+            "from managed_validation_output import run_managed; "
+            "raise SystemExit(run_managed('html-fidelity', Path(sys.argv[2]), sys.argv[4:], Path(sys.argv[3])))"
+        )
+        child_code = "import pathlib,sys,time; pathlib.Path(sys.argv[1]).mkdir(); time.sleep(30)"
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=sig):
+                output = self.output("html-fidelity", f"run-{sig.value}")
+                argv = [sys.executable, "-c", script, str(Path(managed.__file__).parent),
+                        str(output), str(self.root), sys.executable, "-c", child_code, str(output)]
+                process = subprocess.Popen(argv, cwd=self.root)
+                try:
+                    deadline = time.monotonic() + 5
+                    while not output.exists() and process.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(output.is_dir())
+                    process.send_signal(sig)
+                    self.assertEqual(process.wait(timeout=10), 128 + sig.value)
+                    self.assertFalse(output.exists())
+                finally:
+                    if process.poll() is None:
+                        process.terminate()
+                        process.wait(timeout=10)
 
 
 if __name__ == "__main__":
