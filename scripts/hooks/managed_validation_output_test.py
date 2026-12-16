@@ -180,6 +180,43 @@ class ManagedValidationOutputTest(unittest.TestCase):
     def test_interrupted_scratch_cargo_protects_detached_child_without_lease(self) -> None:
         self.assert_detached_child_is_protected(False)
 
+    @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
+    def test_scratch_cargo_terminates_child_when_marker_write_fails(self) -> None:
+        output = self.root / "tmp/validation-scratch/failed-marker"
+        ready, received, release = (self.root / name for name in ("ready", "received", "release"))
+        code = (
+            "import signal,sys,time; from pathlib import Path; "
+            "ready,received,release=map(Path,sys.argv[1:]);\n"
+            "def stop(signum,frame):\n received.write_text(str(signum))\n raise SystemExit(0)\n"
+            "signal.signal(signal.SIGTERM,stop); ready.touch(); deadline=time.monotonic()+9\n"
+            "while not release.exists() and time.monotonic()<deadline: time.sleep(.01)"
+        )
+        write_marker = managed._write_marker
+        first_write = True
+
+        def fail_first_write(path: Path, info: dict[str, object]) -> None:
+            nonlocal first_write
+            if first_write:
+                first_write = False
+                deadline = time.monotonic() + 4
+                while not ready.exists() and time.monotonic() < deadline:
+                    time.sleep(.01)
+                self.assertTrue(ready.exists())
+                raise OSError("test marker write failure")
+            write_marker(path, info)
+
+        try:
+            with patch.object(managed, "_write_marker", side_effect=fail_first_write):
+                code_result = managed.run_managed(
+                    "scratch", output, [sys.executable, "-c", code, *map(str, (ready, received, release))],
+                    self.root, scratch_cargo=True,
+                )
+            self.assertTrue(received.exists())
+            self.assertEqual(received.read_text(), str(signal.SIGTERM.value))
+            self.assertEqual(code_result, 127)
+        finally:
+            release.touch()
+
     def assert_detached_child_is_protected(self, inherit_lease: bool) -> None:
         output = self.root / "tmp/validation-scratch/detached"
         ready = self.root / "ready"

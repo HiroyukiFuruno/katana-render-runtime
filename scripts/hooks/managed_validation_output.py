@@ -285,35 +285,40 @@ def _child_group_alive(child: subprocess.Popen[bytes]) -> bool:
     return True
 
 
+def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
+                          info: dict[str, object], signum: int) -> None:
+    if info.get("cargo_descendants") == "unverified":
+        # 通知で親子関係が失われる前に、継承FDを閉じた子のPIDと開始時刻を保存する。
+        try:
+            table = _process_table()
+            parents: dict[int, list[int]] = {}
+            descendants = [pid for pid, (_, group, _) in table.items() if group == child.pid]
+            if not descendants:
+                raise ValueError("Cargo process group exited before observation")
+            for pid, (parent, _, _) in table.items():
+                parents.setdefault(parent, []).append(pid)
+            tracked: dict[str, str] = {}
+            while descendants:
+                pid = descendants.pop()
+                if str(pid) not in tracked:
+                    tracked[str(pid)] = table[pid][2]
+                    descendants.extend(parents.get(pid, ()))
+            info["cargo_descendants"] = tracked
+            _write_marker(output, info)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            info["cargo_descendants"] = "unverified"
+            print(f"managed validation output cannot verify Cargo descendants: {error}", file=sys.stderr)
+    try:
+        os.killpg(child.pid, signum)
+    except ProcessLookupError:
+        pass
+
+
 def _wait_for_scratch_cargo(child: subprocess.Popen[bytes], output: Path, info: dict[str, object],
                             pending: list[int]) -> int:
     while True:
         if pending:
-            # 通知で親子関係が失われる前に、継承FDを閉じた子のPIDと開始時刻を保存する。
-            if "cargo_descendants" not in info:
-                try:
-                    table = _process_table()
-                    parents: dict[int, list[int]] = {}
-                    descendants = [pid for pid, (_, group, _) in table.items() if group == child.pid]
-                    if not descendants:
-                        raise ValueError("Cargo process group exited before observation")
-                    for pid, (parent, _, _) in table.items():
-                        parents.setdefault(parent, []).append(pid)
-                    tracked: dict[str, str] = {}
-                    while descendants:
-                        pid = descendants.pop()
-                        if str(pid) not in tracked:
-                            tracked[str(pid)] = table[pid][2]
-                            descendants.extend(parents.get(pid, ()))
-                    info["cargo_descendants"] = tracked
-                except (OSError, ValueError, subprocess.SubprocessError) as error:
-                    info["cargo_descendants"] = "unverified"
-                    print(f"managed validation output cannot verify Cargo descendants: {error}", file=sys.stderr)
-                _write_marker(output, info)
-            try:
-                os.killpg(child.pid, pending.pop(0))
-            except ProcessLookupError:
-                pass
+            _signal_scratch_cargo(child, output, info, pending.pop(0))
         try:
             status = child.wait(timeout=0.1)
         except subprocess.TimeoutExpired:
@@ -344,6 +349,8 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
         info: dict[str, object] = {"family": family, "output": str(output), "pid": os.getpid(), "status": "running"}
         if scratch_cargo and os.name != "nt":
             info["scratch_lease"] = True
+            # 起動後にマーカーを書けない場合でも、終了不明の出力を次の実行から保護する。
+            info["cargo_descendants"] = "unverified"
         with _marker(output).open("x", encoding="utf-8") as marker:
             json.dump(info, marker, sort_keys=True)
         child: subprocess.Popen[bytes] | None = None
@@ -387,6 +394,8 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
                 _write_marker(output, info)
                 if lease is not None:
                     status = _wait_for_scratch_cargo(child, output, info, pending)
+                    if interrupted is None:
+                        info.pop("cargo_descendants", None)
                 else:
                     if interrupted is not None:
                         stop(interrupted, None)
@@ -394,7 +403,10 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = ROOT
             except OSError as error:
                 print(f"managed validation output: {error}", file=sys.stderr)
                 if child is not None and child.poll() is None:
-                    stop(int(signal.SIGTERM), None)
+                    if info.get("scratch_lease"):
+                        _signal_scratch_cargo(child, output, info, interrupted or signal.SIGTERM)
+                    else:
+                        stop(int(signal.SIGTERM), None)
                     try:
                         child.wait(timeout=5)
                     except subprocess.TimeoutExpired:
