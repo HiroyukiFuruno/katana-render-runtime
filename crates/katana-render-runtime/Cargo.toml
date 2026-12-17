@@ -125,7 +125,7 @@ nix = { version = "0.32.0", default-features = false, features = ["resource"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
 # 公開済みCPU SDKの最小構成に合わせ、ローカルSkia改変や独自SDKへ依存しない。
-skia-safe = { version = "=0.158.0", default-features = false, features = ["binary-cache", "pdf"] }
+skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "pdf"] }
 
 [target.'cfg(windows)'.dependencies]
 fontique = { version = "=0.14.0", default-features = false, features = ["system"] }
@@ -151,7 +151,7 @@ which = "8.0.7"
 brotli-decompressor = { workspace = true }
 
 [dev-dependencies]
-env_logger = { version = "=0.11.12", default-features = false }
+env_logger = { version = "=0.11.13", default-features = false }
 imageproc = { version = "0.27.0", default-features = false }
 rstest = { version = "0.29.1", default-features = false }
 tempfile = { workspace = true }
