@@ -48,10 +48,11 @@ def assert_workspace_dependency(
     dependency_name: str,
     expected_path: str,
     *,
+    section: str = "dependencies",
     exact_version: bool = False,
 ) -> None:
     manifest = load_manifest(packages[package_name])
-    dependency = manifest.get("dependencies", {}).get(dependency_name)
+    dependency = manifest.get(section, {}).get(dependency_name)
     if dependency != {"workspace": True}:
         raise SystemExit(f"{package_name} must depend on {dependency_name} from the workspace")
 
@@ -68,10 +69,12 @@ def assert_workspace_dependency(
         )
 
 
+split = tuple(map(int, version.split("."))) >= (0, 4, 27)
 assert_workspace_dependency(
     "katana-render-runtime",
     "katana-render-runtime-assets",
     "crates/katana-render-runtime-assets",
+    section="dev-dependencies" if split else "dependencies",
     exact_version=True,
 )
 assert_workspace_dependency(
@@ -79,5 +82,18 @@ assert_workspace_dependency(
     "katana-render-runtime",
     "crates/katana-render-runtime",
 )
+if split:
+    import subprocess
+
+    for command in (
+        ["node_modules/katana-render-validation/scripts/source-quality/file_length_test.py"],
+        ["node_modules/katana-render-validation/scripts/source-quality/file_length.py",
+         "--root", ".", "--mode", "changed", "--base", "805d199265c015b515af11f3e5db640a59203d04"],
+        ["scripts/release/module_graph.py"],
+        ["scripts/release/module_proof_test.py"],
+        ["scripts/release/module_proof.py", "check"],
+    ):
+        subprocess.run([sys.executable, "-B", *command], check=True)
+
 print(f"all three package versions and internal dependencies match {version}")
 PY

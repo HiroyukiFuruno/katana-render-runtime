@@ -56,6 +56,17 @@ jobs:
           cd release-source
           bash ../release-tools/scripts/release/verify-version.sh "${RELEASE_TAG}"
 
+      - name: Verify split renderer dependencies from the immutable tag
+        working-directory: release-source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')"
+          if dpkg --compare-versions "$version" ge 0.4.27; then
+            python3 -B scripts/release/module_graph.py
+            python3 -B scripts/release/module_proof.py check
+          fi
+
       - name: Publish crates.io from release tag
         env:
           GH_TOKEN: ${{ github.token }}
