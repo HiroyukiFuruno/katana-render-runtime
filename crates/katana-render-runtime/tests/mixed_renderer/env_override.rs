@@ -12,7 +12,6 @@ impl EnvOverride {
         Self { key, original }
     }
 
-    #[allow(dead_code)]
     pub(crate) fn set(key: &'static str, value: impl AsRef<OsStr>) -> Self {
         let original = std::env::var_os(key);
         unsafe { std::env::set_var(key, value) };

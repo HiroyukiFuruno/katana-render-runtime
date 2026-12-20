@@ -82,3 +82,20 @@ fn input_with_theme(kind: RenderKind, source: &str) -> RenderInput {
         ..input(kind, source)
     }
 }
+
+#[test]
+fn nested_override_restores_the_original_environment() -> Result<(), String> {
+    let _guard = ENV_LOCK.lock().map_err(|error| error.to_string())?;
+    let key = "KRR_TEST_MIXED_RENDERER_RESTORE";
+    let original = std::env::var_os(key);
+    {
+        let _value = EnvOverride::set(key, "temporary");
+        {
+            let _empty = EnvOverride::unset(key);
+            assert!(std::env::var_os(key).is_none());
+        }
+        assert_eq!(std::env::var_os(key), Some("temporary".into()));
+    }
+    assert_eq!(std::env::var_os(key), original);
+    Ok(())
+}
