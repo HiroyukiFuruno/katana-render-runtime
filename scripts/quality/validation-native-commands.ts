@@ -60,6 +60,8 @@ export function validationNativeCommands(): void {
   });
 
   test.each([
+    "./scripts/runtime-assets/update-drawio_test.ts",
+    "./scripts/runtime-assets/published-asset_test.ts",
     "./scripts/mermaid/native-source-manifest_test.ts",
     "./scripts/mermaid/reference_svg_geometry_test.ts",
   ])("the required runtime asset regression cannot be omitted: %s", (sourceManifestTest) => {

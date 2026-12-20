@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 from pathlib import Path
 
@@ -40,11 +41,26 @@ def verify_installed(name: str, directory: Path) -> None:
     verify_owner(ROOT, name, files, read)
 
 
+def asset_sources(metadata: dict[str, object]) -> dict[str, str]:
+    sources: dict[str, str] = {}
+    for name in [*BUNDLES, *GROUPS["plantuml"]]:
+        directory = owner_directory(ROOT, metadata, name)
+        relative = "plantuml_renderer/asset.rs" if name == "katana-render-plantuml" else "runtime_assets.rs"
+        source = directory / "src/markdown" / relative
+        if not source.is_file() or source.is_symlink() or source.resolve() != source:
+            raise ValueError(f"invalid runtime asset source in {name}")
+        sources[name] = source.read_text(encoding="utf-8")
+    return sources
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=[*GROUPS, "assets", "all", *SOURCE_ROOTS])
+    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", *SOURCE_ROOTS])
     group = parser.parse_args().group
     metadata = cargo_metadata(ROOT)
+    if group == "asset-sources":
+        print(json.dumps(asset_sources(metadata)))
+        return
     if group in SOURCE_ROOTS:
         print(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))
         return

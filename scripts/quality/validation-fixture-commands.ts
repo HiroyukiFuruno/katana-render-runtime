@@ -9,6 +9,10 @@ export const sources = {
   "scripts/local.py": '# Lane("assets", "check-standard")\n',
   "scripts/tool.ts": "export const value = 1;\n",
   "scripts/runtime-assets/runtime-asset-common.ts": "export const catalogFixture = true;\n",
+  "scripts/runtime-assets/runtime-asset-catalog-reader.ts":
+    "export const catalogReaderFixture = true;\n",
+  "scripts/runtime-assets/runtime-asset-paths.ts": "export const pathsFixture = true;\n",
+  "scripts/runtime-assets/runtime-asset-checksum.ts": "export const checksumFixture = true;\n",
   "scripts/runtime-assets/runtime-package-asset-compressor.ts": 'export const mode = "--check";\n',
   "scripts/tool_test.ts": 'import { test } from "bun:test"; test("value", () => {});\n',
   "scripts/helper.js": "export const helper = 1;\n",

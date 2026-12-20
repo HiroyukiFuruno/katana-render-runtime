@@ -11,8 +11,22 @@ import {
 import { unitCommand } from "./owned-unit-commands";
 
 export function removeReviewedRuntimeAssetTests(lines: string[]): string[] | undefined {
-  const withoutPatchedMermaid = removeReviewedTestToken(
+  const withoutDownload = removeReviewedTestToken(
     lines,
+    "./scripts/runtime-assets/update-drawio_test.ts",
+    "./scripts/runtime-assets/update_test.ts",
+    "./scripts/runtime-assets/published-asset_test.ts",
+  );
+  if (!withoutDownload) return undefined;
+  const withoutPublishedOwner = removeReviewedTestToken(
+    withoutDownload,
+    "./scripts/runtime-assets/published-asset_test.ts",
+    "./scripts/runtime-assets/update_test.ts",
+    "./scripts/runtime-assets/latest-check_test.ts",
+  );
+  if (!withoutPublishedOwner) return undefined;
+  const withoutPatchedMermaid = removeReviewedTestToken(
+    withoutPublishedOwner,
     "./scripts/runtime-assets/patched-mermaid-build_test.ts",
     "./scripts/runtime-assets/mermaid-patched-build-recipe_test.ts",
     "./scripts/mermaid/official_renderer_i18n_test.ts",

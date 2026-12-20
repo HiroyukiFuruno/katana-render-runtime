@@ -62,6 +62,9 @@ function generatedRustFingerprint(
   const digest = [
     "scripts/runtime-assets/runtime-package-asset-compressor.ts",
     "scripts/runtime-assets/runtime-asset-common.ts",
+    "scripts/runtime-assets/runtime-asset-catalog-reader.ts",
+    "scripts/runtime-assets/runtime-asset-paths.ts",
+    "scripts/runtime-assets/runtime-asset-checksum.ts",
     "scripts/html/harness-contract-policy.json",
     "Justfile",
     context.policy.ciWorkflow,
