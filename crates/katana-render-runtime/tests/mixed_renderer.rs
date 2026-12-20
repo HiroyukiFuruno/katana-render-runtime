@@ -2,13 +2,12 @@
 mod env_override;
 
 use env_override::EnvOverride;
-use katana_render_contract::{
-    RenderConfig, RenderContext, RenderInput, RenderKind, RenderPolicy, Renderer,
+use katana_render_runtime::markdown::color_preset::DiagramColorPreset;
+use katana_render_runtime::markdown::svg_rasterize::{RasterizedSvg, SvgRasterizeOps};
+use katana_render_runtime::{
+    PlantUmlRenderer, RenderConfig, RenderContext, RenderInput, RenderKind, RenderPolicy,
+    RenderThemeMode, RenderThemeSnapshot, Renderer, RuntimePathResolver,
 };
-use katana_render_mermaid::RuntimePathResolver as MermaidRuntimePathResolver;
-use katana_render_plantuml::PlantUmlRenderer;
-use katana_render_plantuml::RuntimePathResolver as PlantUmlRuntimePathResolver;
-use katana_svg_engine::markdown::svg_rasterize::{RasterizedSvg, SvgRasterizeOps};
 
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -32,9 +31,8 @@ fn rasterize_mermaid() -> Result<RasterizedSvg, String> {
 }
 
 fn render_mermaid_svg() -> Result<String, String> {
-    let (_, renderer) =
-        MermaidRuntimePathResolver::resolve_renderer(RenderKind::Mermaid, None, None)
-            .map_err(|error| error.to_string())?;
+    let (_, renderer) = RuntimePathResolver::resolve_renderer(RenderKind::Mermaid, None, None)
+        .map_err(|error| error.to_string())?;
     let output = renderer
         .render(&input(
             RenderKind::Mermaid,
@@ -49,7 +47,7 @@ fn render_mermaid_svg() -> Result<String, String> {
 }
 
 fn render_plantuml_svg() -> Result<String, String> {
-    let jar_path = PlantUmlRuntimePathResolver::resolve(RenderKind::PlantUml, None)
+    let jar_path = RuntimePathResolver::resolve(RenderKind::PlantUml, None)
         .map_err(|error| error.to_string())?;
     let renderer = PlantUmlRenderer::with_runtime_path(jar_path);
     let output = renderer
@@ -67,7 +65,31 @@ fn input(kind: RenderKind, source: &str) -> RenderInput {
         source: source.to_owned(),
         config: RenderConfig::default(),
         policy: RenderPolicy::default(),
-        context: RenderContext::default(),
+        context: RenderContext {
+            theme: Some(light_theme()),
+            ..RenderContext::default()
+        },
+    }
+}
+
+// 分離前の回帰は両方とも明色を指定する。プロセス全体の初期値は暗色。
+fn light_theme() -> RenderThemeSnapshot {
+    let preset = DiagramColorPreset::light();
+    RenderThemeSnapshot {
+        mode: RenderThemeMode::Light,
+        background: preset.background.to_string(),
+        text: preset.text.to_string(),
+        fill: preset.fill.to_string(),
+        stroke: preset.stroke.to_string(),
+        arrow: preset.arrow.to_string(),
+        drawio_label_color: preset.drawio_label_color.to_string(),
+        mermaid_theme: preset.mermaid_theme.to_string(),
+        plantuml_class_bg: preset.plantuml_class_bg.to_string(),
+        plantuml_note_bg: preset.plantuml_note_bg.to_string(),
+        plantuml_note_text: preset.plantuml_note_text.to_string(),
+        syntax_theme_dark: preset.syntax_theme_dark.to_string(),
+        syntax_theme_light: preset.syntax_theme_light.to_string(),
+        preview_text: preset.preview_text.to_string(),
     }
 }
 

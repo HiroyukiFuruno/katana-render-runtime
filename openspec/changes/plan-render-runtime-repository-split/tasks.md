@@ -305,7 +305,7 @@
 - [ ] 4.1.15.4.10.68.22 JS runtime #13の初回レビューでC++ Sourceの未初期化パディングをRustで読み取るP1を検出した。`374f34e` で格納領域を `MaybeUninit` のまま保持し、C++の値をRustから読まず移動させないよう修正した。既存27件と固定HTML eager cacheの別isolate 3回の受理を再確認し、個別返信・解決後に最新HEADの再レビューを依頼した。修正後の公開依存を使用したHTML正式検証は未実施。
 - [ ] 4.1.15.4.10.68.23 `374f34e` の再レビューで指摘0件となり3 OS CIは成功したが、Linuxカバレッジ `48997877758` で新APIの `src/lib.rs` と `src/v8_script.rs` が未実行と判明した。固定ソース用キャッシュをV8で生成し別isolateで42を実行する恒久回帰を署名HEAD `5c04f36` へ追加し、単体28件・結合3件が成功。Draftで最新レビューを依頼した。公開候補の依存予定JS 0.1.2・SVG 0.4.35・Bridge 0.1.9・MathJax 0.4.28は隔離Cargo manifestの版解決が各1系統で成立した。正式なレジストリ版での照合とカバレッジ再実行は未完了。
 - [ ] 4.2 KRRでは公開registryからの3 OS clean build、CLI導入、既存利用側の互換受入、旧版との公開契約テスト、複数機能の組み合わせを検証する。採用する全依存版の正式検査は所有repoの証跡をrelease manifestと照合する。
-- [ ] 4.2.1 固定KRRの `mixed_mermaid_svg_plantuml_jni_svg_keeps_the_svg_route_stable` を、Mermaid、SVGラスタライズ、PlantUML JNIを組み合わせるKRR側の統合回帰として引き継ぐ。各機能の正式採点は所有repoで完了させる。
+- [x] 4.2.1 固定KRRの `mixed_mermaid_svg_plantuml_jni_svg_keeps_the_svg_route_stable` を、Mermaid、SVGラスタライズ、PlantUML JNIを組み合わせるKRR側の統合回帰として引き継ぐ。各機能の正式採点は所有repoで完了させる。
 - [ ] 4.2.2 公開CLI、ディスパッチ、組み立て、KRR固有の静的検査と回帰を、固定KRRの対象一覧に照合する。移植済みソースのカバレッジ判定は各所有repoの証跡を使用し、KRRに残るソースと統合回帰の検査を回収する。
 - [ ] 4.2.2.1 `diagram_cmd_tests.rs` と `cli_render_regression_tests.rs` の公開コマンド、引数、出力、エラー、警告、attestation、runtime bindingを照合する。複数形式を扱う共通の警告出力はKRRのCLIで検証する。公開Rust APIから同じ描画型と `RenderInput` → `RenderOutput` の契約を検証する。
 - [ ] 4.2.2.1.1 `reference-update`・`compare`・`bench` が利用する `just` のレシピ名と既存引数を維持する。Mermaidのreference/compareとDraw.ioの3入口を各所有側の実レシピへ照合する。旧KRRのMermaid計時、PlantUMLのreference/compare/benchおよび資源解決は、固定された所有側との委譲またはKRRの統合コマンドとして既存挙動を検証する。KRRの通常CIではこれらの機能固有の全量採点を再実行しない。
@@ -318,8 +318,8 @@
 - [x] 4.2.2.3.2.1 統合前の固定KRRから、ルートの公開名53件とMarkdownの公開module 8件を記録した。ルートの52件は対応する所有crateの公開宣言を確認し、残る `RuntimePathResolver` はKRRに残す。旧KRRの `renderer/api.rs` と共通契約の `src/lib.rs` はバイト一致した。Markdown側の `DrawIo` と共通契約側の `Drawio` は別の公開型として照合した。この棚卸しは統合後のコンパイル・利用側の回帰を置き換えない。
 - [x] 4.2.2.3.2.2 統合後に公開漏れを検出できるよう、Markdownの公開module 8件の宣言とソースSHAも固定した。既公開Draw.io資産0.4.26をレジストリのchecksumに照合し、圧縮データ・ライセンス・インデックス・公開ソースの5ファイルの一致を再確認した。統合版の収録物はまだ検証対象外。
 - [x] 4.2.2.3.2.3 公開互換性の比較元 `v0.4.26` のtagが契約一覧のcommitを指すこと、およびマニフェスト6、lock2、Rust公開宣言6、CLI・資産8の計22ファイルのGit blob・SHA-256を照合した。統合候補へ適用する基準の証跡 `tmp/krr-release-contract-baseline-audit-qkbbthe1/audit.json`。統合版での利用側検証には転用しない。
-- [ ] 4.2.2.3.3 KRRの `RuntimePathResolver` からMermaid・Draw.io・MathJax各所有側の公開 `RuntimePathResolver::resolve_renderer` を使う。各所有側の同梱・環境変数・明示パスの分岐を維持する。PlantUMLは公開 `resolve_with_plantuml_cache_dir` で解決したパスからrendererを構築する。旧Markdown `DiagramKind::DrawIo` と共通契約の `RenderKind::Drawio` はそれぞれの公開名を保持する。
-- [ ] 4.2.2.3.4 KRRの `html_browser_preview` を既存のHTML公開APIを利用する統合の例として保持する。操作前後の実キャプチャと自己完結レポート、入力がない場合に出力を作成せず失敗する既存2件を、統合後の公開呼び出しで実行する。
+- [x] 4.2.2.3.3 KRRの `RuntimePathResolver` からMermaid・Draw.io・MathJax各所有側の公開 `RuntimePathResolver::resolve_renderer` を使う。各所有側の同梱・環境変数・明示パスの分岐を維持する。PlantUMLは公開 `resolve_with_plantuml_cache_dir` で解決したパスからrendererを構築する。旧Markdown `DiagramKind::DrawIo` と共通契約の `RenderKind::Drawio` はそれぞれの公開名を保持する。
+- [x] 4.2.2.3.4 KRRの `html_browser_preview` を既存のHTML公開APIを利用する統合の例として保持する。操作前後の実キャプチャと自己完結レポート、入力がない場合に出力を作成せず失敗する既存2件を、統合後の公開呼び出しで実行する。
 - [ ] 4.2.2.4 KRRのリポジトリ横断の品質契約を検証する `scripts/html/harness-contract_test.ts` をKRR側で引き継ぐ。Rust Facts、MathJax、所有ソース、CI/Moonの実DAGと承認済み境界を照合する旧経路を保持し、最終の統合経路でも採用版と検証証跡の束縛を確認する。MermaidとDraw.ioを埋め込んだ実フレームのChrome比較は今回の統合公開で承認済みのHTML 95点を適用し、後続のHTML 99点はIssue #106で追う。
 - [ ] 4.2.2.5 `docs/render-module-dependencies.md` の製品依存図を、11 crateの公開版および統合後のKRRとCLIの `Cargo.lock` に照合する。通常・ビルド・テストの各依存で循環や所有側からKRRへの逆辺を確認する。共通検証、HTMLフレームの採点、固定fixtureの取得などの検証依存は別の図に示し、両図を実際に描画して確認する。
 - [ ] 4.3 保護されたレビューと公開順を維持して統合版を公開する。公開証跡と途中失敗からの再開・復帰手順を確認する。
