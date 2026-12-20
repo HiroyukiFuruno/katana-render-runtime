@@ -1,0 +1,115 @@
+"""分割したunittestの同一ディレクトリ内の継承と入口を静的に照合する。"""
+from __future__ import annotations
+
+import ast
+from pathlib import PurePosixPath
+
+from owned_python_bindings import mutates_unittest_attribute, statement_bound_names
+
+GROUPS = {
+    "scripts/mermaid/native_cli_build_producer_test.py": "native_build_cases_",
+    "scripts/build/cargo_capacity_guard_library_alias_ownership_test.py": "cargo_capacity_guard_library_alias_ownership_test_",
+    "scripts/release/verify_dependency_freshness_test.py": "freshness_cases_",
+    "scripts/release/produce_html_performance_evidence_test.py": "producer_",
+    "scripts/release/verify_html_performance_evidence_test.py": "proof_",
+}
+
+Ref = tuple[str, str]
+
+
+def posix_condition(node: ast.expr) -> bool:
+    if not isinstance(node, ast.Call) or len(node.args) != 2 or node.keywords:
+        return False
+    return (ast.unparse(node.func), ast.unparse(node.args[0])) in {
+        ("unittest.skipIf", "os.name == 'nt'"),
+        ("unittest.skipUnless", "os.name == 'posix'"),
+    }
+
+
+class Suite:
+    def __init__(self, modules: dict[str, ast.Module]) -> None:
+        self.modules = modules
+        self.reached: set[Ref] = set()
+        self.active: set[Ref] = set()
+
+    def binding(self, module: str, name: str) -> ast.stmt:
+        body = self.modules[module].body
+        matches = [stmt for stmt in body if name in statement_bound_names(stmt)]
+        if len(matches) != 1 or any(mutates_unittest_attribute(stmt, {name}) for stmt in body):
+            raise ValueError(name)
+        return matches[0]
+
+    def resolve(self, module: str, base: ast.expr) -> Ref:
+        if isinstance(base, ast.Name):
+            statement = self.binding(module, base.id)
+            if isinstance(statement, ast.ClassDef):
+                return module, base.id
+            if isinstance(statement, ast.ImportFrom) and statement.module and not statement.level:
+                return statement.module, next(a.name for a in statement.names if (a.asname or a.name) == base.id)
+        if isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name):
+            alias = base.value.id
+            statement = self.binding(module, alias)
+            if isinstance(statement, ast.Import):
+                return next(a.name for a in statement.names if (a.asname or a.name) == alias), base.attr
+        raise ValueError(ast.unparse(base))
+
+    def visit(self, ref: Ref) -> None:
+        if ref == ("unittest", "TestCase") or ref in self.reached:
+            return
+        if ref in self.active:
+            raise ValueError(ref)
+        self.active.add(ref)
+        cls = self.binding(*ref)
+        if not isinstance(cls, ast.ClassDef) or not cls.bases or cls.keywords:
+            raise ValueError(ref)
+        if not all(posix_condition(node) for node in cls.decorator_list):
+            raise ValueError(ref)
+        for base in cls.bases:
+            self.visit(self.resolve(ref[0], base))
+        self.reached.add(ref)
+        self.active.remove(ref)
+
+    def check(self, entry: str, prefix: str) -> set[str]:
+        for statement in self.modules[entry].body:
+            if isinstance(statement, ast.ClassDef):
+                self.visit((entry, statement.name))
+            elif isinstance(statement, ast.ImportFrom) and (statement.module or "").startswith(prefix):
+                for alias in statement.names:
+                    self.binding(entry, alias.asname or alias.name)
+                    if isinstance(self.binding(statement.module or "", alias.name), ast.FunctionDef):
+                        continue
+                    self.visit((statement.module or "", alias.name))
+        expected = {
+            (name, cls.name)
+            for name, module in self.modules.items() if name.startswith(prefix)
+            for cls in module.body if isinstance(cls, ast.ClassDef)
+            if any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test")
+                   for node in cls.body)
+        }
+        if not expected or not expected.issubset(self.reached):
+            raise ValueError(expected - self.reached)
+        return {module for module, _ in self.reached} | {entry}
+
+
+Owner = tuple[str, frozenset[str]]
+
+
+def test_owners(sources: dict[str, str]) -> tuple[dict[str, Owner], set[str]]:
+    owners: dict[str, Owner] = {}
+    broken: set[str] = set()
+    for path, prefix in GROUPS.items():
+        key = PurePosixPath(path)
+        paths = {p.stem: name for name in sources if (p := PurePosixPath(name)).parent == key.parent
+                 and p.suffix == ".py" and (p.stem.startswith(prefix) or name == path or
+                 (prefix == "freshness_cases_" and p.stem in {"freshness_svg_case", "freshness_catalog_case"}))}
+        if not paths:
+            continue
+        suite = Suite({name: ast.parse(sources[file]) for name, file in paths.items()})
+        try:
+            found = suite.check(key.stem, prefix)
+        except (KeyError, ValueError, StopIteration):
+            broken.update(paths.values())
+        else:
+            for name in found:
+                owners[paths[name]] = (path, frozenset(cls for mod, cls in suite.reached if name == mod))
+    return owners, broken

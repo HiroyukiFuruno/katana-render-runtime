@@ -12,7 +12,45 @@ import {
   performanceRoot,
 } from "./validation-performance-recipe";
 
+function rendererLocks(root: string, mutation: string) {
+  const harness = `${performanceRoot}/Cargo.lock`;
+  const owner = `[[package]]
+name = "katana-render-html"
+version = "0.4.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "${"c".repeat(64)}"
+dependencies = ["image", "url"]
+`;
+  const text = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
+  const selected = text(harness).replace(
+    'dependencies = ["image", "url"]',
+    'dependencies = ["katana-render-html"]',
+  );
+  let candidate = owner;
+  if (mutation === "missing capture") candidate = owner.replace('["image", "url"]', '["image"]');
+  if (mutation === "different bytes") candidate = owner.replace("c".repeat(64), "d".repeat(64));
+  if (mutation === "local path") candidate = owner.replace(/^source = .*\n/m, "");
+  if (mutation === "ambiguous") candidate = owner.repeat(2);
+  write(root, harness, `${selected}${candidate}`);
+  write(root, "Cargo.lock", `${text("Cargo.lock")}${owner}`);
+}
+
 export function validationPerformancePackages(): void {
+  test("split HTML lock preserves the authenticated image and URL dependencies", () => {
+    const root = performanceHarnessFixture();
+    rendererLocks(root, "");
+    expect(inspectStandalonePerformanceRoute(root).issues).toEqual([]);
+  });
+  test.each(["missing capture", "different bytes", "local path", "ambiguous"])(
+    "split HTML lock rejects %s",
+    (mutation) => {
+      const root = performanceHarnessFixture();
+      rendererLocks(root, mutation);
+      expect(inspectStandalonePerformanceRoute(root).issues.map((issue) => issue.code)).toContain(
+        "performance-harness-lock-unverified",
+      );
+    },
+  );
   test("standalone performance retains the verified URL version of its immutable reference", () => {
     const root = performanceHarnessFixture();
     const lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");

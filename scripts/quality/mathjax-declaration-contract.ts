@@ -1,8 +1,15 @@
-import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { z } from "zod";
+import {
+  closure,
+  compilerFiles,
+  installed,
+  lockEntry,
+  MATHJAX_RUNTIME,
+  profileFlags,
+  requireBoundary,
+  samePaths,
+  sha,
+} from "./mathjax-declaration-compiler";
 
 export const MATHJAX_TYPE_PROFILE = "scripts/quality/tsconfig-owned-native-mathjax.json";
 export const MATHJAX_DECL_PROFILE = "scripts/quality/tsconfig-owned-native-mathjax-decls.json";
@@ -12,12 +19,12 @@ const MATHJAX_RUST_REQUEST_SHA256 =
   "51a88f81c92076dc82ae41aaead41741b84128885f0ff74acc01e2684ba2f807";
 const MATHJAX_RUST_SCRIPTS_SHA256 =
   "cd24a56b27e96d0050eedd814ecce3fa973f480852247f358e5b99d1a4c43e10";
-export const MATHJAX_RUNTIME =
-  "crates/katana-render-runtime/src/markdown/mathjax_renderer/js_runtime/render_mathjax.js";
+
+export { MATHJAX_RUNTIME } from "./mathjax-declaration-compiler";
 export const MATHJAX_ABI =
   "crates/katana-render-runtime/src/markdown/mathjax_renderer/js_runtime/host_mathjax.d.ts";
 // 公式型と注釈境界のレビュー後だけ更新し、検査対象から期待値を自動生成しない。
-const PROVENANCE_SHA256 = "46d28ceaba5f4f59cdcd5a74e349e9e4e354271a37ee0cd80c3ca2052ce325d0";
+const PROVENANCE_SHA256 = "985794f8413337d0c86b0bbe4f2881095ad3b95b3ea63d039cab61e56baea7ea";
 const digestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const provenanceSchema = z.strictObject({
   schema: z.literal(1),
@@ -28,7 +35,7 @@ const provenanceSchema = z.strictObject({
     lockEntrySHA256: digestSchema,
   }),
   compiler: z.strictObject({
-    version: z.literal("7.0.2"),
+    version: z.literal("7.1.2"),
     packageSHA256: digestSchema,
     lockEntrySHA256: digestSchema,
     libs: z.array(z.strictObject({ name: z.string(), sha256: digestSchema })).length(69),
@@ -48,127 +55,6 @@ export interface MathJaxTypeProject {
   name: string;
   files: ReadonlySet<string>;
   options: Readonly<Record<string, unknown>>;
-}
-
-function sha(source: string): string {
-  return createHash("sha256").update(source).digest("hex");
-}
-function samePaths(actual: Iterable<string>, expected: Iterable<string>): boolean {
-  return [...actual].sort().join("\0") === [...expected].sort().join("\0");
-}
-function requireBoundary(valid: boolean, reason: string): void {
-  if (!valid) throw new Error(reason);
-}
-function profileFlags(project: MathJaxTypeProject, consumer: boolean): void {
-  const options = project.options;
-  for (const flag of [
-    "strict",
-    "noImplicitAny",
-    "strictNullChecks",
-    "noUncheckedIndexedAccess",
-    "exactOptionalPropertyTypes",
-    "useUnknownInCatchVariables",
-    "noUnusedLocals",
-    "noUnusedParameters",
-    "noEmit",
-  ])
-    requireBoundary(options[flag] === true, `MathJax strict option missing: ${flag}`);
-  for (const flag of ["allowJs", "checkJs", "skipLibCheck"])
-    requireBoundary(options[flag] === consumer, `MathJax profile option mismatch: ${flag}`);
-  requireBoundary(
-    JSON.stringify(options.lib) === '["es2024"]' && JSON.stringify(options.types) === "[]",
-    "MathJax profile must use ES2024/types[] without DOM",
-  );
-}
-function lockEntry(source: string, name: string): string {
-  const prefix = `"${name}": [`;
-  const rows = source
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith(prefix));
-  requireBoundary(rows.length === 1, `missing or ambiguous Bun lock entry: ${name}`);
-  const row = rows[0];
-  if (!row) throw new Error("missing Bun lock entry");
-  const entry: unknown = JSON.parse(row.slice(row.indexOf(":") + 1).replace(/,$/, ""));
-  return sha(JSON.stringify(entry));
-}
-const installedRoot = fs.realpathSync(path.resolve(import.meta.dir, "../.."));
-function installed(name: string): string {
-  const file = path.join(installedRoot, name);
-  requireBoundary(fs.realpathSync(file) === file, `symlinked compiler input: ${name}`);
-  return fs.readFileSync(file, "utf8");
-}
-function compilerFiles(root: string, profile: string): string[] {
-  const result = execFileSync(
-    "bunx",
-    [
-      "--no-install",
-      "tsc",
-      "--listFilesOnly",
-      "--pretty",
-      "false",
-      "--project",
-      path.join(root, profile),
-    ],
-    { cwd: installedRoot, encoding: "utf8" },
-  );
-  return result.split(/\r?\n/).filter(Boolean);
-}
-function closure(
-  root: string,
-  inputs: string[],
-  read: (name: string) => string,
-  vendor: ReadonlyMap<string, string>,
-  libs: ReadonlyMap<string, string>,
-  pins: string[],
-): Set<string> {
-  const owned = new Set<string>();
-  const foundVendor = new Set<string>();
-  const foundLibs = new Set<string>();
-  const nativeLib = path.join(
-    installedRoot,
-    "node_modules/@typescript",
-    `typescript-${process.platform}-${process.arch}`,
-    "lib",
-  );
-  for (const file of inputs) {
-    requireBoundary(path.isAbsolute(file), "nonphysical compiler input");
-    const relative = path.relative(root, file).replaceAll(path.sep, "/");
-    let source: string;
-    if (path.dirname(file) === nativeLib) {
-      const name = path.basename(file);
-      source = installed(path.relative(installedRoot, file));
-      requireBoundary(libs.get(name) === sha(source), `unknown or changed compiler lib: ${name}`);
-      foundLibs.add(name);
-    } else {
-      source = read(relative);
-      if (vendor.has(relative)) {
-        requireBoundary(
-          vendor.get(relative) === sha(source),
-          `changed official MathJax declaration: ${relative}`,
-        );
-        foundVendor.add(relative);
-      } else {
-        requireBoundary(
-          !relative.startsWith("node_modules/"),
-          `unapproved external declaration: ${relative}`,
-        );
-        requireBoundary(
-          relative === MATHJAX_RUNTIME || relative.endsWith(".d.ts"),
-          `unexpected owned compiler input: ${relative}`,
-        );
-        if (relative.endsWith(".d.ts")) owned.add(relative);
-      }
-    }
-    pins.push(`${file}\0${sha(source)}\n`);
-  }
-  requireBoundary(samePaths(foundLibs, libs.keys()), "incomplete compiler ES declaration closure");
-  if (vendor.size)
-    requireBoundary(
-      samePaths(foundVendor, vendor.keys()),
-      "MathJax official declaration closure changed",
-    );
-  return owned;
 }
 
 export function inspectMathJaxDeclarations(

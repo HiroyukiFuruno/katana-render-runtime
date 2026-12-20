@@ -34,8 +34,14 @@ export const strictRegistrationMutations = [
     "",
   ],
   [
-    "changed audit input binding",
+    "detached audit import",
     "scripts/runtime-bundles/runtime-unused-check.ts",
+    'import { auditRuntimeUnused } from "./unused-audit";',
+    'import { auditRuntimeUnused } from "./other-audit";',
+  ],
+  [
+    "changed audit input binding",
+    "scripts/runtime-bundles/unused-audit.ts",
     "runtimeUnusedContexts(root, inputs)",
     "runtimeUnusedContexts(root)",
   ],
