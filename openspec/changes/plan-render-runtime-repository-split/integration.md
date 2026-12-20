@@ -225,6 +225,11 @@ v0.4.26 の契約を release-contract-baseline.json、移管前の検査を vali
 - [x] 98b68dea の公開前検査（oh7aoupb）は上記の10件に成功した後、Moon実行前のPython検査が分離前の26パスだけを想定しており終了1。Cargo.lock 8197b73d0cd5、bun.lock 708d6a875b1a。最小再現 `python3 -B -m unittest discover -s scripts/hooks -p run_parallel_checks_test.py -k test_current_typescript_preflight_authority_registry_is_consumed_exactly -v`（ec0qdchu、1件失敗）。フック276件到達時点で失敗1、環境によるスキップ5。並行検査は合格に含めない。
 - 独立した期待値にローカルaction 12件、呼び出し元workflow 1件、処理を展開する2ファイルを追加し、実行側と検査側で41件のパス集合と各内容のSHAを比較する。516行のテストを、共通fixture、起動条件、入力、報告、プロセス制御に分離。v7pzrx3uで検出したHEADのimport不足とfixtureの登録漏れを修正した。4c7czdwqで同じ最小再現、通常探索と直接実行それぞれ20件すべてが成功。追加のSHA照合を除き既存20件とヘルパー2件の構文木が一致した。_89hpa1zで後続フック126件、分割後の登録漏れを拒否する負例を含む検査75件が成功。変更999件で200行超過0。
 
+- [x] 244db543 の公開前検査（qfvvm8y7）は `build-capacity-check` で480件中4件失敗、260.348秒、終了1。Cargo.lock 8197b73d0cd5、Rust 1.100.1（20ddd0171）。最小再現 `just --command python3 -B -m unittest discover -s scripts/build -p cargo_capacity_guard_debug_object_ownership_test.py -v -k ActualLLVMFiniteTransactionTests`（_05dzz4u）は5件中4件失敗、終了1。
+- Cargoの出力と増分ビルドのファイルが同じ実体を指す2組を確認したが、単独のオブジェクトを起点に別名を照合する処理が移植時に欠落しており、判定には0組が渡っていた（lo9qfzen）。805d1992 の `library_alias_groups` に戻すと3件が回復した（1fgl03rx）。ファイル名の検査も元の正規表現に戻した。
+- 残る1件では、[rustcの増分ビルドの回収規則](https://doc.rust-lang.org/stable/nightly-rustc/src/rustc_incremental/persist/fs.rs.html) により、2回目のビルド時に旧セッションが消えた。試験内の2回目だけ既存の共有ロックを取ると、旧オブジェクト1件と新旧2セッションが残り、解放後に従来の保護・削除順・再構築の検査が通った（2zr8l87r）。
+- 実Cargo・LLVM 5件、単体50件、ライブラリ別名34件が成功（k7yvjxz7）。初期セッションの変数名衝突を解消し、wkdan74j で型検査682ファイル、55件の再実行、登録漏れと実行条件変更を拒否する検査を含む76件が成功。変更した自作実装1,016ファイルの200行超過0。元の55件の名前、ロック追加以外のテストと補助処理68件、別名判定本体の構文木が一致した。
+
 ## 統合公開後のHTML精度改善
 
 - [ ] KRR本体の統合・公開と公開版の取得・動作確認を完了後、HTMLの描画精度を改善する。公開版の同一入力で公式画像との差とスコアを分析し、原因別の設計・修正・同条件の再測定で改善を確認する。既存の性能・メモリ・描画品質の基準を維持する。

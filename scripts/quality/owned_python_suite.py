@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 
 from owned_python_bindings import mutates_unittest_attribute, statement_bound_names
 
+DEBUG_OBJECT_ENTRY = "scripts/build/cargo_capacity_guard_debug_object_ownership_test.py"
 GROUPS = {
     "scripts/build/cargo_capacity_guard_state_integration_test.py": "capacity_state_cases_",
     "scripts/release/local_macos_evidence_test.py": "mac_cases_",
@@ -18,6 +19,7 @@ GROUPS = {
     "scripts/release/verify_completed_release_context_test.py": "completed_release_cases_",
     "scripts/mermaid/native_cli_build_producer_test.py": "native_build_cases_",
     "scripts/build/cargo_capacity_guard_library_alias_ownership_test.py": "cargo_capacity_guard_library_alias_ownership_test_",
+    DEBUG_OBJECT_ENTRY: "debug_object_cases_",
     "scripts/release/verify_dependency_freshness_test.py": "freshness_cases_",
     "scripts/release/produce_html_performance_evidence_test.py": "producer_",
     "scripts/release/verify_html_performance_evidence_test.py": "proof_",
@@ -32,6 +34,13 @@ SUPPORT_MODULES = {
 
 Ref = tuple[str, str]
 
+DEBUG_OBJECT_LLVM_CLASS = "ActualLLVMFiniteTransactionTests"
+DEBUG_OBJECT_DECORATOR = ast.parse(
+    'unittest.skipUnless(sys.platform == "darwin" and shutil.which("cargo-sweep") and '
+    'shutil.which("xcrun"), "actual LLVM finite transaction requires macOS developer tools")',
+    mode="eval",
+).body
+
 
 def posix_condition(node: ast.expr) -> bool:
     if not isinstance(node, ast.Call) or len(node.args) != 2 or node.keywords:
@@ -43,8 +52,9 @@ def posix_condition(node: ast.expr) -> bool:
 
 
 class Suite:
-    def __init__(self, modules: dict[str, ast.Module]) -> None:
+    def __init__(self, modules: dict[str, ast.Module], entry: str) -> None:
         self.modules = modules
+        self.entry = entry
         self.reached: set[Ref] = set()
         self.active: set[Ref] = set()
 
@@ -69,6 +79,15 @@ class Suite:
                 return next(a.name for a in statement.names if (a.asname or a.name) == alias), base.attr
         raise ValueError(ast.unparse(base))
 
+    def decorators_valid(self, ref: Ref, cls: ast.ClassDef) -> bool:
+        if self.entry != PurePosixPath(DEBUG_OBJECT_ENTRY).stem:
+            return all(posix_condition(node) for node in cls.decorator_list)
+        if ref == (self.entry, DEBUG_OBJECT_LLVM_CLASS):
+            return len(cls.decorator_list) == 1 and ast.dump(
+                cls.decorator_list[0], include_attributes=False
+            ) == ast.dump(DEBUG_OBJECT_DECORATOR, include_attributes=False)
+        return not cls.decorator_list
+
     def visit(self, ref: Ref) -> None:
         if ref == ("unittest", "TestCase") or ref in self.reached:
             return
@@ -78,14 +97,15 @@ class Suite:
         cls = self.binding(*ref)
         if not isinstance(cls, ast.ClassDef) or not cls.bases or cls.keywords:
             raise ValueError(ref)
-        if not all(posix_condition(node) for node in cls.decorator_list):
+        if not self.decorators_valid(ref, cls):
             raise ValueError(ref)
         for base in cls.bases:
             self.visit(self.resolve(ref[0], base))
         self.reached.add(ref)
         self.active.remove(ref)
 
-    def check(self, entry: str, prefix: str) -> set[str]:
+    def check(self, prefix: str) -> set[str]:
+        entry = self.entry
         for statement in self.modules[entry].body:
             if isinstance(statement, ast.ClassDef):
                 self.visit((entry, statement.name))
@@ -95,6 +115,10 @@ class Suite:
                     if isinstance(self.binding(statement.module or "", alias.name), ast.FunctionDef):
                         continue
                     self.visit((statement.module or "", alias.name))
+        if entry == PurePosixPath(DEBUG_OBJECT_ENTRY).stem:
+            for name in ("DebugObjectOwnershipTests", DEBUG_OBJECT_LLVM_CLASS):
+                if (entry, name) not in self.reached:
+                    raise ValueError(name)
         expected = {
             (name, cls.name)
             for name, module in self.modules.items() if name.startswith(prefix)
@@ -120,9 +144,9 @@ def test_owners(sources: dict[str, str]) -> tuple[dict[str, Owner], set[str]]:
                  p.stem in SUPPORT_MODULES.get(prefix, set()))}
         if not paths:
             continue
-        suite = Suite({name: ast.parse(sources[file]) for name, file in paths.items()})
+        suite = Suite({name: ast.parse(sources[file]) for name, file in paths.items()}, key.stem)
         try:
-            found = suite.check(key.stem, prefix)
+            found = suite.check(prefix)
         except (KeyError, ValueError, StopIteration):
             broken.update(paths.values())
         else:

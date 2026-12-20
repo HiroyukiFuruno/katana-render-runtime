@@ -12,6 +12,28 @@ INPUT = {
     BASE: "import unittest\nclass Fixture(unittest.TestCase): pass",
 }
 
+DEBUG_ENTRY = "scripts/build/cargo_capacity_guard_debug_object_ownership_test.py"
+DEBUG_PART = "scripts/build/debug_object_cases_unit.py"
+DEBUG_LLVM = "scripts/build/debug_object_cases_llvm.py"
+DEBUG_DECORATOR = (
+    'unittest.skipUnless(sys.platform == "darwin" and shutil.which("cargo-sweep") and '
+    'shutil.which("xcrun"), "actual LLVM finite transaction requires macOS developer tools")'
+)
+DEBUG_INPUT = {
+    DEBUG_ENTRY: (
+        "import debug_object_cases_unit as unit\n"
+        "import debug_object_cases_llvm as llvm\n"
+        "class DebugObjectOwnershipTests(unit.DebugObjectOwnershipCases): pass\n"
+        "class ActualLLVMFiniteTransactionTests(llvm.ActualLLVMFiniteTransactionCases): pass"
+    ),
+    DEBUG_PART: "import unittest\nclass DebugObjectOwnershipCases(unittest.TestCase):\n def test_unit(self): pass",
+    DEBUG_LLVM: (
+        "import unittest\n"
+        "class ActualLLVMFiniteTransactionCases(unittest.TestCase):\n"
+        " def test_llvm(self): pass"
+    ),
+}
+
 
 class PythonSuiteTest(unittest.TestCase):
     def test_entry_includes_the_complete_import_chain(self) -> None:
@@ -81,3 +103,50 @@ class PythonSuiteTest(unittest.TestCase):
         self.assertIn(reuse, broken)
         self.assertNotIn(suite, broken)
         self.assertEqual(owners[suite][0], suite)
+
+    def test_debug_object_suite_requires_darwin_decorator_only_on_entry_llvm_class(self) -> None:
+        valid = DEBUG_INPUT.copy()
+        valid[DEBUG_ENTRY] = valid[DEBUG_ENTRY].replace(
+            "class ActualLLVMFiniteTransactionTests",
+            f"@{DEBUG_DECORATOR}\nclass ActualLLVMFiniteTransactionTests",
+        )
+        owners, broken = test_owners(valid)
+        self.assertFalse(broken)
+        self.assertEqual({name: owner[0] for name, owner in owners.items()}, dict.fromkeys(valid, DEBUG_ENTRY))
+        mutations = {
+            "missing": DEBUG_INPUT,
+            "renamed entry": {**valid, DEBUG_ENTRY: valid[DEBUG_ENTRY].replace("DebugObjectOwnershipTests", "Other")},
+            "changed condition": {
+                **valid,
+                DEBUG_ENTRY: valid[DEBUG_ENTRY].replace('sys.platform == "darwin"', 'sys.platform == "linux"'),
+            },
+            "changed reason": {
+                **valid,
+                DEBUG_ENTRY: valid[DEBUG_ENTRY].replace(
+                    "actual LLVM finite transaction requires macOS developer tools",
+                    "developer tools required",
+                ),
+            },
+            "reused on other entry class": {
+                **valid,
+                DEBUG_ENTRY: valid[DEBUG_ENTRY].replace(
+                    "class DebugObjectOwnershipTests", f"@{DEBUG_DECORATOR}\nclass DebugObjectOwnershipTests"
+                ),
+            },
+            "reused on split class": {
+                **valid,
+                DEBUG_LLVM: valid[DEBUG_LLVM].replace(
+                    "class ActualLLVMFiniteTransactionCases",
+                    f"@{DEBUG_DECORATOR}\nclass ActualLLVMFiniteTransactionCases",
+                ),
+            },
+            "unregistered split class": {
+                **valid,
+                "scripts/build/debug_object_cases_orphan.py": valid[DEBUG_PART],
+            },
+        }
+        for name, sources in mutations.items():
+            with self.subTest(name=name):
+                _owners, broken = test_owners(sources)
+                self.assertTrue(broken)
+                self.assertIn(DEBUG_ENTRY, broken)
