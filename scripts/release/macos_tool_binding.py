@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from pathlib import Path
+import local_macos_tool_provenance as TOOL_PROVENANCE
+import os
+import subprocess
+import sys
+
+import macos_binding_check
+import macos_host
+import macos_policy
+from macos_bun import assert_official_bun_binary
+from macos_host import assert_private_command_directory
+from macos_model import CommandBinding, EvidenceError, JustBinding, RustComponentProof, sha256_bytes
+from macos_policy import RUST_EXECUTABLE_PATHS, RUST_HOST, SUPPORTED_RUST_RELEASE, SYSTEM_COMMAND_PATH
+from macos_rust_proof import verify_installed_rust_components
+
+
+def command_binding(
+    environment: dict[str, str], just_binding: JustBinding,
+    bun_binary_sha256: str, rust_proof: RustComponentProof,
+    host_tool_proof: TOOL_PROVENANCE.HostToolProof, nextest_path: Path,
+) -> CommandBinding:
+    home = macos_host.account_home()
+    brew_root = macos_policy.HOMEBREW_ROOT.resolve(strict=True)
+    system_roots = (Path("/usr/bin"), Path("/bin"), Path("/usr/sbin"), Path("/sbin"))
+    commands_dir = just_binding.path.parent.parent / "trusted-commands"
+    try:
+        commands_dir.mkdir(mode=0o700)
+    except OSError as exc:
+        raise EvidenceError("isolated trusted command directory could not be created") from exc
+    assert_private_command_directory(commands_dir, set())
+    # WHY: このPythonはcollector自身のTCBなので、子commandにも同じ実体だけを公開する。
+    python_dir = Path(sys.executable).resolve(strict=True).parent
+    rustup_home = (home / ".rustup").resolve(strict=True)
+    bootstrap_env = dict(environment)
+    bootstrap_env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+    bootstrap_env["RUSTUP_HOME"] = str(rustup_home)
+    rust_root = (rustup_home / "toolchains" / f"{SUPPORTED_RUST_RELEASE}-{RUST_HOST}").resolve(strict=True)
+    verify_installed_rust_components(rust_root, rust_proof)
+    rust_paths = {}
+    for name, relative_path in RUST_EXECUTABLE_PATHS.items():
+        rust_paths[name] = macos_host.trusted_executable(rust_root / relative_path, (rust_root,))
+        expected_sha256 = rust_proof.files.get(relative_path)
+        if expected_sha256 is None or sha256_bytes(rust_paths[name].read_bytes()) != expected_sha256[1]:
+            raise EvidenceError(f"selected Rust executable is not an official component file: {name}")
+    rust_bin = rust_paths["rustc"].parent
+    if any(path.parent != rust_bin for path in rust_paths.values()):
+        raise EvidenceError("stable Rust components do not share one toolchain directory")
+
+    bun_bin = macos_host.trusted_executable(brew_root / "bin/bun", (brew_root,))
+    assert_official_bun_binary(bun_bin, bun_binary_sha256)
+    bash_bin = macos_host.trusted_executable(Path("/bin/bash"), system_roots)
+    python_bin = macos_host.trusted_executable(Path(sys.executable), (python_dir,))
+    assert_private_command_directory(commands_dir, set())
+    java_home_result = subprocess.run(
+        ("/usr/libexec/java_home", "-v", "21"), cwd=macos_policy.ROOT, env=bootstrap_env,
+        text=True, capture_output=True, check=True,
+    )
+    assert_private_command_directory(commands_dir, set())
+    java_home = Path(java_home_result.stdout.strip()).resolve(strict=True)
+    java_root = macos_policy.JAVA_INSTALL_ROOT.resolve(strict=True)
+    if java_root not in java_home.parents:
+        raise EvidenceError("selected Java installation is outside the trusted system root")
+    macos_host.verify_installed_host_tools(host_tool_proof, java_home)
+    dot_bin = macos_host.trusted_executable(Path(host_tool_proof.dot_path), (brew_root,))
+    java_bin = macos_host.trusted_executable(java_home / "bin/java", (java_root,))
+
+    # WHY: PATHへbin directoryを追加すると、grepなどの子commandを無関係な実行ファイルがshadowできる。
+    git_bin = macos_host.trusted_executable(Path("/usr/bin/git"), system_roots)
+    source_git = macos_host.trusted_executable(Path("/usr/bin/git"), system_roots)
+    sw_vers_bin = macos_host.trusted_executable(Path("/usr/bin/sw_vers"), system_roots)
+    uname_bin = macos_host.trusted_executable(Path("/usr/bin/uname"), system_roots)
+    executables = {
+        "just": (str(just_binding.path.resolve(strict=True)), just_binding.binary_sha256),
+        "cargo": (str(rust_paths["cargo"]), sha256_bytes(rust_paths["cargo"].read_bytes())),
+        "cargo-nextest": (str(nextest_path), macos_policy.NEXTEST_BINARY_SHA256),
+        "rustc": (str(rust_paths["rustc"]), sha256_bytes(rust_paths["rustc"].read_bytes())),
+        "cargo-clippy": (str(rust_paths["cargo-clippy"]), sha256_bytes(rust_paths["cargo-clippy"].read_bytes())),
+        "clippy-driver": (str(rust_paths["clippy-driver"]), sha256_bytes(rust_paths["clippy-driver"].read_bytes())),
+        "rustfmt": (str(rust_paths["rustfmt"]), sha256_bytes(rust_paths["rustfmt"].read_bytes())),
+        "bun": (str(bun_bin), bun_binary_sha256),
+        "dot": (str(dot_bin), sha256_bytes(dot_bin.read_bytes())),
+        "bash": (str(bash_bin), sha256_bytes(bash_bin.read_bytes())),
+        "python3": (str(python_bin), sha256_bytes(python_bin.read_bytes())),
+        "java": (str(java_bin), sha256_bytes(java_bin.read_bytes())),
+        "git": (str(git_bin), sha256_bytes(git_bin.read_bytes())),
+        "source_git": (str(source_git), sha256_bytes(source_git.read_bytes())),
+        "sw_vers": (str(sw_vers_bin), sha256_bytes(sw_vers_bin.read_bytes())),
+        "uname": (str(uname_bin), sha256_bytes(uname_bin.read_bytes())),
+    }
+    try:
+        for name, (target, _digest) in executables.items():
+            if name != "source_git":
+                (commands_dir / name).symlink_to(target)
+    except OSError as exc:
+        raise EvidenceError("isolated trusted command aliases could not be created") from exc
+    command_path = os.pathsep.join((str(commands_dir), *SYSTEM_COMMAND_PATH))
+    binding = CommandBinding(
+        command_path, executables, rust_proof.files, rust_proof.components, host_tool_proof,
+    )
+    macos_binding_check.assert_command_binding(binding, just_binding)
+    return binding
