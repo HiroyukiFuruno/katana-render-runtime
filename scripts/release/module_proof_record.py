@@ -1,6 +1,7 @@
 """Resolve immutable workflow run IDs for an explicit module manifest update."""
 from typing import cast
 
+from module_workflows import required
 from module_proof import (
     EXPECTED, PUBLISH_WORKFLOW, crate_proof, fetch, lock_proof,
     object_value, run_number, run_proof,
@@ -31,7 +32,8 @@ def ci_proof(repository: str, source_sha: str, workflow: str) -> dict[str, objec
     if not candidates:
         raise ValueError(f"successful publication CI is absent: {repository} {source_sha}")
     run = sorted(candidates, key=lambda item: str(item.get("updated_at", "")), reverse=True)[0]
-    return {"publication": run_proof(repository, run_number(run["id"]), source_sha, PUBLISH_WORKFLOW, "workflow_dispatch"), "owner_push": owner_ci_proof(repository, source_sha, workflow)}
+    return {"publication": run_proof(repository, run_number(run["id"]), source_sha, PUBLISH_WORKFLOW, "workflow_dispatch"), "owner_push": owner_ci_proof(repository, source_sha, workflow),
+            "additional_pushes": {path: owner_ci_proof(repository, source_sha, path) for path in required(workflow)}}
 
 
 def build_manifest() -> dict[str, object]:

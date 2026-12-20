@@ -120,6 +120,8 @@ def lock_matches(rows: dict[str, dict[str, object]], packages: list[dict[str, ob
 
 
 def main() -> int:
+    from module_workflows import additional_pushes
+
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("write", "check"))
     args = parser.parse_args()
@@ -152,7 +154,14 @@ def main() -> int:
             raise SystemExit(f"publication workflow is not publish-crates.yml: {name}")
         owner_push = object_value(ci.get("owner_push"), f"module proof owner push: {name}")
         source_sha = cast(str, proof["source_sha"])
-        proof["ci"] = {"publication": run_proof(repository, run_number(publication["run_id"]), source_sha, PUBLISH_WORKFLOW, "workflow_dispatch"), "owner_push": run_proof(repository, run_number(owner_push["run_id"]), source_sha, workflow, "push")}
+        def verify_push(run_id: int, path: str, repo: str = repository, sha: str = source_sha) -> dict[str, object]:
+            return run_proof(repo, run_id, sha, path, "push")
+
+        proof["ci"] = {
+            "publication": run_proof(repository, run_number(publication["run_id"]), source_sha, PUBLISH_WORKFLOW, "workflow_dispatch"),
+            "owner_push": verify_push(run_number(owner_push["run_id"]), workflow),
+            "additional_pushes": additional_pushes(ci, workflow, verify_push),
+        }
         fresh[name] = proof
     lock = lock_proof(fresh)
     if saved_crates != fresh or saved.get("lock_match") != lock or not all(lock.values()):
