@@ -17,7 +17,6 @@ import macos_rust_manifest
 import macos_rust_proof
 import macos_tool_binding
 import macos_tool_versions
-import macos_workflow_identity
 import macos_worktree
 import subprocess
 
@@ -61,7 +60,6 @@ def collector_validation_patches(
         patch.object(EVIDENCE.platform, "machine", return_value="arm64"),
         patch.object(macos_worktree, "git_status", return_value=""),
         patch.object(macos_worktree, "run_git", side_effect=[HEAD, BASE]),
-        patch.object(macos_workflow_identity, "workflow_digest", return_value="d" * 64),
         patch.object(macos_github, "gh_token", return_value="existing-token"),
         collector_binding_patches(),
         patch.object(macos_github, "api_request", side_effect=[

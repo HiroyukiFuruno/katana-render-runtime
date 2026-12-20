@@ -7,6 +7,10 @@ from pathlib import PurePosixPath
 from owned_python_bindings import mutates_unittest_attribute, statement_bound_names
 
 GROUPS = {
+    "scripts/build/cargo_capacity_guard_state_integration_test.py": "capacity_state_cases_",
+    "scripts/release/local_macos_evidence_test.py": "mac_cases_",
+    "scripts/release/local_macos_workflow_contract_test.py": "mac_workflow_cases_",
+    "scripts/release/local_html_performance_evidence_test.py": "local_html_proof_cases_",
     "scripts/hooks/local_review_test.py": "local_review_cases_",
     "scripts/release/release_workflow_contract_test.py": "release_workflow_cases_",
     "scripts/release/verify_ci_quality_evidence_test.py": "ci_quality_cases_",
@@ -17,6 +21,12 @@ GROUPS = {
     "scripts/release/produce_html_performance_evidence_test.py": "producer_",
     "scripts/release/verify_html_performance_evidence_test.py": "proof_",
     "scripts/release/html_performance_source_reuse_test.py": "source_reuse_cases_",
+}
+
+SUPPORT_MODULES = {
+    "freshness_cases_": {"freshness_svg_case", "freshness_catalog_case"},
+    "mac_cases_": {"mac_fixture_base"},
+    "local_html_proof_cases_": {"local_html_proof_fixture"},
 }
 
 Ref = tuple[str, str]
@@ -106,7 +116,7 @@ def test_owners(sources: dict[str, str]) -> tuple[dict[str, Owner], set[str]]:
         key = PurePosixPath(path)
         paths = {p.stem: name for name in sources if (p := PurePosixPath(name)).parent == key.parent
                  and p.suffix == ".py" and (p.stem.startswith(prefix) or name == path or
-                 (prefix == "freshness_cases_" and p.stem in {"freshness_svg_case", "freshness_catalog_case"}))}
+                 p.stem in SUPPORT_MODULES.get(prefix, set()))}
         if not paths:
             continue
         suite = Suite({name: ast.parse(sources[file]) for name, file in paths.items()})

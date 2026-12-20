@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci
+
 from ci_quality_cases_evidence_support import WorkflowContractBase
 
 
 class V8PlatformWorkflowTests(WorkflowContractBase):
     def test_macos_arm64_rebuilds_v8_before_linking(self) -> None:
-        workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        workflow = expanded_ci()
         self.assert_v8_rebuild_precedes_link_steps(
             workflow,
             "Rebuild V8 static archive on macOS arm64",
@@ -14,7 +16,7 @@ class V8PlatformWorkflowTests(WorkflowContractBase):
         )
 
     def test_windows_rebuilds_v8_before_linking(self) -> None:
-        workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        workflow = expanded_ci()
         self.assert_v8_rebuild_precedes_link_steps(
             workflow,
             "Rebuild V8 static archive on Windows",
@@ -24,7 +26,7 @@ class V8PlatformWorkflowTests(WorkflowContractBase):
         )
 
     def test_v8_rebuild_order_contract_rejects_linking_before_archive_repair(self) -> None:
-        workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        workflow = expanded_ci()
         setup_name = "Rebuild V8 static archive on macOS arm64"
         setup_start = workflow.index(f"      - name: {setup_name}\n")
         setup_end = workflow.index("\n      - name:", setup_start + 1)

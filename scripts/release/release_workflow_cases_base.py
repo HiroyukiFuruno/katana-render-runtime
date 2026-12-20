@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci
+
 import unittest
 import hashlib
 import os
@@ -31,9 +33,7 @@ class ReleaseWorkflowContractBase(unittest.TestCase):
             encoding="utf-8"
         )
         self.justfile = read_justfile(root)
-        self.ci = (root / ".github/workflows/test-and-build.yml").read_text(
-            encoding="utf-8"
-        )
+        self.ci = expanded_ci()
 
     @staticmethod
     def just_dry_run(*arguments: str) -> str:

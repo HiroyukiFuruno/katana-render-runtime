@@ -1,3 +1,4 @@
+import { compositeActionPaths } from "../html/ci-action-sources";
 import type { ContractContext } from "./owned-context";
 import {
   PARSER_BODY_CANONICAL,
@@ -29,6 +30,7 @@ export function parserBodyOnloadPaths(context: ContractContext): {
     "Justfile",
     "scripts/html/harness-contract-policy.json",
     context.policy.ciWorkflow,
+    ...compositeActionPaths(Bun.YAML.parse(context.read(context.policy.ciWorkflow)), context.read),
   ];
   return { inputs, paths: [...inputs, ...authorities] };
 }

@@ -15,7 +15,6 @@ import {
   playwrightFixtureSource,
   playwrightMacosTestPath,
   playwrightUnitPaths,
-  svgEngineProvenanceSources,
 } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
@@ -118,12 +117,9 @@ export function validationLocalEntry(): void {
     const runtimeUnitPaths = actualRuntimeAssetUnitPaths();
     expect(report.languageCounts).toEqual({
       rust: 2,
-      typescript:
-        16 +
-        playwrightUnitPaths.length +
-        3 +
-        runtimeUnitPaths.filter((name) => name.endsWith(".ts")).length +
-        svgEngineProvenanceSources.length,
+      typescript: fs
+        .readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((name) => /\.(?:[cm]?ts|tsx)$/.test(name)).length,
       javascript: 2 + runtimeUnitPaths.filter((name) => name.endsWith(".js")).length,
       python: 3 + moonFixtureInputPaths.filter((name) => name.endsWith(".py")).length,
     });

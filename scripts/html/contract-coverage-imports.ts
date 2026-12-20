@@ -24,6 +24,7 @@ export function finitePinnedImportClosure(
   root: string,
   roots: Iterable<string>,
   synthetic: ReadonlySet<string>,
+  historical: ReadonlyMap<string, string>,
 ): Set<string> {
   const pending = [...roots];
   const closure = new Set<string>();
@@ -31,6 +32,10 @@ export function finitePinnedImportClosure(
     const name = pending.pop();
     if (!name || closure.has(name) || synthetic.has(name)) continue;
     const file = path.join(root, name);
+    if (historical.has(name) && name.endsWith(".rs")) {
+      closure.add(name);
+      continue;
+    }
     if (!fs.existsSync(file)) throw new Error(`pinned source missing: ${name}`);
     closure.add(name);
     for (const target of pinnedImportTargets(root, name, synthetic)) pending.push(target);

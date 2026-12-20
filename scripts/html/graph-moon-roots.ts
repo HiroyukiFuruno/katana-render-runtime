@@ -56,7 +56,16 @@ export function moonRoots(
   const workflow = yamlRecord(read(policy.ciWorkflow));
   let ci: string[] = [];
   try {
-    ci = ciMoonLeaves(moon, workflow, tasks, recipes, leaves, policy.localBridge.recipe, read);
+    ci = ciMoonLeaves(
+      moon,
+      workflow,
+      tasks,
+      recipes,
+      leaves,
+      policy.localBridge.recipe,
+      read,
+      errors,
+    );
   } catch (error) {
     errors.push(error instanceof Error ? error.message : String(error));
   }

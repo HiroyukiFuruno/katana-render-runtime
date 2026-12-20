@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci, legacy_ci
+
 from completed_release_cases_base import ReleaseCompletionRoutingBase
 from pathlib import Path
 import subprocess
@@ -21,7 +23,9 @@ class ReleaseCompletionRoutingTest(ReleaseCompletionRoutingBase):
             "    needs: [validation_scope, test, paired-performance]",
             self.ci,
         )
-        self.assertIn("--acquire-current-producer", self.ci)
+        self.assertIn("--acquire-current-producer", legacy_ci())
+        self.assertNotIn("--acquire-current-producer", expanded_ci())
+        self.assertIn("scripts/release/html_owner_proof.py", expanded_ci())
         self.assertIn("Release preflight checks", self.ci)
         self.assertNotIn("  pull_request:", self.preflight)
         self.assertNotIn("for attempt", self.preflight)

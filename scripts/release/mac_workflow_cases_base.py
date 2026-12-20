@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci
+
 from draft_ci_contract_test import evaluate
 from pathlib import Path
 from typing import ClassVar
@@ -133,6 +135,7 @@ def eval_step_if(
             "event": {"pull_request": {"draft": False}},
         }
     }
+    translated = translated.replace("job.status", "'success'")
     translated = translated.replace("success()", "true")
     translated = translated.replace("failure()", "false")
     translated = translated.replace("cancelled()", "false")
@@ -152,6 +155,6 @@ class MacWorkflowContractBase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.workflow = CI_PATH.read_text(encoding="utf-8")
+        cls.workflow = expanded_ci()
         cls.test_job = workflow_job(cls.workflow, "test")
         cls.steps = workflow_steps(cls.test_job)

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci, legacy_ci
+
 from ci_quality_cases_evidence_base import PINNED_SETUP_UV_STEP
 from ci_quality_cases_evidence_support import WorkflowContractBase
 
 
 class PreflightWorkflowTests(WorkflowContractBase):
     def test_release_preflight_uses_evidence_then_release_only_target(self) -> None:
-        ci_workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        ci_workflow = expanded_ci()
         ci_preflight = ci_workflow[ci_workflow.index("  preflight:\n") :]
         self.assertIn("needs: [validation_scope, test, paired-performance]", ci_preflight)
         self.assertIn("TEST_RESULT: ${{ needs.test.result }}", ci_preflight)
@@ -15,7 +17,10 @@ class PreflightWorkflowTests(WorkflowContractBase):
         self.assertIn("startsWith(github.head_ref, 'release/v')", ci_preflight)
         self.assertIn(PINNED_SETUP_UV_STEP, ci_preflight)
         self.assertIn('version: "0.13.0"', ci_preflight)
-        self.assertIn("run_html_performance.py --bootstrap verify --acquire-current-producer", ci_preflight)
+        self.assertIn("run_html_performance.py --bootstrap verify --acquire-current-producer", legacy_ci())
+        self.assertNotIn("--acquire-current-producer", ci_preflight)
+        self.assertIn("python3 -B scripts/release/html_owner_proof.py", ci_workflow)
+        self.assertIn('just VERSION="${{ steps.release.outputs.version }}" release-preflight-check', ci_preflight)
         self.assertIn("release-preflight-check", ci_preflight)
 
         workflow = (self.ROOT / ".github/workflows/release-preflight.yml").read_text(encoding="utf-8")

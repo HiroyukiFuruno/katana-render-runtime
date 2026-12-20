@@ -14,7 +14,7 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
         self.assertIn("run: just unit-test", unit_step)
         coverage_step = self.workflow_step(self.ci, "Run coverage")
         self.assertIn("if: matrix.os == 'ubuntu-latest'", coverage_step)
-        self.assertIn("run: just coverage", coverage_step)
+        self.assertTrue(coverage_step.rstrip().endswith("just coverage"))
         self.assertIn("timeout-minutes: 45", coverage_step)
 
         self.assertIn("uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0", self.ci)
@@ -23,7 +23,7 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
         self.assertIn("shared-key: ci-v2-${{ matrix.os }}-stable-default", cache)
         for platform in ("linux64", "mac-arm64", "win64"):
             self.assertIn(f"platform: {platform}", self.ci)
-        self.assertIn("- os: macos-latest\n            platform: mac-arm64", self.ci)
+        self.assertIn("- {os: macos-latest, platform: mac-arm64", self.ci)
         self.assertNotIn("platform: mac-x64", self.ci)
         self.assertNotIn("os: macos-15-intel", self.ci)
         self.assertNotRegex(self.ci, r"rm\s+-rf\s+(?:\S*/)?target(?:/|\s|$)")
@@ -34,7 +34,7 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
         ):
             self.assertNotIn(f"- name: {name}", self.ci)
         for step_name in (
-            "Record Ubuntu build disk usage before coverage",
+            "Run coverage",
             "Record Ubuntu build disk usage after coverage",
         ):
             step = self.workflow_step(self.ci, step_name)
@@ -52,6 +52,7 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
             self.assertIn("github.event_name == 'pull_request'", evidence_step)
             self.assertIn("matrix.os == 'ubuntu-latest'", evidence_step)
             self.assertIn("success()", evidence_step)
+            self.assertIn("job.status == 'success'", evidence_step)
         self.assertLess(
             self.ci.index("Record immutable PR base evidence"),
             self.ci.index("Upload immutable PR base evidence"),

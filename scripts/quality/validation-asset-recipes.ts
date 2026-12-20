@@ -109,6 +109,11 @@ export function writeRuntimeAssetUnitFixtures(root: string): void {
     ".github/workflows/test-and-build.yml",
     fs.readFileSync(path.join(actualRoot, ".github/workflows/test-and-build.yml"), "utf8"),
   );
+  for (const name of [
+    ".github/actions/native-tools/action.yml",
+    ".github/actions/native-checks/action.yml",
+  ])
+    write(root, name, fs.readFileSync(path.join(actualRoot, name), "utf8"));
   write(
     root,
     playwrightConfigPath,

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from just_source import read_justfile
+from ci_contract_workflow import expanded_ci, legacy_ci
 from ci_quality_cases_evidence_base import PINNED_SETUP_UV_STEP
 from ci_quality_cases_evidence_support import WorkflowContractBase
 
 
 class HtmlPerformanceWorkflowTests(WorkflowContractBase):
     def test_html_performance_requires_fresh_all84_capture_manifest(self) -> None:
-        workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        workflow = legacy_ci()
         justfile = read_justfile(self.ROOT)
         paired_performance = workflow[workflow.index("  paired-performance:\n") :]
         self.assertIn(PINNED_SETUP_UV_STEP, paired_performance)
@@ -89,3 +90,21 @@ class HtmlPerformanceWorkflowTests(WorkflowContractBase):
         self.assertIn('batch_args+=(--capture-launch-environment "$capture_launch_env")', justfile)
         self.assertIn('--catalog-plan "$manifest"', justfile)
         self.assertNotIn("html-performance-evidence-produce:\n", justfile)
+
+    def test_published_html_requires_source_and_performance_evidence(self) -> None:
+        workflow = expanded_ci()
+        paired = workflow.split("  paired-performance:\n", 1)[1].split("  preflight:\n", 1)[0]
+        self.assertIn("needs: [validation_scope, test]", paired)
+        self.assertIn("runs-on: ubuntu-latest", paired)
+        self.assertNotIn("attestations: write", paired)
+        self.assertNotIn("id-token: write", paired)
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha || github.sha }}", paired)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", paired)
+        self.assertIn(
+            "run: |\n          python3 -B scripts/release/module_packages.py html\n"
+            "          python3 -B scripts/release/html_owner_proof.py\n",
+            paired,
+        )
+        self.assertNotIn("continue-on-error", paired)
+        self.assertNotIn("html-performance-catalog-captures", workflow)
+        self.assertNotIn("html-performance-evidence-produce", workflow)

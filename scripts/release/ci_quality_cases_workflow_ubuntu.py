@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci, legacy_ci
 from ci_quality_cases_evidence_base import MODULE, PINNED_SETUP_UV_STEP
 from ci_quality_cases_evidence_support import WorkflowContractBase
 
 
 class LinuxQualityWorkflowTests(WorkflowContractBase):
     def test_ubuntu_ci_owns_the_quality_steps_and_bounded_coverage(self) -> None:
-        workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        workflow = expanded_ci()
         test_job = workflow[workflow.index("  test:\n") : workflow.index("  paired-performance:\n")]
         self.assertIn(
             "- name: Install Python analysis tools\n"
@@ -46,6 +47,33 @@ class LinuxQualityWorkflowTests(WorkflowContractBase):
         self.assertIn("- name: Upload immutable PR base evidence", workflow)
         self.assertIn("ci-quality-evidence-${{ github.run_id }}-${{ github.run_attempt }}", workflow)
         self.assertIn("github.event.pull_request.base.sha", workflow)
+        self.assertIn("run: just html-fidelity-probe-build", test_job)
+        self.assertIn(
+            '        env: {PR_HEAD_SHA: "${{ github.event.pull_request.head.sha || github.sha }}"}\n'
+            '        run: phase="$(python3 scripts/release/html_fidelity_policy.py --format phase)" '
+            '&& just html-diagram-consumer-check "$phase" tmp/html-diagram-consumer',
+            test_job,
+        )
+        self.assertNotIn("run: just html-release-fidelity-check", test_job)
+        raw = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        for name in MODULE.REQUIRED_STEPS:
+            self.assertEqual(raw.count(f"      - name: {name}\n"), 1)
+        self.check_artifacts(workflow, published=True)
+
+    def test_pre_split_artifacts_and_attestation(self) -> None:
+        workflow = legacy_ci()
+        self.check_artifacts(workflow, published=False)
+        paired_job = workflow[workflow.index("  paired-performance:\n") :]
+        self.assertIn("      attestations: write", paired_job)
+        self.assertIn("      id-token: write", paired_job)
+        upload = self.workflow_step(workflow, "Upload immutable source and run bound paired evidence")
+        attest = self.workflow_step(workflow, "Attest immutable paired performance artifact")
+        self.assertLess(paired_job.index(upload), paired_job.index(attest))
+        self.assertIn("uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6", attest)
+        self.assertIn("subject-name: html-performance-paired-${{ steps.source.outputs.head }}-${{ github.run_id }}-${{ github.run_attempt }}", attest)
+        self.assertIn("subject-digest: sha256:${{ steps.paired_performance_upload.outputs.artifact-digest }}", attest)
+
+    def check_artifacts(self, workflow: str, *, published: bool) -> None:
         expected_artifacts = {
             "Upload independent HTML comparison evidence": (
                 "name: html-chrome-fidelity",
@@ -95,18 +123,11 @@ class LinuxQualityWorkflowTests(WorkflowContractBase):
         }
         upload_pin = "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
         for name, required_attributes in expected_artifacts.items():
-            block = self.workflow_step(workflow, name)
+            if published and name != "Upload immutable PR base evidence":
+                self.assertNotIn(f"- name: {name}", workflow)
+                continue
             with self.subTest(artifact=name):
+                block = self.workflow_step(workflow, name)
                 self.assertIn(upload_pin, block)
                 for attribute in required_attributes:
                     self.assertIn(attribute, block)
-
-        paired_job = workflow[workflow.index("  paired-performance:\n") :]
-        self.assertIn("      attestations: write", paired_job)
-        self.assertIn("      id-token: write", paired_job)
-        upload = self.workflow_step(workflow, "Upload immutable source and run bound paired evidence")
-        attest = self.workflow_step(workflow, "Attest immutable paired performance artifact")
-        self.assertLess(paired_job.index(upload), paired_job.index(attest))
-        self.assertIn("uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6", attest)
-        self.assertIn("subject-name: html-performance-paired-${{ steps.source.outputs.head }}-${{ github.run_id }}-${{ github.run_attempt }}", attest)
-        self.assertIn("subject-digest: sha256:${{ steps.paired_performance_upload.outputs.artifact-digest }}", attest)

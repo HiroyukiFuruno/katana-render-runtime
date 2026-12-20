@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from ci_contract_workflow import expanded_ci
+
 from local_macos_workflow_contract_test import workflow_job
 from local_macos_workflow_contract_test import workflow_steps
 from pathlib import Path
@@ -93,7 +95,7 @@ class WorkflowEvidenceTest(EvidenceCase):
             self.assertFalse(EVIDENCE.workflow_scope_supported(path))
 
     def test_macos_chrome_lane_is_always_run_by_ci(self) -> None:
-        workflow = EVIDENCE.WORKFLOW.read_text(encoding="utf-8")
+        workflow = expanded_ci()
         steps = {
             "Install Chrome for the macOS official producer browser test":
                 "bunx playwright install chrome chromium",
@@ -110,9 +112,9 @@ class WorkflowEvidenceTest(EvidenceCase):
 
         assert_chrome_lane(workflow)
         guarded = workflow.replace(
-            "if: matrix.platform == 'mac-arm64'\n        run: just macos-browser-contract-test",
+            "if: matrix.platform == 'mac-arm64'\n        shell: bash\n        run: just macos-browser-contract-test",
             "if: matrix.platform == 'mac-arm64' && steps.mac_proof.outputs.reuse != 'true'\n"
-            "        run: just macos-browser-contract-test",
+            "        shell: bash\n        run: just macos-browser-contract-test",
             1,
         )
         self.assertNotEqual(guarded, workflow)

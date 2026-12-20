@@ -8,15 +8,44 @@ import {
   inspectNativeWidthHashRoute,
   NATIVE_WIDTH_HASH_INPUTS,
 } from "../quality/owned-validation-contract";
+import { preSplitMermaidFixture } from "../runtime-bundles/pre-split-rust";
+import { compositeActionClosure, compositeActionPaths } from "./ci-action-sources";
 import { withModulePackage } from "./contract-base-fixtures";
 import { classicFactsCaller } from "./contract-classic-fixtures";
 import { mathjaxFactsReferences } from "./contract-mathjax-fixtures";
 import { justRecipes, readRootJustfile } from "./harness-contract-graph";
 
 export function contractClassicReaders(): void {
+  test("local composite action closure rejects missing action sources", () => {
+    const report = compositeActionClosure(
+      { jobs: { check: { steps: [{ uses: "./.github/actions/not-present" }] } } },
+      () => undefined,
+    );
+    expect(report.paths).toEqual([]);
+    expect(report.errors).toContain("local composite action missing: .github/actions/not-present");
+  });
+
+  test("local composite action closure reads only referenced action sources", () => {
+    const sources: Record<string, string> = {
+      ".github/actions/used/action.yml":
+        "runs:\n  using: composite\n  steps:\n    - run: bun scripts/check.ts\n",
+      ".github/actions/unused/action.yml":
+        "runs:\n  using: composite\n  steps:\n    - run: bun scripts/unused.ts\n",
+    };
+    const report = compositeActionClosure(
+      { jobs: { check: { steps: [{ uses: "./.github/actions/used" }] } } },
+      (name) => sources[name],
+    );
+    expect(report.paths).toEqual([".github/actions/used/action.yml"]);
+    expect(report.commands).toEqual(["bun scripts/check.ts"]);
+    expect(report.errors).toEqual([]);
+  });
+
   test("registered production Classic reader requires its canonical test tail", () => {
     withModulePackage((root) => {
       const actualRoot = path.resolve(import.meta.dir, "../..");
+      const workflow = ".github/workflows/test-and-build.yml";
+      const read = (name: string) => fs.readFileSync(path.join(actualRoot, name), "utf8");
       const authorityPaths = [
         "package.json",
         "biome.json",
@@ -25,7 +54,8 @@ export function contractClassicReaders(): void {
         "scripts/hooks/run_parallel_checks.py",
         "scripts/hooks/full_check_admission.py",
         "scripts/html/harness-contract-cli.ts",
-        ".github/workflows/test-and-build.yml",
+        workflow,
+        ...compositeActionPaths(Bun.YAML.parse(read(workflow)), read),
         ".moon/workspace.yml",
         "moon.yml",
         "scripts/build/cargo_capacity_guard.py",
@@ -38,7 +68,9 @@ export function contractClassicReaders(): void {
       for (const name of new Set([...NATIVE_WIDTH_HASH_INPUTS, ...authorityPaths])) {
         const destination = path.join(root, name);
         fs.mkdirSync(path.dirname(destination), { recursive: true });
-        fs.copyFileSync(path.join(actualRoot, name), destination);
+        const source = preSplitMermaidFixture(name);
+        if (source === undefined) fs.copyFileSync(path.join(actualRoot, name), destination);
+        else fs.writeFileSync(destination, source);
       }
       execFileSync("git", ["-C", root, "init", "--quiet"]);
       execFileSync("git", ["-C", root, "add", "."]);
@@ -78,7 +110,8 @@ export function contractClassicReaders(): void {
           receiptPath,
           JSON.stringify(
             {
-              fixtureKind: "actual copied source and real Git index; static registration only",
+              fixtureKind:
+                "current files, pinned pre-split Mermaid and real Git index; static registration only",
               fixtureAuthorityCount: paths.length,
               sourcePins: paths.map((name) => ({
                 path: name,

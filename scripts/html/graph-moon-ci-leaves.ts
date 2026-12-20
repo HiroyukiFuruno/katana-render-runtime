@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { compositeJob } from "./ci-action-sources";
 import { type ContractPolicy, object, type SourceCodeContext } from "./graph-foundation";
 import {
   ciCommands,
@@ -78,9 +79,10 @@ export function ciMoonLeaves(
   fullLeaves: string[],
   bridgeRecipe: string,
   read: SourceCodeContext["read"],
+  errors: string[] = [],
 ): string[] {
   const jobs = object(workflow.jobs);
-  const job = object(jobs?.[moon.ciJob]);
+  const job = compositeJob(object(jobs?.[moon.ciJob]), read, { paths: [], commands: [], errors });
   const commands = ciCommands(job);
   if (!moon.downstreamJob) {
     const target = `${moon.project}:${moon.entry}`;
@@ -92,7 +94,11 @@ export function ciMoonLeaves(
     throw new Error("CI moon entry registration missing");
   }
   const staticTasks = ciStaticTasks(moon, job, commands, tasks, read);
-  const leaves = ciDownstreamLeaves(moon, object(jobs?.[moon.downstreamJob]), recipes);
+  const leaves = ciDownstreamLeaves(
+    moon,
+    compositeJob(object(jobs?.[moon.downstreamJob]), read, { paths: [], commands: [], errors }),
+    recipes,
+  );
   return [...leaves, ...[...staticTasks].flatMap((name) => tasks.get(name)?.leaf ?? [])];
 }
 

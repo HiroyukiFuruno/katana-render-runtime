@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { compositeActionPaths } from "../html/ci-action-sources";
 import { shellWords } from "../html/harness-contract-graph";
 import {
   generatedRuntimeRustAssetInputPaths,
@@ -59,6 +60,10 @@ function generatedRustFingerprint(
     }
   });
   const inputDigest = sha(inputRecords.join(""));
+  const actionPaths = compositeActionPaths(
+    Bun.YAML.parse(context.read(context.policy.ciWorkflow)),
+    context.read,
+  );
   const digest = [
     "scripts/runtime-assets/runtime-package-asset-compressor.ts",
     "scripts/runtime-assets/runtime-asset-common.ts",
@@ -68,6 +73,7 @@ function generatedRustFingerprint(
     "scripts/html/harness-contract-policy.json",
     "Justfile",
     context.policy.ciWorkflow,
+    ...actionPaths,
     context.policy.localBridge.source,
     ...(context.policy.moon ? [context.policy.moon.config, context.policy.moon.workspace] : []),
   ].map((name) => {

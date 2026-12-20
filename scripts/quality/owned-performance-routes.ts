@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compositeActionClosure } from "../html/ci-action-sources";
 import { add, type ContractContext, registered } from "./owned-context";
 import { PERFORMANCE_RECIPES } from "./owned-input-paths";
 import {
@@ -65,10 +66,14 @@ export function performanceRoutes(context: ContractContext): void {
       ),
     })
     .parse(Bun.YAML.parse(context.read(context.policy.ciWorkflow)));
+  const actionClosure = compositeActionClosure(workflow, context.read);
+  for (const detail of actionClosure.errors)
+    add(context, "ci-action-contract", context.policy.ciWorkflow, detail);
   if (
     Object.values(workflow.jobs).some((job) =>
       job.steps.some((step) => /(?:^|\n)\s*cargo fmt(?:\s|$)/.test(step.run ?? "")),
-    )
+    ) ||
+    actionClosure.commands.some((command) => /(?:^|\n)\s*cargo fmt(?:\s|$)/.test(command))
   )
     add(context, "performance-harness-ci-format-bypass", context.policy.ciWorkflow);
 }

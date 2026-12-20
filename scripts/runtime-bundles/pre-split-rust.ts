@@ -19,3 +19,11 @@ export function preSplitRust(name: string): string {
   if (typeof source !== "string") throw new Error(`Missing pre-split Rust fixture: ${name}`);
   return source;
 }
+
+// 旧パスを持つ隔離fixture用。現行のKRR検査では公開版の入力を使う。
+export function preSplitMermaidFixture(name: string): string | undefined {
+  return name.startsWith("crates/katana-render-runtime/src/markdown/mermaid_renderer/") &&
+    name.endsWith(".rs")
+    ? preSplitRust(name)
+    : undefined;
+}

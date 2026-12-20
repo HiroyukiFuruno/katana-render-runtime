@@ -1,0 +1,19 @@
+name: KRR automation source
+description: Run automation source for katana-render-runtime
+inputs:
+  python:
+    description: Python executable
+    default: python3
+runs:
+  using: composite
+  steps:
+      - name: Verify scoped source identity and metadata
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PYTHON: ${{ inputs.python }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+          test "$("$PYTHON" scripts/hooks/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")" = automation
+          git diff --check "$PR_BASE_SHA" "$PR_HEAD_SHA"

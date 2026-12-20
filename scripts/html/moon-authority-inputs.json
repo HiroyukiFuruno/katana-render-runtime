@@ -26,6 +26,21 @@
     "scripts/mermaid/native-cli-managed-build.ts": true,
     "scripts/mermaid/native-cli-managed-build-schema.ts": true,
     "scripts/mermaid/native-cli-managed-json.ts": true,
-    "scripts/html/moon-authority-inputs.json": true
+    "scripts/html/moon-authority-inputs.json": true,
+    ".github/actions/validation-scope/action.yml": true,
+    ".github/actions/source-quality/action.yml": true,
+    ".github/actions/native-tools/action.yml": true,
+    ".github/actions/native-checks/action.yml": true,
+    ".github/actions/runtime-assets/action.yml": true,
+    ".github/actions/quality-evidence/action.yml": true,
+    ".github/actions/automation-contracts/action.yml": true,
+    ".github/actions/automation-source/action.yml": true,
+    ".github/actions/preflight-tools/action.yml": true,
+    ".github/workflows/test-and-build.yml": true,
+    ".github/actions/linux-contracts/action.yml": true,
+    ".github/actions/asset-tests/action.yml": true,
+    ".github/actions/html-owner/action.yml": true,
+    "scripts/html/ci-action-sources.ts": true,
+    "scripts/html/graph-moon-ci-leaves.ts": true
   }
 }

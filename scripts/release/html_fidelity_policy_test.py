@@ -38,6 +38,19 @@ class HtmlPolicyTests(unittest.TestCase):
                 value = POLICY.select_html_policy("0.4.26", ref)
                 self.assertEqual((value["phase"], value["threshold"], value["authorization"]), ("final", 99, None))
 
+    def test_issue149_applies_only_to_the_integration_release_pull_request(self) -> None:
+        for ref in ("release/v0.4.27", "refs/heads/release/v0.4.27"):
+            with self.subTest(ref=ref):
+                value = POLICY.select_html_policy("0.4.27", ref)
+                self.assertEqual((value["phase"], value["threshold"]), ("release95", 95))
+                self.assertEqual(value["authorization"], "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/149")
+                with self.assertRaisesRegex(ValueError, "version differ"):
+                    POLICY.select_html_policy("0.4.26", ref)
+        for version, ref in (("0.4.27", "master"), ("0.4.27", "refs/tags/v0.4.27"), ("0.4.28", "release/v0.4.28")):
+            with self.subTest(version=version, ref=ref):
+                value = POLICY.select_html_policy(version, ref)
+                self.assertEqual((value["phase"], value["threshold"], value["authorization"]), ("final", 99, None))
+
     def test_historical_interim90_selection_is_preserved_for_the_published_release(self) -> None:
         for ref in ("release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master", "refs/tags/v0.4.24"):
             value = POLICY.select_html_policy("0.4.24", ref)

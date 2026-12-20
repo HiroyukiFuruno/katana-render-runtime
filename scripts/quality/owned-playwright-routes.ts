@@ -21,34 +21,66 @@ import {
   PLAYWRIGHT_TESTS,
 } from "./owned-playwright-paths";
 
+function expression(value: string): string {
+  return `\${{ ${value} }}`;
+}
+
 export function playwrightMacosWorkflowRegistered(context: ContractContext): boolean {
   try {
-    const workflow = context.read(".github/workflows/test-and-build.yml"),
-      step = [
-        "      - name: Run macOS official producer browser test",
-        "        if: matrix.platform == 'mac-arm64'",
-        `        run: just ${PLAYWRIGHT_MACOS_RECIPE}`,
-      ].join("\n");
-    const producerIndex = workflow.indexOf(step);
-    const staticCheckIndexes = [
-      "      - name: Check formatting",
-      "      - name: Run linter",
-      "      - name: Run AST linter",
-      "      - name: Check dependency boundary",
-    ].map((name) => workflow.indexOf(name));
+    const workflow = Bun.YAML.parse(context.read(".github/workflows/test-and-build.yml")) as {
+      jobs?: Record<string, { steps?: Array<Record<string, unknown>> }>;
+    };
+    const steps = workflow.jobs?.test?.steps ?? [];
+    const toolsIndex = steps.findIndex((step) => step.uses === "./.github/actions/native-tools");
+    const checksIndex = steps.findIndex((step) => step.uses === "./.github/actions/native-checks");
+    const tools = Bun.YAML.parse(context.read(".github/actions/native-tools/action.yml")) as {
+      runs?: { using?: string; steps?: Array<Record<string, unknown>> };
+    };
+    const checks = Bun.YAML.parse(context.read(".github/actions/native-checks/action.yml")) as {
+      runs?: { using?: string; steps?: Array<Record<string, unknown>> };
+    };
+    const toolSteps = tools.runs?.steps ?? [];
+    const checkSteps = checks.runs?.steps ?? [];
+    const named = (list: Array<Record<string, unknown>>, name: string) =>
+      list.find((step) => step.name === name);
+    const producer = named(checkSteps, "Run macOS official producer browser test");
+    const just = named(toolSteps, "Install just");
+    const staticIndexes = [
+      "Check formatting",
+      "Run linter",
+      "Run AST linter",
+      "Check dependency boundary",
+    ].map((name) => checkSteps.findIndex((step) => step.name === name));
+    const toolsWith = steps[toolsIndex]?.with as Record<string, unknown> | undefined;
+    const checksWith = steps[checksIndex]?.with as Record<string, unknown> | undefined;
     return (
-      workflow.split(step).length === 2 &&
-      staticCheckIndexes.every((index) => index >= 0 && index < producerIndex) &&
-      workflow.includes("      - name: Install Bun\n        if: matrix.os != 'windows-latest'") &&
-      workflow.includes(
-        "      - name: Install JavaScript dependencies\n        if: matrix.os != 'windows-latest'",
-      ) &&
-      workflow.includes(
-        "      - name: Install just\n        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14\n        with:\n          tool: just\n\n      - name: Install Chrome for the macOS official producer browser test",
-      ) &&
-      workflow.includes(
-        "      - name: Install Chrome for the macOS official producer browser test\n        if: matrix.platform == 'mac-arm64'\n        run: bunx playwright install chrome chromium",
-      )
+      toolsIndex >= 0 &&
+      checksIndex > toolsIndex &&
+      steps[toolsIndex]?.if === undefined &&
+      steps[checksIndex]?.if === undefined &&
+      toolsWith?.os === expression("matrix.os") &&
+      toolsWith?.platform === expression("matrix.platform") &&
+      checksWith?.os === expression("matrix.os") &&
+      checksWith?.platform === expression("matrix.platform") &&
+      checksWith?.outcome === expression("steps.tools.outputs.outcome") &&
+      checksWith?.reuse === expression("steps.tools.outputs.reuse") &&
+      producer !== undefined &&
+      staticIndexes.every((index) => index >= 0 && index < checkSteps.indexOf(producer)) &&
+      producer.if === "inputs.platform == 'mac-arm64'" &&
+      producer.run === `just ${PLAYWRIGHT_MACOS_RECIPE}` &&
+      named(toolSteps, "Install Bun")?.if === "inputs.os != 'windows-latest'" &&
+      named(toolSteps, "Install JavaScript dependencies")?.if === "inputs.os != 'windows-latest'" &&
+      just?.uses === "taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814" &&
+      just.if === undefined &&
+      (just.with as Record<string, unknown> | undefined)?.tool === "just" &&
+      checkSteps.filter((step) => step.name === producer.name).length === 1 &&
+      steps[toolsIndex]?.id === "tools" &&
+      tools.runs?.using === "composite" &&
+      checks.runs?.using === "composite" &&
+      named(toolSteps, "Install Chrome for the macOS official producer browser test")?.if ===
+        "inputs.platform == 'mac-arm64'" &&
+      named(toolSteps, "Install Chrome for the macOS official producer browser test")?.run ===
+        "bunx playwright install chrome chromium"
     );
   } catch {
     return false;

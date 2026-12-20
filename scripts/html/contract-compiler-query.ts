@@ -89,22 +89,25 @@ export function contractCompilerQuery(): void {
     expect(references).toContain("!execute-local:../../node_modules/typescript/bin/tsc");
   });
 
-  test("actual TypeScript calls use the pinned compiler without a wrapper", () => {
-    const caller = path.join(import.meta.dir, "../runtime-bundles/runtime-bundle-checks_test.ts");
-    const source = fs.readFileSync(caller, "utf8");
-    const module = parseSync(source, { syntax: "typescript" });
-    const calls = findCompilerCalls(module);
-    expect(calls.length).toBe(2);
-    for (const call of calls) {
-      const actualCall = Buffer.from(source)
-        .subarray(call.span.start - module.span.start, call.span.end - module.span.start)
-        .toString();
-      expect(actualCall).toMatch(/^spawnSync\(\s*"bunx",\s*\["--no-install",\s*"tsc",/);
-      const references = sourceCode(
-        `import { spawnSync } from "node:child_process"; ${actualCall};`,
-      );
-      expect(references).not.toContain("!unresolved-executable");
-    }
-    expect(sourceCode(source)).not.toContain("!unresolved-executable");
-  });
+  test.each(["bundle-utility-types_test.ts", "bundle-compiler-fixture.ts"])(
+    "actual TypeScript calls use the pinned compiler without a wrapper in %s",
+    (name) => {
+      const caller = path.join(import.meta.dir, "../runtime-bundles", name);
+      const source = fs.readFileSync(caller, "utf8");
+      const module = parseSync(source, { syntax: "typescript" });
+      const calls = findCompilerCalls(module);
+      expect(calls.length).toBe(1);
+      for (const call of calls) {
+        const actualCall = Buffer.from(source)
+          .subarray(call.span.start - module.span.start, call.span.end - module.span.start)
+          .toString();
+        expect(actualCall).toMatch(/^spawnSync\(\s*"bunx",\s*\["--no-install",\s*"tsc",/);
+        const references = sourceCode(
+          `import { spawnSync } from "node:child_process"; ${actualCall};`,
+        );
+        expect(references).not.toContain("!unresolved-executable");
+      }
+      expect(sourceCode(source)).not.toContain("!unresolved-executable");
+    },
+  );
 }

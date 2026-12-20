@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { inspectPlaywrightRoute } from "./owned-validation-contract";
 import { fixtureRecipeBodies } from "./validation-asset-recipes";
-import { playwrightGeometryTestPath, playwrightMacosRecipe } from "./validation-fixture-playwright";
+import { playwrightGeometryTestPath } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
 import { recipes } from "./validation-recipe-headers";
@@ -13,22 +13,31 @@ import { fixture } from "./validation-template-copy";
 export function validationScopeRegression(): void {
   test("macOS producer registration requires the static checks to run first", () => {
     const root = fixture();
+    const action = ".github/actions/native-checks/action.yml";
+    const text = fs.readFileSync(path.join(root, action), "utf8");
+    const step = text.match(
+      /^ {6}- name: Run macOS official producer browser test\n(?: {8}.+\n)+/m,
+    )?.[0];
+    expect(step).toBeDefined();
+    if (!step) throw new Error("producer step missing");
+    const marker = "      - name: Check formatting";
+    expect(text.indexOf(marker)).toBeGreaterThanOrEqual(0);
+    write(root, action, text.replace(step, "").replace(marker, step + marker));
+    expect(inspectPlaywrightRoute(root).macosCiRegistered).toBe(false);
+  });
+
+  test("macOS producer registration requires its action invocation", () => {
+    const root = fixture();
     const workflowPath = path.join(root, ".github/workflows/test-and-build.yml");
     const workflow = fs.readFileSync(workflowPath, "utf8");
-    const step = [
-      "      - name: Run macOS official producer browser test",
-      "        if: matrix.platform == 'mac-arm64'",
-      `        run: just ${playwrightMacosRecipe}`,
-    ].join("\n");
-    const withoutProducer = workflow.replace(`${step}\n\n`, "");
-    const formattingIndex = withoutProducer.indexOf("      - name: Check formatting");
-    expect(workflow.split(step)).toHaveLength(2);
-    expect(formattingIndex).toBeGreaterThanOrEqual(0);
-    write(
-      root,
-      ".github/workflows/test-and-build.yml",
-      `${withoutProducer.slice(0, formattingIndex)}${step}\n\n${withoutProducer.slice(formattingIndex)}`,
+    const step = "      - uses: ./.github/actions/native-checks";
+    const withoutProducer = workflow.replace(
+      /^ {6}- uses: \.\/\.github\/actions\/native-checks\n(?: {8}.+\n)+/m,
+      "",
     );
+    expect(workflow.split(step)).toHaveLength(2);
+    expect(withoutProducer).not.toContain(step);
+    write(root, ".github/workflows/test-and-build.yml", withoutProducer);
     const route = inspectPlaywrightRoute(root);
     expect(route.macosCiRegistered).toBe(false);
     expect(route.issues.map((issue) => issue.code)).toContain(

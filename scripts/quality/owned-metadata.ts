@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { z } from "zod";
+import { compositeActionClosure } from "../html/ci-action-sources";
 import { resolveRepositoryCode } from "../html/harness-contract-cli";
 import {
   executionGraph,
@@ -69,6 +70,10 @@ export function metadata(
     read: (name) => (name === "Justfile" ? expanded : readMemoized(name)),
   };
   verifyManagedFullCompareLockRoute(context);
+  const actionClosure = compositeActionClosure(
+    Bun.YAML.parse(context.read(policy.ciWorkflow)),
+    context.read,
+  );
   const authorities = [
     "scripts/quality/duplication-policy.json",
     "scripts/html/harness-contract-policy.json",
@@ -79,6 +84,7 @@ export function metadata(
     "Cargo.toml",
     policy.ciWorkflow,
     policy.localBridge.source,
+    ...actionClosure.paths,
     ...(policy.moon ? [policy.moon.workspace, policy.moon.config] : []),
     ...(visible.has(TOMLI_RUFF_CONFIG) ||
     [...visible].some((name) => name.startsWith(`${TOMLI_ROOT}/`))
@@ -86,6 +92,8 @@ export function metadata(
       : []),
   ];
   for (const name of authorities) if (!tracked.has(name)) add(context, "untracked-authority", name);
+  for (const detail of actionClosure.errors)
+    add(context, "ci-action-contract", policy.ciWorkflow, detail);
   for (const detail of new Set(graph.errors)) {
     // Historical contract fixtures intentionally do not materialize the newer
     // MathJax audit source.  The real repository still gets the normal graph

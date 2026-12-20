@@ -34,7 +34,7 @@ class SourceQualityCases(MacWorkflowContractBase):
         static_steps = workflow_steps(static_job)
         self.assertRegex(
             static_job,
-            r"(?m)^      - uses: actions/checkout@[^\n]+\n        with:\n          fetch-depth: 0$",
+            r"(?m)^      - uses: actions/checkout@[^\n]+\n        with: \{fetch-depth: 0\}$",
         )
         registration = next(
             step for step in static_steps

@@ -72,9 +72,9 @@ class MatrixAndToolsCases(MacWorkflowContractBase):
 
     def test_required_matrix_and_draft_job_gate_remain_intact(self) -> None:
         for entry in (
-            "- os: ubuntu-latest\n            platform: linux64\n            check_name: ubuntu-latest, linux64",
-            "- os: macos-latest\n            platform: mac-arm64\n            check_name: mac-arm64",
-            "- os: windows-latest\n            platform: win64\n            check_name: windows-latest, win64",
+            "- {os: ubuntu-latest, platform: linux64, python: python3, check_name: 'ubuntu-latest, linux64'}",
+            "- {os: macos-latest, platform: mac-arm64, python: python3, check_name: 'mac-arm64'}",
+            "- {os: windows-latest, platform: win64, python: python, check_name: 'windows-latest, win64'}",
         ):
             self.assertIn(entry, self.workflow)
         self.assertIn("format('Test and Build ({0})', matrix.check_name)", self.test_job)

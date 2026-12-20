@@ -64,7 +64,7 @@ class ReleaseWorkflowReleaseTest(ReleaseWorkflowContractBase):
             (
                 self.ci,
                 "Release preflight checks",
-                'run: just VERSION="${{ steps.version.outputs.version }}" release-preflight-check',
+                'run: just VERSION="${{ steps.release.outputs.version }}" release-preflight-check',
             ),
         )
         for workflow, name, command in freshness_steps:

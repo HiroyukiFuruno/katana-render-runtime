@@ -5,6 +5,7 @@ import {
   MATHJAX_UNUSED_INPUTS,
   NATIVE_WIDTH_HASH_INPUTS,
 } from "../quality/owned-validation-contract";
+import { preSplitMermaidFixture } from "../runtime-bundles/pre-split-rust";
 import { runtimeUnusedImportInputs } from "../runtime-bundles/runtime-mathjax-audit-evidence-inputs";
 import { coverageFixtureContexts, replaceSources } from "./contract-base-fixtures";
 import {
@@ -60,7 +61,17 @@ export function localCoverageMoonFixture(): HarnessSnapshot {
   const syntheticSourcePaths = new Set(
     [...canonicalRecipeSourcePaths].filter((name) => !pinnedSourcePaths.has(name)),
   );
-  for (const name of finitePinnedImportClosure(root, pinnedSourcePaths, syntheticSourcePaths))
+  const historical = new Map<string, string>();
+  for (const name of NATIVE_WIDTH_HASH_INPUTS) {
+    const source = preSplitMermaidFixture(name);
+    if (source !== undefined) historical.set(name, source);
+  }
+  for (const name of finitePinnedImportClosure(
+    root,
+    pinnedSourcePaths,
+    syntheticSourcePaths,
+    historical,
+  ))
     pinnedSourcePaths.add(name);
   for (const name of [...pinnedSourcePaths, ...canonicalRecipeSourcePaths])
     snapshot.tracked.add(name);
@@ -92,17 +103,13 @@ export function localCoverageMoonFixture(): HarnessSnapshot {
   ]);
   const fixtureRead = snapshot.read;
   snapshot.read = (name) => {
-    const fixtureSource = fixtureRead(name);
+    const fixtureSource = fixtureRead(name) ?? historical.get(name);
     if (fixtureSource !== undefined) return fixtureSource;
-    if (pinnedSourcePaths.has(name)) {
-      const absolute = path.join(root, name);
-      return fs.existsSync(absolute) && fs.statSync(absolute).isFile()
-        ? fs.readFileSync(absolute, "utf8")
-        : undefined;
+    if (!pinnedSourcePaths.has(name)) {
+      if (canonicalRecipeSourcePaths.has(name))
+        return 'import { test } from "bun:test"; test("coverage unit fixture", () => {});\n';
+      if (!fixtureSourcePaths.has(name)) return undefined;
     }
-    if (canonicalRecipeSourcePaths.has(name))
-      return 'import { test } from "bun:test"; test("coverage unit fixture", () => {});\n';
-    if (!fixtureSourcePaths.has(name)) return undefined;
     const absolute = path.join(root, name);
     return fs.existsSync(absolute) && fs.statSync(absolute).isFile()
       ? fs.readFileSync(absolute, "utf8")

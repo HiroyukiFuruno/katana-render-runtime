@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
-import { preSplitRust } from "../runtime-bundles/pre-split-rust";
+import { preSplitMermaidFixture } from "../runtime-bundles/pre-split-rust";
 import { inspectNativeWidthHashRoute, NATIVE_WIDTH_HASH_INPUTS } from "./owned-validation-contract";
 import { cargoCapacityGuardPath } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
@@ -14,10 +14,7 @@ export function nativeWidthHashFixture(): string {
   const root = fixture();
   const actualRoot = path.resolve(import.meta.dir, "../..");
   const readSource = (name: string): string =>
-    name.startsWith("crates/katana-render-runtime/src/markdown/mermaid_renderer/") &&
-    name.endsWith(".rs")
-      ? preSplitRust(name)
-      : fs.readFileSync(path.join(actualRoot, name), "utf8");
+    preSplitMermaidFixture(name) ?? fs.readFileSync(path.join(actualRoot, name), "utf8");
   for (const name of NATIVE_WIDTH_HASH_INPUTS) write(root, name, readSource(name));
   const classicFactsTest = "scripts/runtime-bundles/runtime-unused-rust-classic_test.ts";
   write(root, classicFactsTest, fs.readFileSync(path.join(actualRoot, classicFactsTest), "utf8"));

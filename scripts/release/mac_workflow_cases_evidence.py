@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from ci_contract_workflow import legacy_ci
+
 from pathlib import Path
 import tempfile
 
+from mac_workflow_cases_base import workflow_job, workflow_steps
 from mac_workflow_cases_base import CI_PATH, EVIDENCE, MacWorkflowContractBase, eval_step_if
 
 
@@ -32,12 +35,13 @@ class EvidenceScopeCases(MacWorkflowContractBase):
         self.assertEqual(mapped_commands, {command_id for command_id, _ in EVIDENCE.COMMANDS})
 
     def test_html_evidence_uploads_follow_the_selected_phase(self) -> None:
+        archived_steps = workflow_steps(workflow_job(legacy_ci(), "test"))
         final_upload = next(
-            step for step in self.steps
+            step for step in archived_steps
             if step.get("name") == "Upload independent HTML comparison evidence"
         )
         interim_upload = next(
-            step for step in self.steps
+            step for step in archived_steps
             if step.get("name") == "Upload interim HTML comparison evidence"
         )
         for platform, os_name, phase, expected_final, expected_interim in (
@@ -94,6 +98,7 @@ class EvidenceScopeCases(MacWorkflowContractBase):
 
     def test_previous_workflow_hash_cannot_satisfy_the_current_scope(self) -> None:
         previous_hashes = (
+            "90c725cbb7b4340db893396ec34859e5d2d3bef23d53d04de7e54a60024d9981",
             "abb4783fe6442cb41afe87d699eed779c9af840fad4089c409912cd0099ccda6",
             "90af766fe88afe6b31e957248c2e3aa3d66b4c3505d0b7a6ffc6e4d649c35c27",
             "3001411b004161561ddc1ef97bcada596271597df40b58656e3669a010cbb7d1",

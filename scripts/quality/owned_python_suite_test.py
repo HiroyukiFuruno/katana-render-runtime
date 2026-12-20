@@ -19,6 +19,27 @@ class PythonSuiteTest(unittest.TestCase):
         self.assertFalse(broken)
         self.assertEqual({name: owner[0] for name, owner in links.items()}, dict.fromkeys(INPUT, ENTRY))
 
+    def test_state_and_evidence_suites_require_every_concrete_case(self) -> None:
+        for entry, stem, base in (
+            ("build/cargo_capacity_guard_state_integration_test", "capacity_state_cases_", "capacity_state_cases_base"),
+            ("release/local_macos_evidence_test", "mac_cases_", "mac_fixture_base"),
+            ("release/local_macos_workflow_contract_test", "mac_workflow_cases_", "mac_workflow_cases_base"),
+            ("release/local_html_performance_evidence_test", "local_html_proof_cases_", "local_html_proof_fixture"),
+        ):
+            with self.subTest(entry=entry):
+                package = "scripts/" + entry.split("/")[0] + "/"
+                driver = "scripts/" + entry + ".py"
+                case = package + stem + "reader.py"
+                sources = {
+                    driver: f"from {stem}reader import Cases as Cases",
+                    case: f"from {base} import Fixture\nclass Cases(Fixture):\n def test_reader(self): pass",
+                    package + base + ".py": INPUT[BASE],
+                }
+                links, broken = test_owners(sources)
+                self.assertFalse(broken)
+                self.assertEqual(links[case][0], driver)
+                self.assertIn(driver, test_owners(sources | {driver: "import unittest"})[1])
+
     def test_rejects_unknown_shadowed_and_missing_bases(self) -> None:
         for mutation in [
             {ENTRY: "import native_build_cases_part as part"},
