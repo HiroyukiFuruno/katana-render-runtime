@@ -7,11 +7,12 @@ import {
   guardedFactsRecipeVerified,
   justRecipes,
   policyContract,
+  readRootJustfile,
 } from "./harness-contract-graph";
 
 export const root = path.resolve(import.meta.dir, "../..");
 
-export const justfile = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+export const justfile = readRootJustfile(root);
 
 export const moonSource = fs.readFileSync(path.join(root, "moon.yml"), "utf8");
 

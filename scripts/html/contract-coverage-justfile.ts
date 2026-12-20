@@ -1,13 +1,14 @@
-import fs from "node:fs";
 import path from "node:path";
 import {
   justRecipes,
   RUNTIME_QUALITY_LEAVES,
   RUNTIME_UNUSED_LEAF_IDS,
+  readRootJustfile,
 } from "./harness-contract-graph";
 
 export function coverageFixtureJustfile(base: string): string {
-  const actualJustfile = fs.readFileSync(path.join(import.meta.dir, "../../Justfile"), "utf8");
+  const root = path.join(import.meta.dir, "../..");
+  const actualJustfile = readRootJustfile(root);
   const actualRecipes = justRecipes(actualJustfile);
   const actualLines = actualJustfile.split(/\r?\n/u);
   const factsDefinitionKeys = [

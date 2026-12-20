@@ -5,7 +5,7 @@ use std::path::Path;
 fn coverage_gate_remains_strict_and_includes_integration_targets()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let justfile = std::fs::read_to_string(root.join("Justfile"))?;
+    let justfile = super::read_justfile(root)?;
     let unit = recipe_body(&justfile, "unit-test")?;
     let coverage = recipe_body(&justfile, "coverage")?;
     let recipe = recipe_body(&justfile, "root-test-and-coverage")?;

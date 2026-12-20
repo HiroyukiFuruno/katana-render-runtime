@@ -3,10 +3,9 @@ use super::{assert_contains_all, recipe_body, workspace_root};
 #[test]
 fn quality_gate_requires_the_html_runtime_in_the_crate_package()
 -> Result<(), Box<dyn std::error::Error>> {
-    let justfile = std::fs::read_to_string(workspace_root()?.join("Justfile"))?;
+    let justfile = super::read_justfile(workspace_root()?)?;
     let package_check = recipe_body(&justfile, "html-runtime-package-check")?;
     let rust_lane = recipe_body(&justfile, "check-rust")?;
-
     assert!(
         rust_lane.contains("just html-runtime-package-check"),
         "the Cargo lane must require the HTML runtime package gate"
@@ -14,11 +13,30 @@ fn quality_gate_requires_the_html_runtime_in_the_crate_package()
     assert!(rust_lane.contains("just plantuml-runtime-package-check"));
     assert_contains_all(
         package_check,
+        &["python3 -B scripts/release/module_packages.py html"],
+    );
+    assert_owner_package_contents(workspace_root()?)
+}
+
+fn assert_owner_package_contents(root: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    let package_contract =
+        std::fs::read_to_string(root.join("scripts/release/module_package_contract.py"))?;
+    let package_entry = std::fs::read_to_string(root.join("scripts/release/module_packages.py"))?;
+    assert_contains_all(
+        &package_contract,
         &[
             "src/renderer/backends/html_runtime/dom_bootstrap.js",
             "assets/test-fixtures/font-probes/recursive-latin-crsv-normal.ttf",
             "assets/test-fixtures/font-probes/native-class-ja-probe.svg",
             "assets/test-fixtures/font-probes/licenses/Recursive-OFL-1.1.txt",
+        ],
+    );
+    assert_contains_all(
+        &package_entry,
+        &[
+            "from module_package_contract import",
+            "verify_runtime",
+            "verify_owner",
         ],
     );
     Ok(())
@@ -28,7 +46,7 @@ fn quality_gate_requires_the_html_runtime_in_the_crate_package()
 fn html_release_flow_never_requires_an_external_browser() -> Result<(), Box<dyn std::error::Error>>
 {
     let root = workspace_root()?;
-    let justfile = std::fs::read_to_string(root.join("Justfile"))?;
+    let justfile = super::read_justfile(root)?;
     let release_check = recipe_body(&justfile, "release-check")?;
     assert!(!release_check.contains("browser-install"));
     for workflow_path in [

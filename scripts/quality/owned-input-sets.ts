@@ -13,6 +13,20 @@ export const NATIVE_WIDTH_HASH_RECIPE = "native-width-hash-facts";
 export const MANAGED_FULL_COMPARE_RECIPE = "mermaid-compare-full-managed";
 export const MANAGED_FULL_COMPARE_COMMAND =
   'python3 scripts/hooks/run_locked_command.py --protect-root-producer -- bun run scripts/mermaid/managed-full-compare.ts --request "{{request}}" --request-sha256 "{{request_sha256}}"';
+const JUST_SOURCES = [
+  "Justfile",
+  "scripts/just/rust-quality.just",
+  "scripts/just/runtime-bundles.just",
+  "scripts/just/runtime-audit.just",
+  "scripts/just/html-fidelity.just",
+  "scripts/just/automation.just",
+  "scripts/just/release.just",
+  "scripts/just/html-performance.just",
+  "scripts/just/plantuml.just",
+  "scripts/just/mermaid.just",
+  "scripts/just/drawio.just",
+] as const;
+
 export const NATIVE_WIDTH_HASH_INPUTS = Object.freeze([
   MATHJAX_UNUSED_AUDIT_SOURCE,
   "scripts/runtime-bundles/runtime-unused-check_test.ts",
@@ -29,7 +43,7 @@ export const NATIVE_WIDTH_HASH_INPUTS = Object.freeze([
   "crates/katana-render-runtime/src/markdown/mermaid_renderer/mod.rs",
   "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime.rs",
   "crates/katana-render-runtime/src/markdown/mermaid_renderer/render.rs",
-  "Justfile",
+  ...JUST_SOURCES,
 ] as const);
 export const MATHJAX_UNUSED_INPUTS = [
   ...HOST_EVIDENCE_INPUTS,
@@ -58,5 +72,5 @@ export const MATHJAX_UNUSED_INPUTS = [
   "crates/kdr-linter/src/bin/mathjax_consumer_facts.rs",
   "crates/katana-render-runtime/src/markdown/mathjax_renderer/js_runtime/render_mathjax.js",
   "crates/katana-render-runtime/src/markdown/diagram_runtime/source/mathjax/runtime_definition.ts",
-  "Justfile",
+  ...JUST_SOURCES,
 ] as const;

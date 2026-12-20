@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from freshness_metadata import cargo_metadata
+from module_asset_package import verify_assets
 from module_asset_provenance import owner_directory
 from module_package_contract import BUNDLES, verify_owner, verify_runtime
 from module_svg_provenance import ENGINE
@@ -20,9 +21,9 @@ GROUPS = {
 }
 
 
-def runtime_files() -> list[str]:
+def package_files(package: str) -> list[str]:
     return subprocess.check_output(
-        ["cargo", "package", "-p", "katana-render-runtime", "--locked", "--allow-dirty", "--list"],
+        ["cargo", "package", "-p", package, "--locked", "--allow-dirty", "--list"],
         cwd=ROOT, text=True,
     ).splitlines()
 
@@ -41,16 +42,20 @@ def verify_installed(name: str, directory: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=[*GROUPS, "all", *SOURCE_ROOTS])
+    parser.add_argument("group", choices=[*GROUPS, "assets", "all", *SOURCE_ROOTS])
     group = parser.parse_args().group
     metadata = cargo_metadata(ROOT)
     if group in SOURCE_ROOTS:
         print(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))
         return
-    verify_runtime(runtime_files())
+    runtime = package_files("katana-render-runtime")
+    verify_runtime(runtime)
+    if group in {"assets", "all"}:
+        verify_assets(runtime, package_files("katana-render-runtime-assets"))
     selected = [group] if group != "all" else list(GROUPS)
     for key in selected:
-        for name in GROUPS[key]:
+        owners = ["katana-render-mermaid"] if key == "assets" else GROUPS[key]
+        for name in owners:
             verify_installed(name, owner_directory(ROOT, metadata, name))
             print(f"verified {name} assets")
 

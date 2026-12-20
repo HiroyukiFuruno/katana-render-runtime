@@ -15,6 +15,10 @@ POLICY_PATH = Path("scripts/release/html-fidelity-policy.json")
 SOURCE_PATHS = (
     Path(".github/workflows/test-and-build.yml"), Path("scripts/release/verify_ci_quality_evidence.py"),
     POLICY_PATH, Path("scripts/release/html_fidelity_policy.py"), Path("Justfile"),
+    *(Path("scripts/just") / (name + ".just") for name in (
+        "rust-quality", "runtime-bundles", "runtime-audit", "html-fidelity", "automation",
+        "release", "html-performance", "plantuml", "mermaid", "drawio",
+    )),
     Path("scripts/html/fidelity-suite.ts"), Path("scripts/html/interim-feature-results.ts"),
     Path("scripts/html/fidelity-acceptance-cli.ts"),
     Path("scripts/html/feature-catalog.ts"), Path("scripts/html/fidelity-phase.ts"),

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import fs from "node:fs";
 import path from "node:path";
+import { readRootJustfile } from "../html/harness-contract-graph";
 import {
   inspectGeneratedRustCheckRoute,
   inspectMathJaxUnusedAuditRoute,
@@ -104,9 +104,9 @@ export function validationWidthCommands(): void {
     expect(actualRecipeBody("native-width-hash-facts", true)).toBe(
       '@CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/runtime-rust-facts-host.ts")}} run {{quote(root)}} native-width {{quote(source_root)}} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}',
     );
-    expect(
-      fs.readFileSync(path.join(path.resolve(import.meta.dir, "../.."), "Justfile"), "utf8"),
-    ).toContain(nativeWidthHashHeader);
+    expect(readRootJustfile(path.resolve(import.meta.dir, "../.."))).toContain(
+      nativeWidthHashHeader,
+    );
     expect(actualRecipeBody("mathjax-consumer-facts", true)).toBe(mathJaxFactsRecipe);
   });
 
@@ -122,7 +122,7 @@ export function validationWidthCommands(): void {
 
   test("clean and sweep take the root producer lock without dependencies or ignored failures", () => {
     const actualRoot = path.resolve(import.meta.dir, "../..");
-    const justfile = fs.readFileSync(path.join(actualRoot, "Justfile"), "utf8");
+    const justfile = readRootJustfile(actualRoot);
     expect(justfile).toMatch(/^sweep:\s*$/m);
     expect(justfile).toMatch(/^clean:\s*$/m);
     expect(actualRecipeBody("sweep")).toBe(

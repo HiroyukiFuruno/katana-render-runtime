@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { readRootJustfile } from "../html/harness-contract-graph";
 import {
   inspectNativeWidthHashRoute,
   inspectOwnedValidationContract,
@@ -108,7 +109,7 @@ export function validationCompareRecipes(): void {
       expect(baseline.facts.localCheckRegistered).toBe(true);
       expect(baseline.facts.ciCheckRegistered).toBe(true);
       expect(baseline.facts.nativeExecutionVerified).toBe(false);
-      const justfile = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+      const justfile = readRootJustfile(root);
       expect(justfile).toContain(before);
       write(root, "Justfile", justfile.replace(before, after));
       track(root);

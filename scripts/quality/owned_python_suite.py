@@ -7,6 +7,10 @@ from pathlib import PurePosixPath
 from owned_python_bindings import mutates_unittest_attribute, statement_bound_names
 
 GROUPS = {
+    "scripts/hooks/local_review_test.py": "local_review_cases_",
+    "scripts/release/release_workflow_contract_test.py": "release_workflow_cases_",
+    "scripts/release/verify_ci_quality_evidence_test.py": "ci_quality_cases_",
+    "scripts/release/verify_completed_release_context_test.py": "completed_release_cases_",
     "scripts/mermaid/native_cli_build_producer_test.py": "native_build_cases_",
     "scripts/build/cargo_capacity_guard_library_alias_ownership_test.py": "cargo_capacity_guard_library_alias_ownership_test_",
     "scripts/release/verify_dependency_freshness_test.py": "freshness_cases_",

@@ -21,19 +21,20 @@ import {
   runtimeUnusedLeafRunRecipe,
   sourceTarget,
 } from "./graph-recipe-imports";
-import { justRecipes, shellWords } from "./graph-shell-syntax";
+import { justRecipes, readJustfile, shellWords } from "./graph-shell-syntax";
 import { commands } from "./graph-source-code";
 
 export function executionGraph(
   policy: ContractPolicy,
-  read: (name: string) => string | undefined,
+  readSource: (name: string) => string | undefined,
   scripts: Record<string, string>,
   dependencies: Set<string>,
   inventory: string[] = [],
   resolveCode?: ManagedCodeResolver,
   resolveExternalTool?: ExternalToolResolver,
 ): ExecutionGraph {
-  const justfile = read("Justfile") ?? "";
+  const justfile = readJustfile(readSource);
+  const read = (name: string) => (name === "Justfile" ? justfile : readSource(name));
   const recipes = justRecipes(justfile);
   const errors: string[] = [];
   const roots = recipeRoots(policy, read, recipes, errors);

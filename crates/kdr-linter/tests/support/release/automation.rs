@@ -4,7 +4,7 @@ use super::{assert_contains_all, assert_moon_quality_dag, recipe_body, workspace
 fn local_quality_gate_runs_repository_automation_contract_tests()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let justfile = std::fs::read_to_string(root.join("Justfile"))?;
+    let justfile = super::read_justfile(root)?;
     let check = recipe_body(&justfile, "check")?;
     let release_test_runner =
         std::fs::read_to_string(root.join("scripts/release/run_html_performance.py"))?;

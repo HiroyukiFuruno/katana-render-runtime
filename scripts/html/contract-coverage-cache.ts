@@ -6,7 +6,7 @@ import { replaceSources } from "./contract-base-fixtures";
 import { localCoverageMoonFixture } from "./contract-coverage-root";
 import { changeMoon } from "./contract-moon-fixtures";
 import { checkHarnessContract } from "./harness-contract";
-import { moonStaticTaskProjection } from "./harness-contract-graph";
+import { moonStaticTaskProjection, readRootJustfile } from "./harness-contract-graph";
 
 export function contractCoverageCache(): void {
   test.each(["root before performance", "artifact producer after root"])(
@@ -98,7 +98,7 @@ export function contractCoverageCache(): void {
     const bridge = fs.readFileSync(path.join(root, "scripts/hooks/run_parallel_checks.py"), "utf8");
     expect(bridge).toContain('"krr:coverage"');
     expect(bridge).not.toContain('"krr:check"');
-    const justfile = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+    const justfile = readRootJustfile(root);
     expect(justfile).toContain("just performance-harness-coverage");
     expect(justfile).toContain("python3 scripts/release/native_coverage_local_aggregate.py");
     expect(justfile).toContain("--coverage-domain performance-baseline");

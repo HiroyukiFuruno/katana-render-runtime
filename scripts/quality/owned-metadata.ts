@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import type { z } from "zod";
 import { resolveRepositoryCode } from "../html/harness-contract-cli";
-import { executionGraph, justRecipes, policyContract } from "../html/harness-contract-graph";
+import {
+  executionGraph,
+  justRecipes,
+  policyContract,
+  readJustfile,
+} from "../html/harness-contract-graph";
 import { MATHJAX_UNUSED_AUDIT_SOURCE } from "./owned-asset-paths";
 import {
   add,
@@ -32,7 +37,12 @@ export function metadata(
   const readMemoized = createContractRead(root);
   const readOptional = (name: string) =>
     fs.existsSync(path.join(root, name)) ? readMemoized(name) : undefined;
-  const recipes = justRecipes(readMemoized("Justfile"));
+  const justInputs = new Set<string>();
+  const expanded = readJustfile((name) => {
+    justInputs.add(name);
+    return readOptional(name);
+  });
+  const recipes = justRecipes(expanded);
   const externalToolScope = typeScriptToolInspectionScope(root);
   const graph = executionGraph(
     policy,
@@ -54,16 +64,16 @@ export function metadata(
     ciRecipes: graph.ciRecipes ?? new Set(),
     local: graph.localRecipes ?? new Set(),
     ci: graph.ciRecipes ?? new Set(),
-    rtkProxyCommandVerified: rtkProxyCommandVerified(readMemoized("Justfile")),
+    rtkProxyCommandVerified: rtkProxyCommandVerified(expanded),
     issues: [],
-    read: readMemoized,
+    read: (name) => (name === "Justfile" ? expanded : readMemoized(name)),
   };
   verifyManagedFullCompareLockRoute(context);
   const authorities = [
     "scripts/quality/duplication-policy.json",
     "scripts/html/harness-contract-policy.json",
     "package.json",
-    "Justfile",
+    ...justInputs,
     "biome.json",
     "tsconfig.json",
     "Cargo.toml",

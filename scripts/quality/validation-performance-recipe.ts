@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { readRootJustfile } from "../html/harness-contract-graph";
 import { inspectStandalonePerformanceRoute } from "./owned-validation-contract";
 import { fixtureRecipeBodies } from "./validation-asset-recipes";
 import { write } from "./validation-fixture-writer";
@@ -43,11 +44,7 @@ export function performanceHarnessRecipes(
     'COVERAGE_MAX_UNCOVERED_LINES := env_var_or_default("COVERAGE_MAX_UNCOVERED_LINES", "0")',
     `COVERAGE_TEST_ONLY_IGNORE_FILENAME_REGEX := "${coverageTestOnlyRegex.replaceAll("\\", "\\\\")}"`,
   ];
-  write(
-    root,
-    "Justfile",
-    `${declarations.join("\n")}\n${fs.readFileSync(path.join(root, "Justfile"), "utf8")}`,
-  );
+  write(root, "Justfile", `${declarations.join("\n")}\n${readRootJustfile(root)}`);
 }
 
 export function performanceHarnessFixture(): string {

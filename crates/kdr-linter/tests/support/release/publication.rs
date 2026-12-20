@@ -3,7 +3,7 @@ use super::{recipe_body, workspace_root};
 #[test]
 fn release_check_requires_all_quality_and_publish_readiness_gates()
 -> Result<(), Box<dyn std::error::Error>> {
-    let justfile = std::fs::read_to_string(workspace_root()?.join("Justfile"))?;
+    let justfile = super::read_justfile(workspace_root()?)?;
     let release_check = recipe_body(&justfile, "release-check")?;
     let quality = recipe_body(&justfile, "release-quality")?;
     let specific = recipe_body(&justfile, "release-specific")?;
@@ -32,7 +32,7 @@ fn release_check_requires_all_quality_and_publish_readiness_gates()
 #[test]
 fn release_verify_tests_the_packaged_library_sources() -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let justfile = std::fs::read_to_string(root.join("Justfile"))?;
+    let justfile = super::read_justfile(root)?;
     let recipe = recipe_body(&justfile, "release-verify")?;
     let packaged_runtime_test =
         std::fs::read_to_string(root.join("scripts/release/test_packaged_runtime.py"))?;
@@ -78,7 +78,7 @@ fn publish_recovery_uses_the_immutable_release_tag_with_current_retry_tools()
 #[test]
 fn archive_gate_release_recipe_runs_the_script_contract_test()
 -> Result<(), Box<dyn std::error::Error>> {
-    let justfile = std::fs::read_to_string(workspace_root()?.join("Justfile"))?;
+    let justfile = super::read_justfile(workspace_root()?)?;
     let recipe = recipe_body(&justfile, "release-openspec-archive")?;
 
     assert!(recipe.contains("bash scripts/release/check-openspec-release-archive.sh --self-test"));

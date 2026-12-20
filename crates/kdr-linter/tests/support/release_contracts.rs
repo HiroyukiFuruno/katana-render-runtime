@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::process::Command;
 #[path = "release/automation.rs"]
 mod automation;
 #[path = "release/coverage.rs"]
@@ -23,6 +24,17 @@ fn workspace_root() -> Result<&'static Path, Box<dyn std::error::Error>> {
         .ancestors()
         .nth(2)
         .ok_or_else(|| "workspace root is unavailable".into())
+}
+
+fn read_justfile(root: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let output = Command::new("python3")
+        .args(["-B", "scripts/release/just_source.py"])
+        .current_dir(root)
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("just_source.py failed: {}", output.status).into());
+    }
+    Ok(String::from_utf8(output.stdout)?)
 }
 
 fn recipe_body<'a>(justfile: &'a str, recipe: &str) -> Result<&'a str, Box<dyn std::error::Error>> {

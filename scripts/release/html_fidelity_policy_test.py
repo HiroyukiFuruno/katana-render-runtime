@@ -105,6 +105,11 @@ class HtmlPolicyTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unauthorized"):
                     POLICY.select_html_policy("9.8.7", "release/html-fidelity-106", root)
 
+    def test_source_covers_every_imported_recipe_file(self) -> None:
+        lines = (POLICY.ROOT / "Justfile").read_text().splitlines()
+        imports = {Path(line.split("'")[1]) for line in lines if line.startswith("import ")}
+        self.assertEqual(imports, {p for p in POLICY.SOURCE_PATHS if p.suffix == ".just"})
+
     def test_source_digest_changes_when_current_contract_changes(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

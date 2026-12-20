@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import fs from "node:fs";
 import path from "node:path";
+import { readRootJustfile } from "../html/harness-contract-graph";
 import {
   inspectMoonCacheFixtureRoute,
   inspectNativeWidthHashRoute,
@@ -27,7 +27,7 @@ export function validationWidthRegistration(): void {
     ],
   ])("scoped NativeWidth binding rejects %s in the recipe header", (_name, changedHeader) => {
     const root = nativeWidthHashFixture();
-    const justfile = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+    const justfile = readRootJustfile(root);
     expect(justfile).toContain(nativeWidthHashHeader);
     write(root, "Justfile", justfile.replace(nativeWidthHashHeader, changedHeader));
     track(root);

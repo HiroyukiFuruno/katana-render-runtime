@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import fs from "node:fs";
-import path from "node:path";
+import { readRootJustfile } from "../html/harness-contract-graph";
 import { write, writeJson } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
 import { codes } from "./validation-inventory-issues";
@@ -99,7 +98,7 @@ export function validationPythonConfiguration(): void {
   test("Python static registration rejects an altered scientific environment binding", () => {
     const root = fixture();
     recipes(root);
-    const justfile = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+    const justfile = readRootJustfile(root);
     write(
       root,
       "Justfile",

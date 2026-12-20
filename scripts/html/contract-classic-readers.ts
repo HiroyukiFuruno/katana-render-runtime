@@ -11,7 +11,7 @@ import {
 import { withModulePackage } from "./contract-base-fixtures";
 import { classicFactsCaller } from "./contract-classic-fixtures";
 import { mathjaxFactsReferences } from "./contract-mathjax-fixtures";
-import { justRecipes } from "./harness-contract-graph";
+import { justRecipes, readRootJustfile } from "./harness-contract-graph";
 
 export function contractClassicReaders(): void {
   test("registered production Classic reader requires its canonical test tail", () => {
@@ -49,7 +49,7 @@ export function contractClassicReaders(): void {
         localCheckRegistered: true,
         ciCheckRegistered: true,
       });
-      const before = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+      const before = readRootJustfile(root);
       const tail = " ./scripts/runtime-bundles/runtime-unused-rust-classic_test.ts";
       const compatibilityBody = justRecipes(before).get("runtime-unused-script-regression-run");
       if (!compatibilityBody) throw new Error("compatibility recipe missing");

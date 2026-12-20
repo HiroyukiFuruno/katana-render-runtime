@@ -4,7 +4,7 @@ use super::{assert_moon_quality_dag, recipe_body, workspace_root};
 fn dependency_update_all_keeps_direct_transitive_and_strict_quality_gates()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let justfile = std::fs::read_to_string(root.join("Justfile"))?;
+    let justfile = super::read_justfile(root)?;
     let recipe = recipe_body(&justfile, "depends-update-all")?;
     let commands = recipe_body(&justfile, "depends-update-mutations")?
         .lines()

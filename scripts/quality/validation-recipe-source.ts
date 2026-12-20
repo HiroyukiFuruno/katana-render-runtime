@@ -1,10 +1,9 @@
-import fs from "node:fs";
 import path from "node:path";
-import { justRecipes } from "../html/harness-contract-graph";
+import { justRecipes, readRootJustfile } from "../html/harness-contract-graph";
 
 export function actualRecipeBody(name: string, preserveSilentPrefix = false): string {
   const actualRoot = path.resolve(import.meta.dir, "../..");
-  const actualRecipes = justRecipes(fs.readFileSync(path.join(actualRoot, "Justfile"), "utf8"));
+  const actualRecipes = justRecipes(readRootJustfile(actualRoot));
   return (
     actualRecipes.get(
       name === "runtime-asset-script-test" || name === "runtime-asset-script-test-run"

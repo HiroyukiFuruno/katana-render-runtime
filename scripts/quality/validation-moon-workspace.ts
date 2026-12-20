@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { readRootJustfile } from "../html/harness-contract-graph";
 import {
   inspectOwnedValidationContract,
   inspectParserBodyOnloadRoute,
@@ -57,7 +58,7 @@ export function validationMoonWorkspace(): void {
     ],
   ])("parser output binding rejects a check route changed to a %s", (_label, replacement) => {
     const root = parserFixture();
-    const justfile = fs.readFileSync(path.join(root, "Justfile"), "utf8");
+    const justfile = readRootJustfile(root);
     write(
       root,
       "Justfile",

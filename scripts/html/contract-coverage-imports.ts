@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseSync } from "@swc/core";
-import { justRecipes, shellWords } from "./harness-contract-graph";
+import { justRecipes, readRootJustfile, shellWords } from "./harness-contract-graph";
 
 export function canonicalBunTestSourcePaths(root: string): Set<string> {
   const paths = new Set<string>();
-  const recipes = justRecipes(fs.readFileSync(path.join(root, "Justfile"), "utf8"));
+  const recipes = justRecipes(readRootJustfile(root));
   for (const body of recipes.values()) {
     for (const line of body.split("\n")) {
       const words = shellWords(line);
