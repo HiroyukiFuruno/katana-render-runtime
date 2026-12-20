@@ -81,11 +81,7 @@ export function performanceRecipeCommands(): Record<string, string[]> {
       localCoverageCommand("performance", "finish"),
       localCoverageCommand("performance", "validate"),
     ],
-    "fmt-check": [
-      "{{CARGO}} fmt --all -- --check",
-      "rustfmt --edition 2024 --check {{OWNED_SVG_TEST_ROOTS}}",
-      `just ${PERFORMANCE_RECIPES.format}`,
-    ],
+    "fmt-check": ["{{CARGO}} fmt --all -- --check", `just ${PERFORMANCE_RECIPES.format}`],
     coverage: [
       `just ${PERFORMANCE_RECIPES.coverage}`,
       "just root-test-and-coverage",

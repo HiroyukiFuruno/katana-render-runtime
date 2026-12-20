@@ -61,36 +61,23 @@ class ReleaseWorkflowCoreTest(ReleaseWorkflowContractBase):
         )
         self.assertNotIn(invocation, self.retry)
 
-    def test_owned_svg_model_tests_are_in_both_rustfmt_recipes(self) -> None:
-        root = Path(__file__).parents[2]
-        vendor = root / "crates/katana-render-runtime/vendor/svg-engine"
-        macro = re.compile(r'owned_svg_model_tests!\s*\(\s*"([^"\n]+)"\s*\)')
-        referenced = {
-            (path.parent / match).resolve()
-            for path in vendor.rglob("*.rs")
-            for match in macro.findall(path.read_text(encoding="utf-8"))
-        }
-        self.assertTrue(referenced)
-        child = re.compile(r'#\[path\s*=\s*"([^"\n]*_model_tests\.rs)"\]')
-        for recipe, extra in (("fmt", []), ("fmt-check", ["--check"])):
+    def test_format_recipes_cover_the_workspace_and_harness_after_svg_transfer(self) -> None:
+        harness = "scripts/html/performance-harness/Cargo.toml"
+        for recipe, extra in (("fmt", []), ("fmt-check", ["--", "--check"])):
             with self.subTest(recipe=recipe):
-                prefix = ["rustfmt", "--edition", "2024", *extra]
-                commands = [shlex.split(line) for line in self.just_dry_run(recipe).splitlines()]
-                targets = {
-                    path.resolve()
-                    for command in commands
-                    if command[: len(prefix)] == prefix
-                    and ("--check" in command) == bool(extra)
-                    for pattern in command[len(prefix) :]
-                    for path in root.glob(pattern)
-                }
-                self.assertTrue(referenced <= targets, referenced - targets)
-                children = {
-                    (path.parent / match).resolve()
-                    for path in targets
-                    for match in child.findall(path.read_text(encoding="utf-8"))
-                }
-                self.assertTrue(children <= targets, children - targets)
+                commands = [
+                    shlex.split(line) for line in self.just_dry_run("CARGO=cargo", recipe).splitlines()
+                ]
+                self.assertFalse(any("svg_engine_" in token for line in commands for token in line))
+                self.assertIn(["cargo", "fmt", "--all", *extra], commands)
+                if extra:
+                    self.assertIn(["just", "performance-harness-fmt-check"], commands)
+                    commands = [
+                        shlex.split(line)
+                        for line in self.just_dry_run("CARGO=cargo", "performance-harness-fmt-check").splitlines()
+                    ]
+                expected = ["fmt", "--manifest-path", harness, "--all", *extra]
+                self.assertIn(["cargo", *expected], commands)
 
     def test_ubuntu_capacity_reference_precedes_cached_target_checks_and_coverage(
         self,

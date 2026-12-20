@@ -2,12 +2,10 @@
 fmt:
     {{CARGO}} fmt --all
     {{CARGO}} fmt --manifest-path scripts/html/performance-harness/Cargo.toml --all
-    rustfmt --edition 2024 {{OWNED_SVG_TEST_ROOTS}}
 
 # Check Rust formatting
 fmt-check:
     {{CARGO}} fmt --all -- --check
-    rustfmt --edition 2024 --check {{OWNED_SVG_TEST_ROOTS}}
     just performance-harness-fmt-check
 
 # 配布と同じ最適化ビルドで初期描画は3秒未満、closeとプロセス全体は60秒上限で検証する。

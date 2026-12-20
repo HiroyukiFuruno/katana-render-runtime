@@ -70,15 +70,6 @@ PLANTUML_CACHE_DIR := env_var_or_default("KRR_PLANTUML_CACHE_DIR", `bash scripts
 PLANTUML_CACHE_JAR := PLANTUML_CACHE_DIR + "/" + PLANTUML_JAR_VERSION + "/plantuml.jar"
 DRAWIO_RESOURCE_DIR := "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources"
 DRAWIO_RESOURCE_MANIFEST := DRAWIO_RESOURCE_DIR + "/drawio-resource-manifest.json"
-OWNED_SVG_TEST_ROOTS := "crates/katana-render-runtime/src/svg_engine_*_model_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_box_blur_axis_regression_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_component_transfer_identity_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_converter_id_collision_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_filter_internal_boundary_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_writer_dispatch_boundary_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_image_sampling_failure_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_parser_image_slice_bounds_tests.rs" + \
-    " crates/katana-render-runtime/src/svg_engine_svgtree_text_edge_tests.rs"
 
 default: help
 
