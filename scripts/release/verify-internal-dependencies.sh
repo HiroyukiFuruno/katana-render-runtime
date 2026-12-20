@@ -94,7 +94,9 @@ if split:
         ["scripts/release/module_workflows_test.py"],
         ["scripts/release/module_asset_provenance_test.py"],
         ["scripts/release/module_svg_provenance_test.py"],
+        ["scripts/release/html_owner_proof_test.py"],
         ["scripts/release/module_proof.py", "check"],
+        ["scripts/release/html_owner_proof.py"],
     ):
         subprocess.run([sys.executable, "-B", *command], check=True)
 
