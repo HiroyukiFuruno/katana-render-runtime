@@ -87,7 +87,8 @@ if split:
 
     for command in (
         ["node_modules/katana-render-validation/scripts/source-quality/file_length_test.py"],
-        ["node_modules/katana-render-validation/scripts/source-quality/file_length.py",
+        ["scripts/quality/implementation_length_test.py"],
+        ["scripts/quality/implementation_length.py",
          "--root", ".", "--mode", "changed", "--base", "805d199265c015b515af11f3e5db640a59203d04"],
         ["scripts/release/module_graph.py"],
         ["scripts/release/module_proof_test.py"],
