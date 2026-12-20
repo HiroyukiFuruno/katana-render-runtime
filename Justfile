@@ -77,6 +77,10 @@ default: help
 help:
     @just --list --unsorted
 
+# Run workspace tests
+unit-test: plantuml-install
+    CARGO_BUILD_JOBS={{quote(JOBS)}} {{CARGO}} nextest run --workspace --all-targets --all-features --locked --no-fail-fast --retries 0 --user-config-file "{{REPO_ROOT}}/scripts/release/nextest-local-user.toml"{{NEXTEST_THREAD_ARGS}}
+
 # Root unit tests and line coverage share one fresh instrumented test run.
 native-coverage-cache-key producer:
     just plantuml-install >&2

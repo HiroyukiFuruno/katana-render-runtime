@@ -210,6 +210,14 @@ v0.4.26 の契約を release-contract-baseline.json、移管前の検査を vali
 - [x] ry7l43jvの検証基盤2スイートは1,551件中1,479件成功、72件失敗。うち69件は旧構成を再現する検査で削除済みMermaidの入力を読んでいた。固定Git入力を隔離したfixtureに渡し、公開クレートの検査には流用しない。ほかはファイル数の固定値、移動済みコンパイラ呼び出し2か所、制限15秒の検査1件。oxgv1hyfでは同じ制限で2.23秒。Pythonも分割後の4スイートの入口を宣言し、具象ケースの取り残しを拒否する。
 - [x] oxgv1hyfの型と複雑度の指摘を、UTF-8の明示とファイル読み込みの集約で解消。7q3a3g8kで失敗した72件を名前で照合し、分割後のコンパイラ呼び出しを別々に検査して73件成功。変更対象987ファイルは200行以内、重複、Biome、型、検査登録、横断契約が成功。
 
+## 正式検査の再開条件
+
+- [x] ae2ac0604ed6 の `just VERSION=v0.4.27 release-check`（hi9awkpb）は終了1。Cargo.lock 8197b73d0cd5、bun.lock 708d6a875b1a。Rustのテスト実行前に、検査の構成を読むPython検査17件中1件失敗。並行のhooks検査は中断。カバレッジの数値未達とは区別する。
+- 最小再現は `python3 -B -m unittest discover -s scripts/quality -p owned_python_owner_contract_test.py -k test_coverage_producers_require_disjoint_reports_and_local_receipts`（xzhm5wbw、1件失敗、終了1）。moon_cache_contract_test.py の274行がルートで読む `unit-test` の定義だけを別のファイルへ移していた。通常実行とカバレッジ付き実行の入口をルートに揃え、引数・前提・検査をそのまま保持する。
+
+- xxnleucp で同じ1件に成功。yo02bycg は同じ検査群75件に成功し、変更対象987ファイルの違反0。ルートは193行。通常実行の定義は移動前と完全一致した。
+- macOSの追加診断はChrome 160に対してMermaid 0/11、Draw.io 0/11（mykpmgm_、nq8b4kyi）。旧計測と同じ入力と位置でKRRの画像20/22がバイト一致した（vx8oqbpc）。異なる2件のうち幅1280・縦位置330では新旧KRRの画素差RMSE 0.00331、Chrome 158と160は0.14048（k1gdm_3q）。旧画像による再認定は行わず、Linuxの公開検査を維持する。
+
 ## 統合公開後のHTML精度改善
 
 - [ ] KRR本体の統合・公開と公開版の取得・動作確認を完了後、HTMLの描画精度を改善する。公開版の同一入力で公式画像との差とスコアを分析し、原因別の設計・修正・同条件の再測定で改善を確認する。既存の性能・メモリ・描画品質の基準を維持する。
