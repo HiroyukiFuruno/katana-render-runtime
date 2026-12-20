@@ -1,3 +1,8 @@
+#[path = "assets_compat/drawio_index.rs"]
+mod drawio_index;
+#[path = "assets_compat/zenuml_index.rs"]
+mod zenuml_index;
+
 #[test]
 fn published_drawio_assets_match_the_runtime_asset_surface() {
     assert_eq!(
