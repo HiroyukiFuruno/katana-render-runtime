@@ -4,7 +4,8 @@ import path from "node:path";
 import { write, writeJson } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
 import { codes } from "./validation-inventory-issues";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture, tomliVendorFixture } from "./validation-template-copy";
 
 export function validationPythonConfiguration(): void {

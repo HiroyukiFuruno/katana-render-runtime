@@ -1,5 +1,5 @@
 import { RUNTIME_QUALITY_LEAVES, shellWords } from "../html/harness-contract-graph";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 
 export const nativeWidthHashHeader =
   "native-width-hash-facts root=REPO_ROOT source_root=REPO_ROOT:";

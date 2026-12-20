@@ -1,10 +1,9 @@
 import { parseSync } from "@swc/core";
 import { unchangedParameter } from "./graph-ast-analysis";
-import { functionNamed, importKey } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import type { SourceCodeContext } from "./graph-foundation";
-import { object } from "./graph-foundation";
-import { identifierKey } from "./graph-shell-process";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { importKey } from "./graph-ast-syntax-helpers";
+import { identifierKey, object, type SourceCodeContext } from "./graph-foundation";
 
 type Syntax = Record<string, unknown>;
 

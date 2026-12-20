@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { write } from "./validation-fixture-writer";
 import { codes } from "./validation-inventory-issues";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 
 export function validationRunnerInputs(): void {

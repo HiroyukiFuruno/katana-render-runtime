@@ -18,7 +18,7 @@ import {
   runtimeAssetUnitFixtureSource,
 } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 
 export function fixtureRecipeBodies(): Record<string, string> {
   const runtimeAssetScriptTest = actualRecipeBody("runtime-asset-script-other-run")

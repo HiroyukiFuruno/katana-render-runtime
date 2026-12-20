@@ -6,7 +6,7 @@ import {
   pageIdentifier,
 } from "../runtime-bundles/runtime-unused-origin";
 import { strictInputAst } from "./owned-strict-ast";
-import { strictIdentifierOccurrence } from "./owned-strict-entry";
+import { strictIdentifierOccurrence } from "./owned-strict-bindings";
 
 export function strictInputFactoryGlobalUsesVerified(
   nodes: ReturnType<typeof browserAstNodes>,

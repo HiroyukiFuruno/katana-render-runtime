@@ -3,9 +3,9 @@ import {
   browserAstNodes,
   pageIdentifier,
 } from "../runtime-bundles/runtime-unused-origin";
+import { strictInputOsImport } from "./owned-strict-bindings";
 import { strictCliEntryVerified, strictCliHelpReceiver } from "./owned-strict-entry";
 import { strictCliArgvBindingVerified } from "./owned-strict-options";
-import { strictInputOsImport } from "./owned-strict-resolver";
 import { strictCliResultOwnershipVerified } from "./owned-strict-result";
 import { strictInputGlobalUsesVerified } from "./owned-strict-uses";
 
@@ -58,28 +58,3 @@ export function strictCliInputReceiversVerified(
       .map(({ node }) => node),
   ]);
 }
-
-export const STRICT_CLI_RESULT_PREDECESSORS = `
-const fixturesDir = path.resolve(CliOptions.get(argv, "--fixtures", "tests/fixtures/mermaid/en"));
-const outputDir = path.resolve(CliOptions.get(argv, "--output", path.join(fixturesDir, "official")));
-const mode = referenceMode(CliOptions.get(argv, "--reference-mode", "strictVendorOriginal"));
-const referenceScope = CliOptions.get(argv, "--reference-scope", "formal");
-if (referenceScope !== "formal" && referenceScope !== "diagnostic") {
-  throw new Error(\`Unsupported reference scope: \${referenceScope}\`);
-}
-assertReferenceScope(mode, referenceScope);
-`;
-
-export const STRICT_CLI_RESULT_KEYS = [
-  "fixturesDir",
-  "outputDir",
-  "markdownOutputDir",
-  "...assetInputs",
-  "writeMarkdown",
-  "skipErrors",
-  "referenceMode",
-  "referenceScope",
-  "theme",
-  "rasterSessionConfigPath",
-  "rasterSessionConfigSha256",
-];

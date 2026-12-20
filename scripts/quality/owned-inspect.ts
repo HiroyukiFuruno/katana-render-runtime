@@ -4,7 +4,6 @@ import { biomeBootstrapDispatchVerified, shellWords } from "../html/harness-cont
 import { policySchema } from "./duplication-schema";
 import { MATHJAX_TYPE_PROFILE } from "./mathjax-declaration-contract";
 import { browserReferenceBinding } from "./owned-browser-binding";
-import { pythonUnits } from "./owned-bun-target";
 import { add, json, registered, relative } from "./owned-context";
 import { initialReport } from "./owned-initial-report";
 import {
@@ -14,11 +13,11 @@ import {
 } from "./owned-input-paths";
 import { mathJaxUnusedAuditBinding } from "./owned-mathjax-audit";
 import { metadata } from "./owned-metadata";
-import { unitIssues } from "./owned-moon-dag";
 import { parserBodyOnloadBinding } from "./owned-parser-binding";
 import { performanceHarnessContract } from "./owned-performance-binding";
 import { PARSER_BODY_OUTPUT } from "./owned-playwright-paths";
 import { playwrightIssues } from "./owned-playwright-routes";
+import { pythonUnits } from "./owned-python-registration";
 import type { OwnedValidationReport } from "./owned-report";
 import { rustMembers } from "./owned-rust-workspace";
 import { inspectSources, validateOwnedRepositorySources } from "./owned-scan";
@@ -26,6 +25,7 @@ import { readOwnedRepositoryIndex } from "./owned-source-inventory";
 import { sha, staleIncludes } from "./owned-source-safety";
 import { tomliRuffAuthority } from "./owned-tomli";
 import { typeScopes } from "./owned-type-scopes";
+import { unitIssues } from "./owned-unit-lane";
 import { nativeWidthHashFactsBinding } from "./owned-width-binding";
 import { nativeWidthTraceBinding } from "./owned-width-profile";
 

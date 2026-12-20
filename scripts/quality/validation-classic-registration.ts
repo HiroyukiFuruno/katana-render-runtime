@@ -3,7 +3,8 @@ import {
   inspectMoonCacheFixtureRoute,
   inspectOwnedValidationContract,
 } from "./owned-validation-contract";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import {
   classicGenerationUnitTestPaths,
   markerCaptureTestPath,
@@ -72,6 +73,7 @@ export const classicGenerationRecipeMutations = [
 ] satisfies readonly RecipeMutation[];
 
 export const classicGenerationCommandIssue = "moon-cache-fixture-owner-command-unverified";
+
 export function validationClassicRegistration(): void {
   test("classic generation evidence registration accepts the canonical commands", () => {
     const root = strictUnusedRegistrationFixture();

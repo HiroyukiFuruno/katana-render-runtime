@@ -10,7 +10,7 @@ import {
 } from "./owned-validation-contract";
 import { mathJaxFactsRecipe, nativeWidthHashHeader } from "./validation-asset-invocations";
 import { write } from "./validation-fixture-writer";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 
 export function validationWidthCommands(): void {

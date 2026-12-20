@@ -1,24 +1,25 @@
-import { functionNamed, memberOf } from "./graph-ast-syntax";
-import type { DomainProcessRoute } from "./graph-child-interpreter";
-import { astNodes } from "./graph-child-interpreter";
+import { astNodes, type DomainProcessRoute } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { memberOf } from "./graph-ast-syntax-helpers";
 import { nativeWidthHashCall } from "./graph-classic-facts";
 import { classicFactsCall } from "./graph-classic-mathjax-facts";
 import { nativeWidthConsumerFactsCall } from "./graph-facts-width";
 import { identifierUsesAre } from "./graph-facts-width-analysis";
-import type { SourceCodeContext } from "./graph-foundation";
-import { object } from "./graph-foundation";
+import { identifierKey, object, type SourceCodeContext } from "./graph-foundation";
 import { mathjaxFactsCall } from "./graph-mathjax-native";
 import { nativeParameterKey } from "./graph-native-consumers";
-import { nativeMemberChain } from "./graph-native-features";
 import {
-  namedMemberChain,
   nativeFrameArgvElements,
   nativeFrameMutatesArgv,
   nativeFrameParametersAreSafe,
 } from "./graph-native-frame-argv";
+import {
+  namedMemberChain,
+  nativeFrameConstVariable,
+  nativeFrameMemberChain,
+} from "./graph-native-frame-members";
 import { chromeFontIdentityProbeCall } from "./graph-runtime-assets";
 import { runtimeAssetCompressorUnitCall } from "./graph-runtime-unit-routes";
-import { identifierKey } from "./graph-shell-process";
 
 export function registeredProcessRoute(
   module: Record<string, unknown>,
@@ -113,48 +114,4 @@ export function nativeFrameCaptureShape(
     nativeFrameMemberChain(object(property("cwd")?.value), nativeParameterKey(fn, 0), "root") &&
     namedMemberChain(object(property("env")?.value), ["process", "env"])
   );
-}
-
-export function nativeFrameConstVariable(
-  fn: Record<string, unknown>,
-  name: string,
-): Record<string, unknown> | undefined {
-  const declarations = astNodes(fn).flatMap((node) =>
-    node.type === "VariableDeclaration" && node.kind === "const" && Array.isArray(node.declarations)
-      ? node.declarations.map(object).filter((value): value is Record<string, unknown> => !!value)
-      : [],
-  );
-  const matches = declarations.filter((declaration) => object(declaration.id)?.value === name);
-  return matches.length === 1 ? matches[0] : undefined;
-}
-
-export function nativeFrameVariableKey(
-  fn: Record<string, unknown>,
-  name: string,
-): string | undefined {
-  const declaration = nativeFrameConstVariable(fn, name);
-  return declaration ? identifierKey(declaration.id) : undefined;
-}
-
-export function nativeFrameStringMember(
-  value: unknown,
-  key: string | undefined,
-  property: string,
-): boolean {
-  const call = object(value);
-  const args = Array.isArray(call?.arguments) ? call.arguments : [];
-  return (
-    call?.type === "CallExpression" &&
-    identifierKey(call.callee) === "String:1" &&
-    args.length === 1 &&
-    nativeFrameMemberChain(object(args[0])?.expression, key, property)
-  );
-}
-
-export function nativeFrameMemberChain(
-  value: unknown,
-  key: string | undefined,
-  ...properties: string[]
-): boolean {
-  return key !== undefined && nativeMemberChain(value, [key, ...properties]);
 }

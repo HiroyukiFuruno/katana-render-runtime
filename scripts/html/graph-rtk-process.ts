@@ -1,11 +1,8 @@
 import path from "node:path";
-import { astNodes } from "./graph-child-interpreter";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
-import type { ProcessBinding } from "./graph-shell-process";
+import { astNodes } from "./graph-ast-nodes";
+import { identifierKey, literal, object, type SourceCodeContext } from "./graph-foundation";
 import {
-  commandCode,
-  identifierKey,
+  type ProcessBinding,
   processMethod,
   RTK_PROXY_DRY_RUN_RECIPES,
 } from "./graph-shell-process";
@@ -118,12 +115,6 @@ export function importDirectoryJoin(value: unknown, bindings: Set<string>): stri
   )
     return undefined;
   return relative;
-}
-
-export function evalChildCode(elements: unknown[], words: string[]): string[] {
-  if (elements.length !== 3 || elements.some((element) => object(element)?.spread) || !words[2])
-    return ["!unresolved-executable"];
-  return commandCode(words, {});
 }
 
 export function externalCommand(words: string[], elements?: unknown[]): boolean {

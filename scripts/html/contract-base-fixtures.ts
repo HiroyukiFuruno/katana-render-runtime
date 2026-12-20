@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { coverageFixtureContexts } from "./contract-moon-fixtures";
 import type { HarnessSnapshot } from "./harness-contract";
 import { type ContractPolicy, executionGraph } from "./harness-contract-graph";
 
@@ -75,3 +74,8 @@ export function replaceSources(snapshot: HarnessSnapshot, changes: Record<string
     coverageContext?.resolveCode,
   );
 }
+
+export const coverageFixtureContexts = new WeakMap<
+  HarnessSnapshot,
+  { dependencies: Set<string>; resolveCode: (reference: string, importer?: string) => string }
+>();

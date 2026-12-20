@@ -1,4 +1,4 @@
-import { restoreReviewedFeatureCatalogTestProcess } from "./owned-asset-drawio";
+import { restoreReviewedFeatureCatalogTestProcess } from "./owned-asset-catalog";
 import { MANAGED_FULL_COMPARE_TEST } from "./owned-asset-paths";
 import {
   removeReviewedNativeFrameBuildProofTest,
@@ -49,6 +49,7 @@ export function removeReviewedRuntimeAssetTests(lines: string[]): string[] | und
     ? removeRemainingReviewedRuntimeAssetTests(withoutMarkerCapture)
     : undefined;
 }
+
 function removeRemainingReviewedRuntimeAssetTests(lines: string[]): string[] | undefined {
   const withoutFrameContext = removeReviewedTestToken(
     lines,

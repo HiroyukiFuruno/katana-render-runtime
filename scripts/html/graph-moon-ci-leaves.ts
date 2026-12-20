@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ContractPolicy, SourceCodeContext } from "./graph-foundation";
-import { object } from "./graph-foundation";
+import { type ContractPolicy, object, type SourceCodeContext } from "./graph-foundation";
 import {
   ciCommands,
   ciStaticCommands,
@@ -9,7 +8,7 @@ import {
 } from "./graph-moon-barrier";
 import { moonClosure, moonStaticLeaf } from "./graph-moon-validation";
 import type { MoonTask } from "./graph-recipe-imports";
-import { shellWords } from "./graph-shell-process";
+import { shellWords } from "./graph-shell-syntax";
 
 export function ciStaticTasks(
   moon: NonNullable<ContractPolicy["moon"]>,

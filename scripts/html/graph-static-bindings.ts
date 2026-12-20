@@ -1,7 +1,7 @@
-import { astNodes } from "./graph-child-interpreter";
-import { assignmentTarget, object, staticString } from "./graph-foundation";
+import { astNodes } from "./graph-ast-nodes";
+import { assignmentTarget, identifierKey, object, staticString } from "./graph-foundation";
 import { importDirectoryJoin } from "./graph-rtk-process";
-import { identifierKey, nodePathBindings } from "./graph-shell-process";
+import { nodePathBindings } from "./graph-shell-process";
 
 export function assignedBindings(module: Record<string, unknown>): Set<string> {
   return new Set(
@@ -158,5 +158,3 @@ export function staticConstStringBindings(
     ),
   );
 }
-
-export const SHELL_WORD_PATTERN = /"[^"\n]*"|'[^'\n]*'|[^\s;|&<>]+/g;

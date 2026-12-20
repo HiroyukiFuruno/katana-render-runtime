@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import { parseSync } from "@swc/core";
+import { astObject, browserAstNodes } from "../runtime-bundles/runtime-unused-origin";
 import { reviewedSplitRuntimeAssetTestCommands } from "./owned-asset-commands";
 import { MATHJAX_UNUSED_AUDIT_SOURCE, UNUSED_AUDIT } from "./owned-asset-paths";
 import { add, type ContractContext, read } from "./owned-context";
 import { MATHJAX_UNUSED_INPUTS } from "./owned-input-sets";
 import { sha } from "./owned-source-safety";
-import { STRICT_INPUT_CALLS, strictInputCallVerified } from "./owned-strict-ast";
+import { STRICT_INPUT_CALLS, strictInputAst, strictInputExpression } from "./owned-strict-ast";
 import { strictInputFactoryVerified } from "./owned-strict-factory";
+import { strictResolverCallVerified } from "./owned-strict-resolver";
 import { safeFile } from "./owned-type-projects";
 import { unitRegistered } from "./owned-unit-lane";
 
@@ -103,9 +105,36 @@ function strictResolverImportVerified(
       (bindings[0].imported?.type === "Identifier" && bindings[0].imported.value === target))
   );
 }
+
 export function auditedStrictInputSelection(context: ContractContext): boolean {
   const verified = officialStrictInputSelectionVerified(context);
   if (!verified)
     add(context, "mathjax-unused-input-selection-unverified", MATHJAX_UNUSED_AUDIT_SOURCE);
   return verified;
+}
+
+export function strictInputCallVerified(
+  root: string,
+  sourcePath: string,
+  expression: string,
+): boolean {
+  const expected = astObject.parse(strictInputExpression(expression));
+  const callee = strictInputAst(expected.callee);
+  const module = parseSync(read(root, sourcePath), { syntax: "typescript" });
+  const nodes = browserAstNodes(module);
+  const actual = nodes.filter(
+    ({ node }) =>
+      node.type === "CallExpression" &&
+      strictInputAst(node.callee) === callee &&
+      strictInputAst(node) === strictInputAst(expected),
+  );
+  const call = actual[0]?.node;
+  if (actual.length !== 1 || !call) return false;
+  // 引数の形を先に一致させても、同名のlocal bindingは正規importにはならない。
+  if (
+    astObject.parse(expected.callee).value === "resolveOfficialRendererAssetInputs" &&
+    !strictResolverCallVerified(astObject.parse(module), call, sourcePath)
+  )
+    return false;
+  return true;
 }

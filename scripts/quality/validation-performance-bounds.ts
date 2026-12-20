@@ -10,7 +10,7 @@ import {
   performanceManifest,
   performanceRoot,
 } from "./validation-performance-recipe";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 
 export function validationPerformanceBounds(): void {
   test.each([

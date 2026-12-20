@@ -6,7 +6,8 @@ import { fixtureRecipeBodies } from "./validation-asset-recipes";
 import { playwrightGeometryTestPath, playwrightMacosRecipe } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 
 export function validationScopeRegression(): void {

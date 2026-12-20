@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import { CLASSIC_FACTS_TEST } from "../html/harness-contract-graph";
-import { unconditionalRecipeCommands } from "./owned-asset-commands";
 import {
   MATHJAX_UNUSED_AUDIT_COMMAND,
   MATHJAX_UNUSED_AUDIT_RECIPE,
   MATHJAX_UNUSED_STANDARD_GATE_COMMAND,
 } from "./owned-asset-paths";
+import { unconditionalRecipeCommands } from "./owned-asset-pipeline";
 import { runtimeAggregateRecipeBody } from "./owned-asset-recipes";
 import { add, type ContractContext } from "./owned-context";
 import {
@@ -87,6 +87,7 @@ export function nativeWidthHashFactsBinding(
     ciCheckRegistered,
   };
 }
+
 function classicFactsTestInputVerified(
   context: ContractContext,
   commands: readonly string[],

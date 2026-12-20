@@ -7,7 +7,8 @@ import {
 } from "../runtime-bundles/runtime-unused-origin";
 import { read } from "./owned-context";
 import { strictInputAst, strictInputExpression } from "./owned-strict-ast";
-import { STRICT_CONTEXT_SELECTION_PREFIX, strictInputOsImport } from "./owned-strict-resolver";
+import { strictInputOsImport } from "./owned-strict-bindings";
+import { STRICT_CONTEXT_SELECTION_PREFIX } from "./owned-strict-signatures";
 import { strictInputFactoryGlobalUsesVerified } from "./owned-strict-uses";
 
 export function strictResolverDirectPrefixVerified(

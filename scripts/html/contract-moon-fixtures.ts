@@ -1,11 +1,6 @@
 import { fixture, replaceSources } from "./contract-base-fixtures";
 import type { HarnessSnapshot } from "./harness-contract";
 
-export const coverageFixtureContexts = new WeakMap<
-  HarnessSnapshot,
-  { dependencies: Set<string>; resolveCode: (reference: string, importer?: string) => string }
->();
-
 export type TestMoonTask = {
   command: string | string[];
   deps: unknown[];

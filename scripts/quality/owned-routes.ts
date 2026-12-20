@@ -5,7 +5,6 @@ import { hasBunTests, hasPlaywrightTests } from "./owned-javascript";
 import { mathJaxUnusedAuditBinding } from "./owned-mathjax-audit";
 import { metadata } from "./owned-metadata";
 import { moonCacheFixtureBinding } from "./owned-moon-binding";
-import { unitIssues } from "./owned-moon-dag";
 import { parserBodyOnloadBinding } from "./owned-parser-binding";
 import { performanceHarnessContract } from "./owned-performance-binding";
 import { PLAYWRIGHT_MACOS_PRODUCER_TEST, PLAYWRIGHT_TESTS } from "./owned-playwright-paths";
@@ -18,7 +17,7 @@ import type { OwnedValidationIssue, OwnedValidationReport } from "./owned-report
 import { rustMembers } from "./owned-rust-workspace";
 import { readOwnedRepositoryIndex } from "./owned-source-inventory";
 import { parserBodyOnloadTypeScopes } from "./owned-type-scopes";
-import { unitRegistered } from "./owned-unit-lane";
+import { unitIssues, unitRegistered } from "./owned-unit-lane";
 import { nativeWidthHashFactsBinding } from "./owned-width-binding";
 
 function routeMetadata(directory: string) {

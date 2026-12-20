@@ -1,14 +1,12 @@
 import type { z } from "zod";
 import { moonStaticTaskProjection } from "../html/harness-contract-graph";
-import {
-  reviewedSplitRuntimeAssetTestCommands,
-  unconditionalRecipeCommands,
-} from "./owned-asset-commands";
+import { reviewedSplitRuntimeAssetTestCommands } from "./owned-asset-commands";
 import {
   CLASSIC_GENERATION_EVIDENCE_PRODUCER,
   CLASSIC_GENERATION_EVIDENCE_RECIPE,
   RUNTIME_ASSET_OTHER_RECIPE,
 } from "./owned-asset-paths";
+import { unconditionalRecipeCommands } from "./owned-asset-pipeline";
 import { runtimeAssetRecipeBody } from "./owned-asset-recipes";
 import { add, type ContractContext } from "./owned-context";
 import {
@@ -22,20 +20,8 @@ import {
   moonCoverageSharesRootRun,
   moonOwnerLeafMatches,
   runtimeScriptCacheProducer,
-} from "./owned-moon-binding";
+} from "./owned-moon-schedule";
 import type { MoonOwnerSchedulerTask, moonOwnerAstResult } from "./owned-policy-schemas";
-import type { OwnedValidationReport } from "./owned-report";
-import { unitRegistered } from "./owned-unit-lane";
-
-export function unitIssues(context: ContractContext, units: OwnedValidationReport["units"]): void {
-  for (const language of ["bun", "python", "playwright"] as const)
-    for (const name of units[language]) {
-      if (!unitRegistered(context, name, language, context.local))
-        add(context, "unit-local-missing", name, language);
-      if (!unitRegistered(context, name, language, context.ci))
-        add(context, "unit-ci-missing", name, language);
-    }
-}
 
 export function moonCacheFixtureInputsRegistered(context: ContractContext): boolean {
   let valid = true;
@@ -55,6 +41,7 @@ export function moonCacheFixtureInputsRegistered(context: ContractContext): bool
   }
   return valid;
 }
+
 export function moonFixtureSourceVerified(fixtureSource: string): boolean {
   const fixtureRequirements = [
     'import { expect, test } from "bun:test"',
@@ -64,6 +51,7 @@ export function moonFixtureSourceVerified(fixtureSource: string): boolean {
   ];
   return fixtureRequirements.every((fragment) => fixtureSource.includes(fragment));
 }
+
 export function moonOwnerCommandRegistered(context: ContractContext): boolean {
   const bodies = [runtimeAssetRecipeBody(context), context.recipes.get(MOON_CACHE_RECIPE) ?? ""];
   const matches = bodies.flatMap((body) =>
@@ -79,11 +67,13 @@ export function moonOwnerCommandRegistered(context: ContractContext): boolean {
     reviewedSplitRuntimeAssetTestCommands(context) !== undefined
   );
 }
+
 export function moonCacheOwnerCheckRecipe(context: ContractContext): string {
   return context.recipes.has(RUNTIME_ASSET_OTHER_RECIPE)
     ? RUNTIME_ASSET_OTHER_RECIPE
     : MOON_CACHE_RECIPE;
 }
+
 export function moonRootDagVerified(
   context: ContractContext,
   expected: z.infer<typeof moonOwnerAstResult>["schedulerTasks"],

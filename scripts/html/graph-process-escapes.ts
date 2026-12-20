@@ -1,10 +1,14 @@
 import { parseSync, version as swcVersion } from "@swc/core";
-import { importKey, memberOf } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import { NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-width";
+import { astNodes } from "./graph-ast-nodes";
+import { importKey, memberOf } from "./graph-ast-syntax-helpers";
+import { NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-policy";
 import { externalToolBindingMatches } from "./graph-fixture-executions";
-import type { ExternalToolRequest, SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import {
+  type ExternalToolRequest,
+  identifierKey,
+  object,
+  type SourceCodeContext,
+} from "./graph-foundation";
 import {
   canonicalNativeUnitAstDigest,
   REVIEWED_SWC_VERSION,
@@ -18,13 +22,7 @@ import {
   isTypeofReference,
   nodeProcessEscaped,
 } from "./graph-process-routes";
-import type { ProcessBinding } from "./graph-shell-process";
-import {
-  identifierKey,
-  nodeProcessModules,
-  processMethod,
-  processMethods,
-} from "./graph-shell-process";
+import { type ProcessBinding, processMethod, processMethods } from "./graph-shell-process";
 import { assignedBindings } from "./graph-static-bindings";
 
 export function reviewedBunSpyArguments(module: Record<string, unknown>): Set<object> {
@@ -89,29 +87,6 @@ export function bunMemberEscaped(
     (computed || processMethods.includes(method?.method ?? "")) &&
     !(directCallOf(node, parent) && !computed)
   );
-}
-
-export function declarationCode(node: Record<string, unknown>): string[] {
-  if (node.type === "TsImportEqualsDeclaration") {
-    const reference = object(node.moduleRef);
-    if (reference?.type !== "TsExternalModuleReference") return [];
-    const name = literal(reference.expression);
-    if (!name) return ["!unresolved-import"];
-    return !node.isTypeOnly && nodeProcessModules.includes(name)
-      ? [name, "!unresolved-executable"]
-      : [name];
-  }
-  if (
-    !["ImportDeclaration", "ExportAllDeclaration", "ExportNamedDeclaration"].includes(
-      String(node.type),
-    )
-  )
-    return [];
-  const name = literal(node.source);
-  if (!name) return [];
-  return node.type !== "ImportDeclaration" && !node.typeOnly && nodeProcessModules.includes(name)
-    ? [name, "!unresolved-executable"]
-    : [name];
 }
 
 export function bindExternalCall(

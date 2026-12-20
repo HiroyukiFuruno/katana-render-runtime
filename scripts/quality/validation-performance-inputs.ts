@@ -4,7 +4,7 @@ import {
   performanceHarnessFixture,
   performanceHarnessRecipes,
 } from "./validation-performance-recipe";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 
 function changeClippyRoute(label: string) {
   const actual = actualRecipeBody("lint");

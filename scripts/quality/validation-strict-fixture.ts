@@ -4,7 +4,8 @@ import path from "node:path";
 import { inspectMathJaxUnusedAuditRoute, MATHJAX_UNUSED_INPUTS } from "./owned-validation-contract";
 import { write, writeJson } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 
 export const strictUnusedAuditInputPaths: string[] = [...MATHJAX_UNUSED_INPUTS];

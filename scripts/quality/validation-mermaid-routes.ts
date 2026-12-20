@@ -7,7 +7,8 @@ import {
 } from "./owned-validation-contract";
 import { updateFixtureTypecheck, writeJson } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { parserFixture } from "./validation-template-copy";
 
 export function validationMermaidRoutes(): void {

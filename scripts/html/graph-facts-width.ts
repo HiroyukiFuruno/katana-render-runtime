@@ -1,17 +1,17 @@
-import { functionNamed, importKey } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { importKey } from "./graph-ast-syntax-helpers";
 import { factsDeclarationsVerified } from "./graph-classic-facts";
+import { defaultImportBinding, NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-policy";
 import { bunSpawnSyncCall, namedCallInitializer } from "./graph-facts-width-analysis";
 import { nativeWidthSpawnArgumentsVerified } from "./graph-facts-width-spawn";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { identifierKey, type SourceCodeContext } from "./graph-foundation";
 import {
   FACTS_BUILD_COMMAND,
   FACTS_JUST_DEFINITIONS,
   FACTS_RECIPE_MODES,
 } from "./graph-runtime-assets";
-import { identifierKey } from "./graph-shell-process";
-import { justRecipes } from "./graph-source-code";
+import { justRecipes } from "./graph-shell-syntax";
 
 export function guardedFactsRecipeVerified(
   source: string,
@@ -65,9 +65,6 @@ export function guardedFactsRecipeVerified(
       `@CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/runtime-rust-facts-host.ts")}} run {{quote(root)}} ${mode} ${recipe === "mathjax-consumer-facts" ? "{{quote(root)}}" : "{{quote(source_root)}}"} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}`
   );
 }
-
-export const NATIVE_WIDTH_HASH_CALLER =
-  "scripts/runtime-bundles/runtime-unused-native-width-hash.ts";
 
 export const NATIVE_WIDTH_CONSUMER_AST = {
   readNativeWidthPhysicalInputs: "40e1e85daf01047b426729d6ac8806afb14f617f5789929c756eee9f7de9306e",
@@ -144,22 +141,4 @@ export function nativeWidthConsumerFactsCall(
   const child = namedCallInitializer(fn, "child", "Bun:1", "spawnSync");
   const calls = fn ? astNodes(fn).filter(bunSpawnSyncCall) : [];
   return fs && child && calls.length === 1 && child.call === calls[0] ? child.call : undefined;
-}
-
-export function defaultImportBinding(
-  module: Record<string, unknown>,
-  source: string,
-): { key: string; local: Record<string, unknown> } | undefined {
-  const imports = (Array.isArray(module.body) ? module.body : [])
-    .map(object)
-    .filter(
-      (node) =>
-        node?.type === "ImportDeclaration" && !node.typeOnly && literal(node.source) === source,
-    );
-  if (imports.length !== 1) return undefined;
-  const specifiers = Array.isArray(imports[0]?.specifiers) ? imports[0]?.specifiers : [];
-  const defaults = specifiers.map(object).filter((node) => node?.type === "ImportDefaultSpecifier");
-  const local = object(defaults[0]?.local);
-  const key = identifierKey(local);
-  return defaults.length === 1 && local && key ? { key, local } : undefined;
 }

@@ -21,8 +21,8 @@ import {
   runtimeUnusedLeafRunRecipe,
   sourceTarget,
 } from "./graph-recipe-imports";
-import { commandCode, shellWords } from "./graph-shell-process";
-import { justRecipes } from "./graph-source-code";
+import { justRecipes, shellWords } from "./graph-shell-syntax";
+import { commands } from "./graph-source-code";
 
 export function executionGraph(
   policy: ContractPolicy,
@@ -127,7 +127,8 @@ export function executionGraph(
           walkRecipe(words[index + 1] ?? "");
       });
       dispatchedRecipes(name, body, policy, read, errors).forEach(walkRecipe);
-      commandCode(words, scripts)
+      commands
+        .commandCode(words, scripts)
         .map((file) => file.replace(/^\.\//, ""))
         .flatMap((file) => {
           if (file.includes("*")) return inventory.filter((name) => new Bun.Glob(file).match(name));

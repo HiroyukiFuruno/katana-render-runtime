@@ -1,17 +1,14 @@
 import { parseSync } from "@swc/core";
+import { astNodes } from "./graph-ast-nodes";
 import {
-  callArguments,
   functionNamed,
   functionStatements,
-  importKey,
   initializedCall,
   initializedVariables,
-  memberOf,
-  parameterKey,
 } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import { literal, object } from "./graph-foundation";
-import { identifierKey, nodePathBindings } from "./graph-shell-process";
+import { callArguments, importKey, memberOf, parameterKey } from "./graph-ast-syntax-helpers";
+import { identifierKey, literal, object } from "./graph-foundation";
+import { nodePathBindings } from "./graph-shell-process";
 
 export function initializedMember(
   fn: Record<string, unknown> | undefined,

@@ -7,11 +7,7 @@ import {
   RUNTIME_UNUSED_LEAF_IDS,
   RUNTIME_UNUSED_REGRESSION_TESTS,
 } from "../html/harness-contract-graph";
-import {
-  normalizeMovedRuntimeAssetCommands,
-  reviewedSplitRuntimeAssetTestCommands,
-  unconditionalRecipeCommands,
-} from "./owned-asset-commands";
+import { reviewedSplitRuntimeAssetTestCommands } from "./owned-asset-commands";
 import {
   CLASSIC_GENERATION_EVIDENCE_PRODUCER,
   CLASSIC_GENERATION_EVIDENCE_RECIPE,
@@ -28,12 +24,16 @@ import {
   SVG_ENGINE_PROVENANCE_TEST_COMMAND,
 } from "./owned-asset-paths";
 import {
+  normalizeMovedRuntimeAssetCommands,
+  unconditionalRecipeCommands,
+} from "./owned-asset-pipeline";
+import {
   reviewedRuntimeAggregateBody,
   reviewedRuntimeAssetCommands,
   runtimePreflightRecipeBody,
   runtimeUnusedProducerRecipeBody,
-  runtimeUnusedRecipeBody,
   runtimeUnusedVerifyRecipeBody,
+  unusedRegressionRecipeVerified,
 } from "./owned-asset-recipes";
 import { add, type ContractContext, registered } from "./owned-context";
 import { sha } from "./owned-source-safety";
@@ -42,6 +42,7 @@ import { unitRegistered } from "./owned-unit-lane";
 
 const MATHJAX_EVIDENCE_CONSUMER_AST_SHA256 =
   "c38467b320bc7b87eac6aee27510cd22e2c44559256da536b6c15f6f9a7f2fbf";
+
 function mathJaxEvidenceConsumerVerified(source: string): boolean {
   if (swcVersion !== REVIEWED_SWC_VERSION) return false;
   try {
@@ -70,6 +71,7 @@ function hostEvidenceInputRegistered(context: ContractContext, name: string): bo
     return false;
   }
 }
+
 function hostEvidenceRecipesRegistered(context: ContractContext): boolean {
   const commands = reviewedRuntimeAssetCommands(context) ?? [];
   const preflight = unconditionalRecipeCommands(runtimePreflightRecipeBody(context));
@@ -120,11 +122,7 @@ function hostEvidenceRecipesRegistered(context: ContractContext): boolean {
     );
   return result;
 }
-export function unusedRegressionRecipeVerified(context: ContractContext): boolean {
-  const commands = unconditionalRecipeCommands(runtimeUnusedRecipeBody(context));
-  const expectedTest = `bun test --path-ignore-patterns 'tmp/**' ${RUNTIME_UNUSED_REGRESSION_TESTS.map((name) => `./${name}`).join(" ")}`;
-  return commands.length === 1 && commands[0] === expectedTest;
-}
+
 function runtimeUnusedLeafRecipesVerified(context: ContractContext): boolean {
   return RUNTIME_UNUSED_LEAF_IDS.every((id, index) => {
     const recipe = context.recipes.get(`${id}-run`)?.trim();
@@ -132,6 +130,7 @@ function runtimeUnusedLeafRecipesVerified(context: ContractContext): boolean {
     return recipe === `bun test --path-ignore-patterns 'tmp/**' ./${test}`;
   });
 }
+
 export function hostEvidenceRegistrationVerified(context: ContractContext): boolean {
   const recipesVerified = hostEvidenceRecipesRegistered(context);
   const consumerVerified = mathJaxEvidenceConsumerVerified(context.read(MATHJAX_UNUSED_AUDIT_TEST));

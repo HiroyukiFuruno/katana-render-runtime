@@ -1,9 +1,7 @@
 import { parseSync, version as swcVersion } from "@swc/core";
 import { REVIEWED_SWC_VERSION } from "../html/harness-contract-graph";
-import {
-  reviewedSplitRuntimeAssetTestCommands,
-  unconditionalRecipeCommands,
-} from "./owned-asset-commands";
+import { reviewedSplitRuntimeAssetTestCommands } from "./owned-asset-commands";
+import { unconditionalRecipeCommands } from "./owned-asset-pipeline";
 import { runtimeAssetRecipeBody } from "./owned-asset-recipes";
 import { add, type ContractContext, type TypeScope } from "./owned-context";
 import {
@@ -42,6 +40,7 @@ export function parserBindingPathsSafe(context: ContractContext, paths: string[]
   }
   return inputsSafe;
 }
+
 export function parserBindingContents(
   context: ContractContext,
   paths: string[],
@@ -56,6 +55,7 @@ export function parserBindingContents(
     }),
   );
 }
+
 export function parserProducerVerified(content: Map<string, string>, inputsSafe: boolean): boolean {
   const producer = content.get(PARSER_BODY_PRODUCER) ?? "";
   const producerRequirements = [
@@ -81,10 +81,12 @@ export function parserProducerVerified(content: Map<string, string>, inputsSafe:
     return false;
   return parserProducerAstSupported(producer);
 }
+
 // 実 producer のレビュー済み形状だけを受け入れ、未知の実行辺は推論しない。
 // 更新時は producer のレビューと実生成回帰を先に行い、自動で基準を更新しない。
 const PARSER_PRODUCER_AST_SHA256 =
   "0b5842612fbaf3e92e09748da33fa5d10ff74e67442de5e49761ffe86fb8474d";
+
 function parserProducerAstSupported(source: string): boolean {
   if (swcVersion !== REVIEWED_SWC_VERSION) return false;
   try {
@@ -97,10 +99,12 @@ function parserProducerAstSupported(source: string): boolean {
     return false;
   }
 }
+
 export function typeScopeHas(types: TypeScope[], name: string, files: string[]): boolean {
   const scope = types.find((item) => item.name === name);
   return files.every((file) => scope?.files.has(file) === true);
 }
+
 export function parserRecipeHas(
   context: ContractContext,
   recipe: string,

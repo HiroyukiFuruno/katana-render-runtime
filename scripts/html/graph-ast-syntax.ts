@@ -1,13 +1,12 @@
-import type { SourceSyntaxNode } from "./graph-child-interpreter";
 import {
   astNodes,
+  type SourceSyntaxNode,
   sourceSyntaxNodes,
   sourceSyntaxTypes,
   visitAstChildren,
-} from "./graph-child-interpreter";
-import { literal, object } from "./graph-foundation";
-import { declarationCode } from "./graph-process-escapes";
-import { identifierKey } from "./graph-shell-process";
+} from "./graph-ast-nodes";
+import { callArguments, declarationCode } from "./graph-ast-syntax-helpers";
+import { identifierKey, object } from "./graph-foundation";
 
 export function sourceSyntax(module: Record<string, unknown>): readonly SourceSyntaxNode[] {
   const cached = sourceSyntaxNodes.get(module);
@@ -64,60 +63,6 @@ export function functionNamed(
     .find(
       (node) => node?.type === "FunctionDeclaration" && object(node.identifier)?.value === name,
     );
-}
-
-export function parameterKey(
-  fn: Record<string, unknown> | undefined,
-  index: number,
-): string | undefined {
-  const params = Array.isArray(fn?.params) ? fn.params : [];
-  return identifierKey(object(params[index])?.pat);
-}
-
-export function importKey(
-  module: Record<string, unknown>,
-  source: string,
-  name: string,
-): string | undefined {
-  const body = Array.isArray(module.body) ? module.body : [];
-  for (const value of body) {
-    const node = object(value);
-    if (node?.type !== "ImportDeclaration" || node.typeOnly || literal(node.source) !== source)
-      continue;
-    const specifiers = Array.isArray(node.specifiers) ? node.specifiers : [];
-    const selected = specifiers
-      .map(object)
-      .find(
-        (specifier) =>
-          specifier?.type === "ImportSpecifier" &&
-          !specifier.isTypeOnly &&
-          (object(specifier.imported)?.value ?? object(specifier.local)?.value) === name,
-      );
-    if (selected) return identifierKey(selected.local);
-  }
-  return undefined;
-}
-
-export function callArguments(value: unknown, key: string | undefined): unknown[] | undefined {
-  let node = object(value);
-  if (node?.type === "AwaitExpression") node = object(node.argument);
-  if (!key || node?.type !== "CallExpression" || identifierKey(node.callee) !== key)
-    return undefined;
-  const args = Array.isArray(node.arguments) ? node.arguments : [];
-  return args.some((arg) => object(arg)?.spread)
-    ? undefined
-    : args.map((arg) => object(arg)?.expression);
-}
-
-export function memberOf(value: unknown, key: string | undefined, property: string): boolean {
-  const node = object(value);
-  return (
-    key !== undefined &&
-    node?.type === "MemberExpression" &&
-    identifierKey(node.object) === key &&
-    object(node.property)?.type === "Identifier" &&
-    object(node.property)?.value === property
-  );
 }
 
 export function functionStatements(

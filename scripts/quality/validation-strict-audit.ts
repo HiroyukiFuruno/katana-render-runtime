@@ -12,7 +12,8 @@ import {
   moonRootFixtureConfig,
   moonRootFixtureTask,
 } from "./validation-moon-configuration";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import {
   installMoonGraphPolicy,
   strictUnusedAuditInputPaths,

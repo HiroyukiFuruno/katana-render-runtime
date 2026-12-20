@@ -6,7 +6,8 @@ import { inspectMathJaxUnusedAuditRoute } from "./owned-validation-contract";
 import { REPOSITORY_GRAPH_TEST_TIMEOUT_MS } from "./validation-fixture-state";
 import { track } from "./validation-git-track";
 import { hostEvidenceRecipeMutations } from "./validation-host-mutators";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import {
   strictUnusedAuditInputPaths,
   strictUnusedRegistrationFixture,

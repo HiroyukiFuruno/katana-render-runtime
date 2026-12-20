@@ -1,16 +1,10 @@
 import { unchangedParameter } from "./graph-ast-analysis";
-import {
-  callArguments,
-  functionNamed,
-  functionStatements,
-  importKey,
-  memberOf,
-} from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed, functionStatements } from "./graph-ast-syntax";
+import { callArguments, importKey, memberOf } from "./graph-ast-syntax-helpers";
+import { identifierKey, literal, object, type SourceCodeContext } from "./graph-foundation";
 import { BIOME_CONTEXT_AST_SHA256, canonicalNativeUnitAstDigest } from "./graph-native-unit";
-import { identifierKey, processMethod } from "./graph-shell-process";
+import { processMethod } from "./graph-shell-process";
 
 export function biomeContextCommand(
   module: Record<string, unknown>,

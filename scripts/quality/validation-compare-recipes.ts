@@ -13,7 +13,8 @@ import {
 } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 import { nativeWidthHashFixture } from "./validation-width-fixture";
 
@@ -78,6 +79,7 @@ export const nativeWidthJustMutations = [
     `${fixtureCargoBuildDefinition}\n${fixtureCargoBuildDefinition}`,
   ],
 ] as const;
+
 export function validationCompareRecipes(): void {
   test("managed full compare uses the root producer lock wrapper exactly once", () => {
     expect(actualRecipeBody(managedFullCompareRecipe)).toBe(managedFullCompareCommand);

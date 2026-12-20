@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { identifierKey } from "./graph-shell-process";
 
 export const strings = z.array(z.string());
 
@@ -171,4 +170,9 @@ export function assignmentTarget(node: Record<string, unknown>): unknown {
   if (node.type === "AssignmentExpression") return node.left;
   if (node.type === "UpdateExpression") return node.argument;
   return node.type === "ForInStatement" || node.type === "ForOfStatement" ? node.left : undefined;
+}
+
+export function identifierKey(value: unknown): string | undefined {
+  const node = object(value);
+  return node?.type === "Identifier" ? `${node.value}:${node.ctxt}` : undefined;
 }

@@ -6,7 +6,7 @@ import {
   performanceHarnessFixture,
   performanceHarnessRecipes,
 } from "./validation-performance-recipe";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 
 export function validationPerformanceOverrides(): void {
   test.each([...buildMutations, ...coverageMutations])(

@@ -1,16 +1,11 @@
 import { version as swcVersion } from "@swc/core";
-import {
-  callArguments,
-  functionNamed,
-  importKey,
-  memberOf,
-  parameterKey,
-} from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { callArguments, importKey, memberOf, parameterKey } from "./graph-ast-syntax-helpers";
+import { identifierKey, literal, object, type SourceCodeContext } from "./graph-foundation";
 import { CHROME_FONT_IDENTITY_PROBE, canonicalNativeUnitAstDigest } from "./graph-native-unit";
-import { identifierKey, processBindings, processMethod, shellWords } from "./graph-shell-process";
+import { processBindings, processMethod } from "./graph-shell-process";
+import { shellWords } from "./graph-shell-syntax";
 
 export function chromeFontIdentityProbeCall(
   module: Record<string, unknown>,

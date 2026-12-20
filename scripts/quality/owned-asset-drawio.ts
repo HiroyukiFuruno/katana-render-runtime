@@ -5,7 +5,7 @@ import {
   MATHJAX_UNUSED_STANDARD_GATE_COMMAND,
 } from "./owned-asset-paths";
 import { removeReviewedRuntimeAssetTests } from "./owned-asset-tests";
-import { HTML_FEATURE_CATALOG_TEST, PARSER_TEST_RECIPE_SHA256 } from "./owned-playwright-paths";
+import { PARSER_TEST_RECIPE_SHA256 } from "./owned-playwright-paths";
 import { sha } from "./owned-source-safety";
 import { unitCommand } from "./owned-unit-commands";
 
@@ -33,6 +33,7 @@ export function reviewedRuntimeAssetTestCommandsWithoutClassic(
     ? withoutReviewedTests
     : undefined;
 }
+
 function removeReviewedDrawioTestCommands(lines: string[]): string[] | undefined {
   const anchor =
     "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/reference_score_test.ts ./scripts/drawio/official-runtime-determinism_test.ts ./scripts/drawio/official-source-fonts_test.ts";
@@ -60,54 +61,10 @@ function removeReviewedDrawioTestCommands(lines: string[]): string[] | undefined
     return undefined;
   return lines.filter((_, index) => !matches.includes(index));
 }
+
 function removeTerminalRecipeCommand(lines: string[], command: string): string[] | undefined {
   const indexes = lines.flatMap((line, index) => (line === command ? [index] : []));
   if (indexes.length > 1) return undefined;
   if (indexes.length === 0) return lines;
   return indexes[0] === lines.length - 1 ? lines.slice(0, -1) : undefined;
-}
-export function restoreReviewedFeatureCatalogTestProcess(lines: string[]): string[] | undefined {
-  const featureTest = `./${HTML_FEATURE_CATALOG_TEST}`;
-  const pureHtmlTests = [
-    "./scripts/html/visual-state-fidelity_test.ts",
-    "./scripts/html/dynamic-fidelity_test.ts",
-    "./scripts/html/interim-feature-results_test.ts",
-  ];
-  const featureIndexes = lines.flatMap((line, index) =>
-    unitCommand(line).includes(featureTest) ? [index] : [],
-  );
-  const pureIndexes = lines.flatMap((line, index) =>
-    pureHtmlTests.some((testPath) => unitCommand(line).includes(testPath)) ? [index] : [],
-  );
-  const featureIndex = featureIndexes[0];
-  const pureIndex = pureIndexes[0];
-  if (
-    featureIndexes.length !== 1 ||
-    pureIndexes.length !== 1 ||
-    featureIndex === undefined ||
-    pureIndex === undefined ||
-    featureIndex !== pureIndex + 1
-  )
-    return undefined;
-
-  const featureLine = lines[featureIndex];
-  const pureLine = lines[pureIndex];
-  const common = ["bun", "test", "--path-ignore-patterns", "tmp/**"];
-  if (
-    !featureLine ||
-    !pureLine ||
-    JSON.stringify(unitCommand(featureLine)) !== JSON.stringify([...common, featureTest]) ||
-    JSON.stringify(unitCommand(pureLine)) !== JSON.stringify([...common, ...pureHtmlTests])
-  )
-    return undefined;
-
-  const firstPureTest = pureHtmlTests[0];
-  if (!firstPureTest) return undefined;
-  const restoredPureLine = pureLine.replace(firstPureTest, `${featureTest} ${firstPureTest}`);
-  if (restoredPureLine === pureLine) return undefined;
-
-  const restored = [...lines];
-  restored[pureIndex] = restoredPureLine;
-  restored.splice(featureIndex, 1);
-  return restored;
 }

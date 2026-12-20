@@ -8,8 +8,8 @@ import {
 import {
   reviewedSplitRuntimeAssetTestCommands,
   runtimeAssetTestCommands,
-  unconditionalRecipeCommands,
 } from "./owned-asset-commands";
+import { unconditionalRecipeCommands } from "./owned-asset-pipeline";
 import { runtimeUnusedRecipeBody } from "./owned-asset-recipes";
 import { add, type ContractContext, relative } from "./owned-context";
 import {
@@ -19,7 +19,7 @@ import {
   NATIVE_WIDTH_HASH_TEST,
 } from "./owned-input-sets";
 import { sha } from "./owned-source-safety";
-import { strictInputCallVerified } from "./owned-strict-ast";
+import { strictInputCallVerified } from "./owned-strict-selection";
 import { safeFile } from "./owned-type-projects";
 import { unitCommand } from "./owned-unit-commands";
 
@@ -75,6 +75,7 @@ export function nativeWidthHashInputDigest(context: ContractContext): string {
   }
   return sha(inputRecords.join(""));
 }
+
 export function nativeWidthHashRecipeVerified(context: ContractContext): boolean {
   if (!guardedFactsRecipeVerified(context.read("Justfile"), NATIVE_WIDTH_HASH_RECIPE)) return false;
   if (
@@ -92,9 +93,11 @@ export function nativeWidthHashRecipeVerified(context: ContractContext): boolean
     return false;
   }
 }
+
 export function nativeWidthHashAuditCommands(context: ContractContext): string[] {
   return runtimeAssetTestCommands(context) ?? [];
 }
+
 export function nativeWidthHashTestCommandVerified(context: ContractContext): boolean {
   const unusedCommands = unconditionalRecipeCommands(runtimeUnusedRecipeBody(context));
   const registered = unusedCommands.reduce(

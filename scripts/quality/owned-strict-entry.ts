@@ -6,8 +6,8 @@ import {
   pageIdentifier,
 } from "../runtime-bundles/runtime-unused-origin";
 import { strictInputAst, strictInputExpression } from "./owned-strict-ast";
-import { STRICT_CLI_ENTRY } from "./owned-strict-resolver";
-import { strictIdentifierBinding } from "./owned-strict-result";
+import { strictIdentifierBinding, strictIdentifierOccurrence } from "./owned-strict-bindings";
+import { STRICT_CLI_ENTRY } from "./owned-strict-signatures";
 
 export function strictCliHelpReceiver(methods: ReturnType<typeof browserAstNodes>): unknown {
   const owners = methods.filter(
@@ -81,15 +81,4 @@ export function strictCliEntryVerified(
     )
     ? entry
     : undefined;
-}
-
-export function strictIdentifierOccurrence(node: unknown, expected: unknown): boolean {
-  const actual = pageIdentifier.parse(node),
-    reference = pageIdentifier.parse(expected);
-  return (
-    actual.value === reference.value &&
-    actual.ctxt === reference.ctxt &&
-    actual.span.start === reference.span.start &&
-    actual.span.end === reference.span.end
-  );
 }

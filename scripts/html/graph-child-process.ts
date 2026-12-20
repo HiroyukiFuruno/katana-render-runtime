@@ -1,9 +1,7 @@
-import { childCode } from "./graph-child-interpreter";
-import { isCode, literal, object } from "./graph-foundation";
-import { externalCommand, importDirectoryJoin } from "./graph-rtk-process";
-import { commandCode, identifierKey, shellWords } from "./graph-shell-process";
+import { identifierKey, isCode, literal, object } from "./graph-foundation";
+import { importDirectoryJoin } from "./graph-rtk-process";
+import { SHELL_WORD_PATTERN } from "./graph-shell-syntax";
 import type { ResolvedStaticBindings } from "./graph-static-bindings";
-import { SHELL_WORD_PATTERN } from "./graph-static-bindings";
 
 export function runtimeBundleMetadataProbe(words: string[], elements: unknown[]): boolean {
   const approved = [
@@ -95,16 +93,6 @@ export function externalShellControls(command: string): boolean {
   return /[;|&<>\r\n$`]/.test(unquoted);
 }
 
-export function shellChildCode(command: string | undefined): string[] {
-  if (command === undefined) return ["!unresolved-executable"];
-  const words = shellWords(command);
-  if (externalCommand(words))
-    return externalShellControls(command) ? ["!unresolved-executable"] : [];
-  if (!["bun", "node", "python", "python3", "bash", "sh"].includes(words[0] ?? ""))
-    return ["!unresolved-executable"];
-  return commandCode(words, {}).map((name) => `!execute:${name}`);
-}
-
 export function playwrightTestRunnerFiles(words: string[]): string[] | undefined {
   if (
     words.length !== 5 ||
@@ -142,25 +130,4 @@ export function macosBrowserRecipeInput(justfile: string, body: string): string 
     return undefined;
   }
   return "scripts/html/playwright.macos.config.ts";
-}
-
-export function justCommandChildCode(
-  elements: unknown[],
-  words: string[],
-  bindings: Set<string>,
-  staticBindings: ResolvedStaticBindings,
-): string[] | undefined {
-  if (words[0] !== "just" || words[1] !== "--command") return undefined;
-  if (
-    elements.some((element) => object(element)?.spread) ||
-    literal(object(elements[0])?.expression) !== "just" ||
-    literal(object(elements[1])?.expression) !== "--command"
-  )
-    return ["!unresolved-executable"];
-  // Justの環境適用後も、実行されるinterpreterとsourceを通常の規則で追う。
-  return childCode(
-    { type: "ArrayExpression", elements: elements.slice(2) },
-    bindings,
-    staticBindings,
-  );
 }

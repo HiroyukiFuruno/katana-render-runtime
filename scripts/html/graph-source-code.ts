@@ -1,21 +1,20 @@
 import { parseSync } from "@swc/core";
+import { astNodes, type DomainProcessRoute } from "./graph-ast-nodes";
 import { appendSyntaxReferences } from "./graph-ast-syntax";
 import { biomeContextCommand, standardBiomeToolCommands } from "./graph-biome-tools";
-import type { DomainProcessRoute } from "./graph-child-interpreter";
-import { astNodes, childCode } from "./graph-child-interpreter";
 import { CLASSIC_FACTS_CALLER } from "./graph-classic-facts";
 import { MATHJAX_FACTS_CALLER } from "./graph-classic-mathjax-facts";
-import { NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-width";
+import { CommandTraversal } from "./graph-command-traversal";
+import { NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-policy";
 import {
   drawioCandidateExecutions,
   duplicationFixtureExecutions,
 } from "./graph-fixture-executions";
 import { gitSourceInventoryCalls, semanticFixtureImports } from "./graph-fixture-inventory";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { literal, object, type SourceCodeContext } from "./graph-foundation";
 import { nativeConsumerCall } from "./graph-native-consumer-calls";
 import { HTML_NATIVE_CONSUMERS } from "./graph-native-consumers";
-import { domainProcessRoute } from "./graph-native-frame-argv";
+import { domainProcessRoute } from "./graph-native-process-route";
 import { typeScriptQueryCall } from "./graph-native-unit";
 import {
   bindExternalCall,
@@ -24,15 +23,19 @@ import {
   processApiEscaped,
   reviewedBunSpyArguments,
 } from "./graph-process-escapes";
-import { callCode } from "./graph-process-routes";
+import { ProcessLaunch } from "./graph-process-launch";
 import { ownedRtkProxyDryRunCallVerified } from "./graph-rtk-process";
 import { nodePathBindings, processBindings } from "./graph-shell-process";
-import type { ResolvedStaticBindings, StaticStringBinding } from "./graph-static-bindings";
 import {
   callStaticBindings,
   executionBlocks,
+  type ResolvedStaticBindings,
+  type StaticStringBinding,
   staticConstStringBindings,
 } from "./graph-static-bindings";
+
+export const commands = new CommandTraversal(sourceCode);
+const processLaunch = new ProcessLaunch(commands);
 
 export function sourceCode(source: string, context?: SourceCodeContext): string[] {
   return sourceCodeFromModule(
@@ -112,9 +115,15 @@ export function sourceCodeFromModule(
   };
   const regularCallReferences = (node: Record<string, unknown>): string[] => {
     if (node === biomeCommand?.call)
-      return childCode(biomeCommand.array, bindings, staticForCall(node));
+      return commands.childCode(biomeCommand.array, bindings, staticForCall(node));
     if (node === standardBiomeCommand?.call) return [];
-    const references = callCode(node, bindings, () => staticForCall(node), processes, domain);
+    const references = processLaunch.callCode(
+      node,
+      bindings,
+      () => staticForCall(node),
+      processes,
+      domain,
+    );
     return preparedSource
       ? references.filter((name) => name !== "!unresolved-executable")
       : references;
@@ -153,19 +162,4 @@ export function unresolvedDomainRoute(
     [name === MATHJAX_FACTS_CALLER, !domain.mathjaxFactsCall],
     [name === "scripts/mermaid/native-frame-evidence.ts", !domain.nativeFrameCall],
   ].some(([matched, missing]) => matched === true && missing === true);
-}
-
-export function justRecipes(source: string): Map<string, string> {
-  const result = new Map<string, string>();
-  let current = "";
-  for (const line of source.split("\n")) {
-    const header = /^([\w-]+)(?:\s+[^:]*)?:(?![=])\s*(.*)$/.exec(line);
-    if (header?.[1]) {
-      current = header[1];
-      result.set(current, header[2] ? `just ${header[2]}` : "");
-    } else if (/^\s+\S/.test(line) && current)
-      result.set(current, `${result.get(current)}\n${line}`);
-    else if (/^\S/.test(line) && !line.startsWith("#")) current = "";
-  }
-  return result;
 }

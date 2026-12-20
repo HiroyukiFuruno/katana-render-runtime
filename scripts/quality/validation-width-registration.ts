@@ -9,7 +9,8 @@ import { nativeWidthHashHeader } from "./validation-asset-invocations";
 import { REPOSITORY_GRAPH_TEST_TIMEOUT_MS } from "./validation-fixture-state";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import {
   expectNativeWidthHashRouteFailure,
   nativeWidthHashFixture,

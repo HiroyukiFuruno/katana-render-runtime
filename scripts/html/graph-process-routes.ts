@@ -1,49 +1,6 @@
-import { callArguments } from "./graph-ast-syntax";
-import type { DomainProcessRoute } from "./graph-child-interpreter";
-import { childCode, execFileCode } from "./graph-child-interpreter";
-import { literal, object } from "./graph-foundation";
-import { domainProcessCode, importedCallCode } from "./graph-native-frame-argv";
-import type { ProcessBinding } from "./graph-shell-process";
-import { identifierKey, processMethod, processMethods } from "./graph-shell-process";
-import type { ResolvedStaticBindings } from "./graph-static-bindings";
-
-export function callCode(
-  node: Record<string, unknown>,
-  bindings: Set<string>,
-  staticBindings: () => ResolvedStaticBindings,
-  processes: Map<string, ProcessBinding>,
-  domain: DomainProcessRoute,
-): string[] {
-  if (
-    node === domain.nativeWidthCall ||
-    node === domain.nativeWidthConsumerCall ||
-    node === domain.classicFactsCall ||
-    node === domain.mathjaxFactsCall ||
-    node === domain.unitProgramCall ||
-    node === domain.nativeFrameCall ||
-    node === domain.chromeFontIdentityProbeCall
-  )
-    return [];
-  const callee = object(node.callee);
-  const args = Array.isArray(node.arguments) ? node.arguments : [];
-  const first = object(args[0])?.expression;
-  const imported = importedCallCode(callee, first);
-  if (imported) return imported;
-  const binding = processMethod(callee, processes);
-  const method = binding?.method;
-  if (!processMethods.includes(String(method)))
-    return binding?.api === "node" ? ["!unresolved-executable"] : [];
-  if (args.some((arg) => object(arg)?.spread)) return ["!unresolved-executable"];
-  if (
-    binding?.api === "node" &&
-    ["spawn", "spawnSync", "execFile", "execFileSync"].includes(String(method))
-  ) {
-    const resolved = domainProcessCode(node, domain);
-    if (resolved !== undefined) return resolved;
-    return execFileCode(args, bindings, staticBindings());
-  }
-  return childCode(first, bindings, staticBindings());
-}
+import { callArguments } from "./graph-ast-syntax-helpers";
+import { identifierKey, literal, object } from "./graph-foundation";
+import { type ProcessBinding, processMethod, processMethods } from "./graph-shell-process";
 
 export function directCallOf(
   node: Record<string, unknown>,

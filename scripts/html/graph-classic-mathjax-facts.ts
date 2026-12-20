@@ -1,12 +1,13 @@
+import { astNodes } from "./graph-ast-nodes";
 import { functionNamed } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
 import {
   CLASSIC_FACTS_AST,
   CLASSIC_FACTS_CALLER,
   classicSchemaEntriesVerified,
   factsDeclarationsVerified,
 } from "./graph-classic-facts";
-import { defaultImportBinding, guardedFactsRecipeVerified } from "./graph-facts-width";
+import { defaultImportBinding } from "./graph-facts-policy";
+import { guardedFactsRecipeVerified } from "./graph-facts-width";
 import {
   bunSpawnSyncCall,
   identifierUsesAre,
@@ -14,8 +15,7 @@ import {
   namedCallInitializer,
 } from "./graph-facts-width-analysis";
 import { nativeWidthSpawnArgumentsVerified } from "./graph-facts-width-spawn";
-import type { SourceCodeContext } from "./graph-foundation";
-import { object } from "./graph-foundation";
+import { object, type SourceCodeContext } from "./graph-foundation";
 import { FACTS_CARGO_GUARD_SOURCE } from "./graph-runtime-assets";
 
 export function classicFactsShapesVerified(module: Record<string, unknown>): boolean {

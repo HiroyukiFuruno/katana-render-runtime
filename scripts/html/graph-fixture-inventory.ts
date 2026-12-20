@@ -1,12 +1,11 @@
 import { parseSync } from "@swc/core";
 import { unchangedParameter } from "./graph-ast-analysis";
-import { callArguments, functionNamed, importKey } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import { defaultImportBinding } from "./graph-facts-width";
-import type { SourceCodeContext } from "./graph-foundation";
-import { object } from "./graph-foundation";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { callArguments, importKey } from "./graph-ast-syntax-helpers";
+import { defaultImportBinding } from "./graph-facts-policy";
+import { identifierKey, object, type SourceCodeContext } from "./graph-foundation";
 import { canonicalNativeUnitAstDigest } from "./graph-native-unit";
-import { identifierKey } from "./graph-shell-process";
 
 export function gitInventoryConsumersVerified(
   module: Record<string, unknown>,

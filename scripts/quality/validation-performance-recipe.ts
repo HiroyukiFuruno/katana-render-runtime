@@ -5,7 +5,8 @@ import { inspectStandalonePerformanceRoute } from "./owned-validation-contract";
 import { fixtureRecipeBodies } from "./validation-asset-recipes";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 
 export const performanceRoot = "scripts/html/performance-harness";
@@ -121,6 +122,7 @@ checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
   track(root);
   return root;
 }
+
 export function validationPerformanceRecipe(): void {
   test("root Clippy route retains only the canonical coverage profile", () => {
     const issues = inspectStandalonePerformanceRoute(performanceHarnessFixture()).issues;

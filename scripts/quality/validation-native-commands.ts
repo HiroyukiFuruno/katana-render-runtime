@@ -5,7 +5,8 @@ import {
   inspectParserBodyOnloadRoute,
 } from "./owned-validation-contract";
 import { track } from "./validation-git-track";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { strictUnusedRegistrationFixture } from "./validation-strict-fixture";
 import { parserFixture } from "./validation-template-copy";
 
@@ -15,6 +16,7 @@ export const frozenNativeUnitCommand =
 export const patchedMermaidUnit = "./scripts/runtime-assets/patched-mermaid-build_test.ts";
 
 export const patchedMermaidNeighbors = `./scripts/runtime-assets/mermaid-patched-build-recipe_test.ts ${patchedMermaidUnit} ./scripts/mermaid/official_renderer_i18n_test.ts`;
+
 export function validationNativeCommands(): void {
   test("frozen native unit registration accepts the preflight tail", () => {
     const root = strictUnusedRegistrationFixture();

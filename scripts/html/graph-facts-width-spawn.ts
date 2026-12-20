@@ -1,13 +1,12 @@
 import { unchangedParameter } from "./graph-ast-analysis";
+import { astNodes } from "./graph-ast-nodes";
 import { functionStatements } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
 import {
   bunSpawnSyncCall,
   identifierUsesAre,
   type namedCallInitializer,
 } from "./graph-facts-width-analysis";
-import { literal, object } from "./graph-foundation";
-import { identifierKey } from "./graph-shell-process";
+import { identifierKey, literal, object } from "./graph-foundation";
 
 export function nativeWidthLocalBindingsVerified(
   fn: Record<string, unknown>,

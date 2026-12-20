@@ -1,14 +1,12 @@
-import { parseSync } from "@swc/core";
 import { z } from "zod";
 import { astObject, browserAstNodes } from "../runtime-bundles/runtime-unused-origin";
-import { strictInputAst } from "./owned-strict-ast";
-import { strictIdentifierOccurrence } from "./owned-strict-entry";
-import { strictCliOptionsUsesVerified } from "./owned-strict-options";
 import {
-  STRICT_CLI_CONSTRUCTOR,
-  STRICT_CLI_RUN,
+  strictCliMemberShape,
   strictIdentifierBinding,
-} from "./owned-strict-result";
+  strictIdentifierOccurrence,
+} from "./owned-strict-bindings";
+import { strictCliOptionsUsesVerified } from "./owned-strict-options";
+import { STRICT_CLI_CONSTRUCTOR, STRICT_CLI_RUN } from "./owned-strict-signatures";
 
 export function strictCliRendererOwnershipVerified(module: Record<string, unknown>): boolean {
   const nodes = browserAstNodes(module),
@@ -68,17 +66,6 @@ export function strictCliRendererOwnershipVerified(module: Record<string, unknow
     strictCliRendererBindingVerified(nodes, run) &&
     strictCliOptionsUsesVerified(klass, ctor, run)
   );
-}
-
-export function strictCliMemberShape(
-  node: Record<string, unknown>,
-  source: string,
-  type: string,
-): boolean {
-  const expected = browserAstNodes(parseSync(source, { syntax: "typescript" })).find(
-    ({ node: candidate }) => candidate.type === type,
-  )?.node;
-  return strictInputAst(node) === strictInputAst(expected);
 }
 
 function strictCliConstructorBindingVerified(ctor: Record<string, unknown>): boolean {

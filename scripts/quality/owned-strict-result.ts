@@ -1,14 +1,10 @@
 import { parseSync } from "@swc/core";
 import { z } from "zod";
-import {
-  astObject,
-  browserAstNodes,
-  pageIdentifier,
-} from "../runtime-bundles/runtime-unused-origin";
+import { astObject, browserAstNodes } from "../runtime-bundles/runtime-unused-origin";
 import { strictInputAst } from "./owned-strict-ast";
-import { STRICT_CLI_RESULT_KEYS, STRICT_CLI_RESULT_PREDECESSORS } from "./owned-strict-cli";
-import { strictIdentifierOccurrence } from "./owned-strict-entry";
+import { strictIdentifierBinding, strictIdentifierOccurrence } from "./owned-strict-bindings";
 import { strictCliRendererOwnershipVerified } from "./owned-strict-renderer";
+import { STRICT_CLI_RESULT_KEYS, STRICT_CLI_RESULT_PREDECESSORS } from "./owned-strict-signatures";
 
 export function strictCliResultOwnershipVerified(
   module: Record<string, unknown>,
@@ -63,41 +59,3 @@ function strictCliResultKey(property: Record<string, unknown>): string | undefin
   const key = astObject.parse(property.key);
   return key.type === "Identifier" ? String(key.value) : undefined;
 }
-
-export function strictIdentifierBinding(declaration: unknown, reference: unknown): boolean {
-  const binding = pageIdentifier.safeParse(declaration),
-    use = pageIdentifier.safeParse(reference);
-  return (
-    binding.success &&
-    use.success &&
-    binding.data.value === use.data.value &&
-    binding.data.ctxt === use.data.ctxt
-  );
-}
-
-export const STRICT_CLI_CONSTRUCTOR = `class MermaidDiagramUpdate {
-  constructor(options: CliParsedOptions) {
-    this.options = options;
-    this.markdownAssets = new MarkdownReferenceAssets(options.outputDir, options.markdownOutputDir);
-    this.skippedReport = new SkippedFixtureReport(options.outputDir);
-  }
-}`;
-export const STRICT_CLI_RUN = `class MermaidDiagramUpdate {
-  async run() {
-    this.validate();
-    this.prepareOutputDirs();
-    const fixtures = new FixtureRepository(this.options.fixturesDir).list();
-    if (this.options.referenceMode === "strictVendorOriginal" && this.options.rasterSession === undefined) {
-      if (!this.options.rasterSessionConfigPath || !this.options.rasterSessionConfigSha256)
-        throw new Error("Strict official raster producer requires external session config path and SHA");
-      this.options.rasterSession = RasterProductionSession.fromPinnedConfig(
-        this.options.rasterSessionConfigPath, this.options.rasterSessionConfigSha256,
-      );
-    }
-    const renderer = new OfficialMermaidRenderer(this.options);
-    const writer = new MarkdownReferenceWriter(this.options.markdownOutputDir);
-    await this.renderAll(renderer, writer, fixtures);
-    this.skippedReport.write();
-    this.assertRendered(fixtures);
-  }
-}`;

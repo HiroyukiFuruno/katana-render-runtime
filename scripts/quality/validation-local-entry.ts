@@ -21,7 +21,8 @@ import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
 import { codes } from "./validation-inventory-issues";
 import { moonFixtureInputPaths } from "./validation-moon-inputs";
-import { actualRecipeBody, recipes } from "./validation-recipe-headers";
+import { recipes } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { fixture } from "./validation-template-copy";
 
 export function validationLocalEntry(): void {

@@ -1,8 +1,8 @@
-import { functionNamed, functionStatements, memberOf } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import type { defaultImportBinding } from "./graph-facts-width";
-import { object } from "./graph-foundation";
-import { identifierKey } from "./graph-shell-process";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed, functionStatements } from "./graph-ast-syntax";
+import { memberOf } from "./graph-ast-syntax-helpers";
+import type { defaultImportBinding } from "./graph-facts-policy";
+import { identifierKey, object } from "./graph-foundation";
 
 export function memberCallArguments(
   value: unknown,

@@ -32,5 +32,5 @@ export {
   FACTS_CARGO_GUARD_SOURCE,
   normalizeClassicFactsTestCommands,
 } from "./graph-runtime-assets";
-export { shellWords } from "./graph-shell-process";
-export { justRecipes, sourceCode } from "./graph-source-code";
+export { justRecipes, shellWords } from "./graph-shell-syntax";
+export { sourceCode } from "./graph-source-code";

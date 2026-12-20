@@ -12,7 +12,7 @@ import {
 import { playwrightMacosRecipe, playwrightUnitPaths } from "./validation-fixture-playwright";
 import { write } from "./validation-fixture-writer";
 import { track } from "./validation-git-track";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import { expectRuntimeAssetRegistrationRejected } from "./validation-strict-fixture";
 import { fixture } from "./validation-template-copy";
 
@@ -21,6 +21,7 @@ export function codes(root: string): Set<string> {
     inspectOwnedValidationContract(root).issues.map((issue) => `${issue.code}:${issue.path}`),
   );
 }
+
 export function validationInventoryIssues(): void {
   test("fixture clones keep source bytes and Git indexes independent", () => {
     const first = fixture();

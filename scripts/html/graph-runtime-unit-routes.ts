@@ -1,9 +1,10 @@
 import { parseSync } from "@swc/core";
 import { unchangedParameter } from "./graph-ast-analysis";
-import { functionNamed, importKey, memberOf, parameterKey } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { importKey, memberOf, parameterKey } from "./graph-ast-syntax-helpers";
 import { nativeUnitProgramVerified, reviewedUnitSourceMatches } from "./graph-fixture-executions";
-import type { SourceCodeContext } from "./graph-foundation";
+import { identifierKey, type SourceCodeContext } from "./graph-foundation";
 import {
   NATIVE_BATCH_UNIT_CALLER,
   NATIVE_UNIT_PROGRAM,
@@ -14,7 +15,6 @@ import {
   runtimeAssetCompressorArgvVectors,
   runtimeAssetCompressorLaunchShape,
 } from "./graph-runtime-assets";
-import { identifierKey } from "./graph-shell-process";
 
 export function nativeUnitRoute(
   module: Record<string, unknown>,

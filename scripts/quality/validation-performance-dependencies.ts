@@ -12,7 +12,7 @@ import {
   performanceManifest,
   performanceRoot,
 } from "./validation-performance-recipe";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 
 export function validationPerformanceDependencies(): void {
   test.each(["echo ", "if false; then ", "-"])(

@@ -10,7 +10,7 @@ import {
   mutateMarkerRegistration,
 } from "./validation-marker-registration";
 import { moonRootFixtureConfig, moonRootFixtureTask } from "./validation-moon-configuration";
-import { actualRecipeBody } from "./validation-recipe-headers";
+import { actualRecipeBody } from "./validation-recipe-source";
 import {
   expectRuntimeAssetRegistrationRejected,
   installMoonGraphPolicy,

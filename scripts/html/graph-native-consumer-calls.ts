@@ -1,8 +1,8 @@
 import { version as swcVersion } from "@swc/core";
-import { functionNamed, memberOf } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { memberOf } from "./graph-ast-syntax-helpers";
+import { identifierKey, literal, object, type SourceCodeContext } from "./graph-foundation";
 import { HTML_NATIVE_MANIFEST, HTML_NATIVE_MEMBER } from "./graph-mathjax-native";
 import {
   HTML_NATIVE_CONSUMERS,
@@ -12,8 +12,7 @@ import {
 } from "./graph-native-consumers";
 import { nativeFeatureEnvironment } from "./graph-native-features";
 import { sourceDigest } from "./graph-native-unit";
-import type { ProcessBinding } from "./graph-shell-process";
-import { identifierKey, processMethod, processMethods } from "./graph-shell-process";
+import { type ProcessBinding, processMethod, processMethods } from "./graph-shell-process";
 
 export function nativeCargoEntrypoint(
   read: SourceCodeContext["read"],

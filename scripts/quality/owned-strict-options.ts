@@ -5,12 +5,12 @@ import {
   browserAstNodes,
   pageIdentifier,
 } from "../runtime-bundles/runtime-unused-origin";
+import { strictCliMemberShape } from "./owned-strict-bindings";
 import {
   STRICT_CLI_OPTION_FIELDS,
   STRICT_CLI_PRE_RENDER_MEMBERS,
   STRICT_CLI_THIS_MEMBERS,
 } from "./owned-strict-members";
-import { strictCliMemberShape } from "./owned-strict-renderer";
 
 function strictCliPreRenderMembersVerified(klass: Record<string, unknown>): boolean {
   const members = z.array(astObject).parse(klass.body);

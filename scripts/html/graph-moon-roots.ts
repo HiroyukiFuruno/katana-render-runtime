@@ -1,11 +1,10 @@
-import type { ContractPolicy } from "./graph-foundation";
-import { object } from "./graph-foundation";
+import { type ContractPolicy, object } from "./graph-foundation";
 import { biomeBootstrapDispatchVerified, moonBarrier } from "./graph-moon-barrier";
 import { ciMoonLeaves, localMoonRegistered } from "./graph-moon-ci-leaves";
 import { moonCoverageGraphVerified } from "./graph-moon-coverage";
 import { moonTasks } from "./graph-moon-tasks";
 import { yamlRecord } from "./graph-recipe-imports";
-import { shellWords } from "./graph-shell-process";
+import { shellWords } from "./graph-shell-syntax";
 
 export function moonBootstrapLeaves(
   moon: NonNullable<ContractPolicy["moon"]>,

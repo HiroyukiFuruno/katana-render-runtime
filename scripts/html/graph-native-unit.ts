@@ -1,19 +1,12 @@
 import { createHash } from "node:crypto";
 import { unchangedParameter } from "./graph-ast-analysis";
-import {
-  callArguments,
-  functionNamed,
-  functionStatements,
-  importKey,
-  memberOf,
-  parameterKey,
-} from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed, functionStatements } from "./graph-ast-syntax";
+import { callArguments, importKey, memberOf, parameterKey } from "./graph-ast-syntax-helpers";
 import { compilerFunctions } from "./graph-compiler-sources";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { identifierKey, literal, object, type SourceCodeContext } from "./graph-foundation";
 import { importDirectoryJoin } from "./graph-rtk-process";
-import { identifierKey, nodePathBindings } from "./graph-shell-process";
+import { nodePathBindings } from "./graph-shell-process";
 
 export function observerRouteVerified(
   module: Record<string, unknown>,

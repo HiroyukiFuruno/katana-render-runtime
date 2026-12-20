@@ -6,14 +6,14 @@ import {
   NATIVE_WIDTH_HASH_INPUTS,
 } from "../quality/owned-validation-contract";
 import { runtimeUnusedImportInputs } from "../runtime-bundles/runtime-mathjax-audit-evidence-inputs";
-import { replaceSources } from "./contract-base-fixtures";
+import { coverageFixtureContexts, replaceSources } from "./contract-base-fixtures";
 import {
   canonicalBunTestSourcePaths,
   finitePinnedImportClosure,
 } from "./contract-coverage-imports";
 import { coverageFixtureJustfile } from "./contract-coverage-justfile";
 import { coverageMoonSource } from "./contract-coverage-tasks";
-import { coverageFixtureContexts, moonFixture } from "./contract-moon-fixtures";
+import { moonFixture } from "./contract-moon-fixtures";
 import type { HarnessSnapshot } from "./harness-contract";
 import { moonRunContract, resolveRepositoryCode } from "./harness-contract-cli";
 import { MOON_QUALITY_INPUTS } from "./moon-quality-inputs";

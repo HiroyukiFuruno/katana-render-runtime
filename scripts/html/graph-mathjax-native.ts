@@ -1,18 +1,18 @@
-import { functionNamed, importKey } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { importKey } from "./graph-ast-syntax-helpers";
 import { factsDeclarationsVerified } from "./graph-classic-facts";
 import { MATHJAX_FACTS_AST, MATHJAX_FACTS_CALLER } from "./graph-classic-mathjax-facts";
-import { defaultImportBinding, guardedFactsRecipeVerified } from "./graph-facts-width";
+import { defaultImportBinding } from "./graph-facts-policy";
+import { guardedFactsRecipeVerified } from "./graph-facts-width";
 import {
   bunSpawnSyncCall,
   identifierUsesAre,
   memberCallArguments,
   namedCallInitializer,
 } from "./graph-facts-width-analysis";
-import type { SourceCodeContext } from "./graph-foundation";
-import { object } from "./graph-foundation";
+import { identifierKey, object, type SourceCodeContext } from "./graph-foundation";
 import { FACTS_CARGO_GUARD_SOURCE } from "./graph-runtime-assets";
-import { identifierKey } from "./graph-shell-process";
 
 export function factsPathBindingVerified(module: Record<string, unknown>): boolean {
   const binding = defaultImportBinding(module, "node:path");

@@ -1,17 +1,14 @@
 import {
-  normalizeMovedRuntimeAssetCommands,
-  unconditionalRecipeCommands,
-} from "./owned-asset-commands";
-import {
   RUNTIME_ASSET_OTHER_RECIPE,
   SVG_ENGINE_PROVENANCE_TEST_COMMAND,
 } from "./owned-asset-paths";
+import {
+  normalizeMovedRuntimeAssetCommands,
+  unconditionalRecipeCommands,
+} from "./owned-asset-pipeline";
 import { reviewedRuntimeAssetCommands, runtimeAssetRecipeBody } from "./owned-asset-recipes";
 import { add, type ContractContext } from "./owned-context";
-import {
-  playwrightInputsVerified,
-  playwrightMacosInputsVerified,
-} from "./owned-playwright-geometry";
+import { playwrightInputsVerified, playwrightMacosInputsVerified } from "./owned-playwright-inputs";
 import {
   PLAYWRIGHT_COMMAND,
   PLAYWRIGHT_CONFIG,
@@ -57,6 +54,7 @@ export function playwrightMacosWorkflowRegistered(context: ContractContext): boo
     return false;
   }
 }
+
 export function playwrightMacosRegistered(context: ContractContext, lane: Set<string>): boolean {
   try {
     const recipe = context.recipes.get(PLAYWRIGHT_MACOS_RECIPE)?.trim();
@@ -76,6 +74,7 @@ export function playwrightMacosRegistered(context: ContractContext, lane: Set<st
     return false;
   }
 }
+
 export function playwrightRegistered(context: ContractContext, lane: Set<string>): boolean {
   const lines = (reviewedRuntimeAssetCommands(context) ?? []).filter(
     (line) => line !== SVG_ENGINE_PROVENANCE_TEST_COMMAND,
@@ -89,6 +88,7 @@ export function playwrightRegistered(context: ContractContext, lane: Set<string>
     playwrightInputsVerified(context)
   );
 }
+
 export function playwrightIssues(context: ContractContext): void {
   if (
     ![PLAYWRIGHT_CONFIG, PLAYWRIGHT_CONFIG_HELPER, ...PLAYWRIGHT_TESTS].some((name) =>

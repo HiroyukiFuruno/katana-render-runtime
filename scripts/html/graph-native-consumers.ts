@@ -1,7 +1,5 @@
-import { callArguments, memberOf } from "./graph-ast-syntax";
-import type { NativeConsumerBinding } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
-import { identifierKey } from "./graph-shell-process";
+import { callArguments, memberOf } from "./graph-ast-syntax-helpers";
+import { identifierKey, literal, type NativeConsumerBinding, object } from "./graph-foundation";
 
 export const HTML_NATIVE_CONSUMERS: Array<{
   caller: string;

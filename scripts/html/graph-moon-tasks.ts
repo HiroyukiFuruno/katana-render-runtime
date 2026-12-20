@@ -1,10 +1,7 @@
 import { object } from "./graph-foundation";
+import { validateRuntimeBundleFingerprint, validateRuntimeBundleInputs } from "./graph-moon-inputs";
 import {
-  validateRuntimeBundleFingerprint,
-  validateRuntimeBundleInputs,
-} from "./graph-moon-validation";
-import type { MoonTask } from "./graph-recipe-imports";
-import {
+  type MoonTask,
   moonDependencies,
   RUNTIME_QUALITY_LEAVES,
   RUNTIME_UNUSED_LEAF_IDS,

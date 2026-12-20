@@ -1,6 +1,7 @@
-import { callArguments, functionNamed, importKey, parameterKey } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import { defaultImportBinding, NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-width";
+import { astNodes } from "./graph-ast-nodes";
+import { functionNamed } from "./graph-ast-syntax";
+import { callArguments, importKey, parameterKey } from "./graph-ast-syntax-helpers";
+import { defaultImportBinding, NATIVE_WIDTH_HASH_CALLER } from "./graph-facts-policy";
 import {
   bunSpawnSyncCall,
   importMetaDirectory,
@@ -12,10 +13,8 @@ import {
   nativeWidthLocalBindingsVerified,
   nativeWidthSpawnArgumentsVerified,
 } from "./graph-facts-width-spawn";
-import type { SourceCodeContext } from "./graph-foundation";
-import { literal, object } from "./graph-foundation";
+import { identifierKey, literal, object, type SourceCodeContext } from "./graph-foundation";
 import { canonicalNativeUnitAstDigest } from "./graph-native-unit";
-import { identifierKey } from "./graph-shell-process";
 
 export function nativeWidthHashCall(
   module: Record<string, unknown>,

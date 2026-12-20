@@ -1,13 +1,7 @@
-import {
-  callArguments,
-  functionStatements,
-  importKey,
-  initializedCall,
-  memberOf,
-} from "./graph-ast-syntax";
-import { object } from "./graph-foundation";
+import { functionStatements, initializedCall } from "./graph-ast-syntax";
+import { callArguments, importKey, memberOf } from "./graph-ast-syntax-helpers";
+import { identifierKey, object } from "./graph-foundation";
 import { nativeParameterKey } from "./graph-native-consumers";
-import { identifierKey } from "./graph-shell-process";
 
 export function nativeMemberChain(value: unknown, parts: string[]): boolean {
   let node = object(value);

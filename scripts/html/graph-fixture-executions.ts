@@ -1,19 +1,18 @@
 import { parseSync, version as swcVersion } from "@swc/core";
+import { astNodes } from "./graph-ast-nodes";
 import { functionNamed } from "./graph-ast-syntax";
-import { astNodes } from "./graph-child-interpreter";
-import type {
-  ExternalToolBinding,
-  ExternalToolRequest,
-  SourceCodeContext,
+import {
+  type ExternalToolBinding,
+  type ExternalToolRequest,
+  object,
+  type SourceCodeContext,
 } from "./graph-foundation";
-import { object } from "./graph-foundation";
 import {
   canonicalNativeUnitAstDigest,
   NATIVE_UNIT_PROGRAM,
   sourceDigest,
 } from "./graph-native-unit";
-import type { ProcessBinding } from "./graph-shell-process";
-import { processMethod } from "./graph-shell-process";
+import { type ProcessBinding, processMethod } from "./graph-shell-process";
 
 export const DUPLICATION_CLI_FIXTURE = {
   caller: "scripts/quality/duplication-check_test.ts",
