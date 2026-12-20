@@ -12,7 +12,7 @@ COMMANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("bun-install", ("bun", "install", "--frozen-lockfile")),
     ("graphviz-install", ("brew", "install", "graphviz")),
     ("plantuml-install", ("just", "plantuml-install")),
-    ("rebuild-v8", ("cargo", "clean", "-p", "katana-render-runtime")),
+    ("rebuild-v8", ("cargo", "clean", "-p", "katana-js-runtime")),
     ("build-cli", ("cargo", "build", "-p", "katana-render-runtime-cli", "--locked")),
     ("rust-check", ("cargo", "check", "--workspace", "--locked")),
     ("format", ("just", "fmt-check")),

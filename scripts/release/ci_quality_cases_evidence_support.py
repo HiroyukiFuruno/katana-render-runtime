@@ -78,8 +78,10 @@ class WorkflowContractBase(unittest.TestCase):
         self.assertIn(f"if: {platform_condition}", setup)
         if windows:
             self.assertIn("shell: pwsh", setup)
-        self.assertIn("cargo clean -p katana-render-runtime", setup)
-        self.assertIn("cargo build -p katana-render-runtime-cli --locked", setup)
+        clean = "cargo clean -p katana-js-runtime"
+        build = "cargo build -p katana-render-runtime-cli --locked"
+        commands = [line.strip() for line in setup.splitlines() if line.strip().startswith("cargo ")]
+        self.assertEqual(commands, [clean, build])
 
         type_check = workflow.index("- name: Check Rust types")
         run_tests = workflow.index("- name: Run tests")

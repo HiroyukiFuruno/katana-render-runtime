@@ -68,7 +68,7 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
         self.assertIn(
             'if [ ! -s "$target_dir/debug/gn_out/obj/librusty_v8.a" ]', script
         )
-        self.assertIn('cargo clean --target-dir "$target_dir" -p katana-render-runtime', script)
+        self.assertIn('cargo clean --target-dir "$target_dir" -p katana-js-runtime', script)
         self.assertNotIn("rm -rf", repair)
         self.assertLess(
             self.ci.index("Repair cached V8 archive on Ubuntu"),
@@ -79,22 +79,27 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
         self,
     ) -> None:
         script = self.workflow_script(self.ci, "Repair cached V8 archive on Ubuntu")
-        debug_cleanup = ["clean --target-dir target -p katana-render-runtime"]
-        coverage_cleanup = ["clean --target-dir target/llvm-cov-target -p katana-render-runtime"]
-        cases: tuple[tuple[str | None, str | None, list[str]], ...] = (
-            (None, None, []),
-            ("target", None, debug_cleanup),
-            ("target/llvm-cov-target", None, coverage_cleanup),
-            (None, "target/llvm-cov-target", coverage_cleanup),
-            (None, "target", debug_cleanup),
+        debug_cleanup = ["clean --target-dir target -p katana-js-runtime"]
+        coverage_cleanup = [
+            "clean --target-dir target/llvm-cov-target -p katana-js-runtime"
+        ]
+        cases: tuple[tuple[tuple[str, ...], str | None, list[str]], ...] = (
+            ((), None, []),
+            (("target",), None, debug_cleanup),
+            (("target/llvm-cov-target",), None, coverage_cleanup),
+            ((), "target/llvm-cov-target", coverage_cleanup),
+            ((), "target", debug_cleanup),
+            (("target", "target/llvm-cov-target"), None, debug_cleanup + coverage_cleanup),
+            (("target/llvm-cov-target",), "target", debug_cleanup + coverage_cleanup),
+            (("target",), "target/llvm-cov-target", debug_cleanup + coverage_cleanup),
         )
-        for missing_target, empty_target, expected_calls in cases:
-            with self.subTest(missing_target=missing_target, empty_target=empty_target):
+        for missing_targets, empty_target, expected_calls in cases:
+            with self.subTest(missing_targets=missing_targets, empty_target=empty_target):
                 with tempfile.TemporaryDirectory() as directory:
                     root = Path(directory)
                     for target_dir in ("target", "target/llvm-cov-target"):
                         archive = root / target_dir / "debug/gn_out/obj/librusty_v8.a"
-                        if target_dir != missing_target:
+                        if target_dir not in missing_targets:
                             archive.parent.mkdir(parents=True, exist_ok=True)
                             archive.write_bytes(
                                 b"" if target_dir == empty_target else b"archive"

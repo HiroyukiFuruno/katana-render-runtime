@@ -41,3 +41,23 @@ class V8PlatformWorkflowTests(WorkflowContractBase):
                 "startsWith(matrix.platform, 'mac-')",
                 "Run PlantUML smoke check",
             )
+
+    def test_recovery_rejects_cleaning_the_previous_owner(self) -> None:
+        workflow = expanded_ci()
+        for os_name, condition, suffix in (
+            ("macOS arm64", "startsWith(matrix.platform, 'mac-')", ""),
+            ("Windows", "matrix.platform == 'win64'", " on Windows"),
+        ):
+            with self.subTest(platform=os_name):
+                name = f"Rebuild V8 static archive on {os_name}"
+                setup = self.workflow_step(workflow, name)
+                legacy = setup.replace("katana-js-runtime", "katana-render-runtime")
+                self.assertNotEqual(legacy, setup)
+                with self.assertRaises(AssertionError):
+                    self.assert_v8_rebuild_precedes_link_steps(
+                        workflow.replace(setup, legacy),
+                        name,
+                        condition,
+                        "Run PlantUML smoke check" + suffix,
+                        windows=os_name == "Windows",
+                    )

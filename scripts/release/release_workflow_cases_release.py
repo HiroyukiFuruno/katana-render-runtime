@@ -146,3 +146,32 @@ class ReleaseWorkflowReleaseTest(ReleaseWorkflowContractBase):
         self.assertIn("python3 scripts/release/cleanup_release_state.py", self.retry)
         cleanup_step = self.workflow_step(self.retry, "Cleanup published release state")
         self.assertNotIn("--delete-remote", cleanup_step)
+
+    def test_publication_checks_use_the_selected_checkout_before_publishing(self) -> None:
+        normal = self.workflow_step(self.release, "Verify published renderer provenance and dependency graph")
+        retry = self.workflow_step(self.retry, "Verify split renderer dependencies from the immutable tag")
+        action = ".github/actions/release-modules"
+        self.assertIn(f"uses: ./{action}\n        with:\n          source: .\n", normal)
+        self.assertLess(self.release.index(normal), self.release.index("- name: Create release tag"))
+        self.assertIn(f"uses: ./release-tools/{action}\n        with:\n          source: release-source\n", retry)
+        self.assertIn("if: steps.immutable.outputs.modules == 'true'", retry)
+        immutable = self.workflow_step(self.retry, "Verify immutable release source")
+        self.assertIn("id: immutable", immutable)
+        self.assertIn('dpkg --compare-versions "$version" lt 0.4.27', immutable)
+        self.assertLess(self.retry.index(immutable), self.retry.index(retry))
+        self.assertLess(self.retry.index(retry), self.retry.index("- name: Publish crates.io from release tag"))
+
+    def test_publication_prepares_catalog_reader_before_checking_renderer_archives(self) -> None:
+        path = Path(__file__).parents[2] / ".github/actions/release-modules/action.yml"
+        steps = (path.read_text(encoding="utf-8")).split("\n    - name: ")
+        self.assertEqual(len(steps), 4)
+        _, setup, install, verify = steps
+        self.assertIn("uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6", setup)
+        self.assertIn("bun-version: 1.4.5", setup)
+        for step in (install, verify):
+            self.assertIn("working-directory: ${{ inputs.source }}", step)
+        self.assertIn("run: bun install --frozen-lockfile", install)
+        self.assertNotIn("GH_TOKEN:", install)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", verify)
+        self.assertIn("python3 -B scripts/release/module_graph.py", verify)
+        self.assertIn("python3 -B scripts/release/module_proof.py check", verify)
