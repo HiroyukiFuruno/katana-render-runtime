@@ -37,7 +37,7 @@ export function observerRouteVerified(
     : undefined;
 }
 
-export const REVIEWED_SWC_VERSION = "1.16.31";
+export const REVIEWED_SWC_VERSION = "1.16.32";
 
 export const NATIVE_UNIT_PROGRAM = {
   wrapper: "scripts/mermaid/native-cli-process.ts",
