@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { included } from "./owned-context";
 import { inspectOwnedValidationContract } from "./owned-validation-contract";
 import { sources } from "./validation-fixture-commands";
 import { fixtureVerifiedAssets } from "./validation-fixture-hooks";
@@ -12,6 +13,13 @@ import { codes } from "./validation-inventory-issues";
 import { fixture } from "./validation-template-copy";
 
 export function validationJavascriptImports(): void {
+  test("Biome nested repository boundaries do not negate unrelated owned files", () => {
+    const patterns = ["**/*.ts", "!tmp", "!!krr-modules"];
+    expect(included("scripts/owned.ts", patterns)).toBe(true);
+    expect(included("tmp/generated.ts", patterns)).toBe(false);
+    expect(included("krr-modules/owner/other.ts", patterns)).toBe(false);
+    expect(included("krr-modules-helper/owned.ts", patterns)).toBe(true);
+  });
   test("JS environment does not accept ordinary DOM types as a native host contract", () => {
     const root = fixture();
     const host = "crates/demo/html_runtime/host.js";

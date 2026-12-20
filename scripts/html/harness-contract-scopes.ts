@@ -1,3 +1,4 @@
+import { included } from "../quality/biome-glob";
 import { rustRegistered } from "./harness-contract-rust";
 import { pythonRegistered, shellRegistered } from "./harness-contract-scripts";
 import type { RegisteredSnapshot } from "./harness-contract-types";
@@ -18,7 +19,7 @@ export function staticScopeErrors(name: string, snapshot: RegisteredSnapshot): s
   if (!/\.[cm]?[jt]sx?$/.test(name))
     return [`required static checks unavailable for code language: ${name}`];
   const errors: string[] = [];
-  if (!covered(name, snapshot.biomeIncludes)) errors.push(`lint scope missing: ${name}`);
+  if (!included(name, snapshot.biomeIncludes)) errors.push(`lint scope missing: ${name}`);
   errors.push(...typedScopeErrors(name, snapshot));
   return errors;
 }

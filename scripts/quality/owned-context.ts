@@ -55,15 +55,7 @@ export function createContractRead(root: string): (name: string) => string {
 export function json(root: string, name: string): unknown {
   return JSON.parse(read(root, name));
 }
-export function matches(name: string, pattern: string): boolean {
-  return new Bun.Glob(pattern).match(name) || new Bun.Glob(`${pattern}/**`).match(name);
-}
-export function included(name: string, patterns: string[]): boolean {
-  return (
-    patterns.some((pattern) => !pattern.startsWith("!") && matches(name, pattern)) &&
-    !patterns.some((pattern) => pattern.startsWith("!") && matches(name, pattern.slice(1)))
-  );
-}
+export { included, matches } from "./biome-glob";
 export function registered(context: ContractContext, recipe: string): boolean {
   return context.local.has(recipe) && context.ci.has(recipe);
 }

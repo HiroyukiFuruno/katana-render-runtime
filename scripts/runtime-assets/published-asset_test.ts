@@ -27,7 +27,7 @@ test("unpublished versions and malformed owner declarations fail before download
   expect(() => read(source, "0.0.0")).toThrow("Publish and adopt");
   expect(() => read(source.replace(asset.checksum, "invalid"))).toThrow("Invalid checksum");
   expect(() => read(source.replace(asset.releasePageUrl(asset.version), "other"))).toThrow("URL");
-  expect(() => read(source + "\n" + source)).toThrow("ambiguous");
+  expect(() => read(`${source}\n${source}`)).toThrow("ambiguous");
   expect(() => read("")).toThrow("Missing published owner");
   expect(() => read(source.replace(asset.rustVersionConst, "X"))).toThrow("Missing or ambiguous");
 });

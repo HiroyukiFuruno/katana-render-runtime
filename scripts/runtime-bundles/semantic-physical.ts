@@ -1,10 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { type RuntimeUnusedContext, readUnusedPhysicalSource } from "./runtime-unused-contexts";
 import { BrowserUnusedOrigin, RuntimeUnusedOrigin } from "./runtime-unused-origin";
-
 import type { readPoint } from "./semantic-manifest";
+import { type RuntimeUnusedContext, readInspectionSource } from "./unused-physical-source";
 
 export const resultSchema = z
   .object({
@@ -57,7 +56,7 @@ export function admitSemanticDirectory(root: string, directory: string) {
 function verifyPhysicalContextSources(root: string, contexts: readonly RuntimeUnusedContext[]) {
   for (const context of contexts)
     for (const [name, source] of context.origin.raw) {
-      const physical = readUnusedPhysicalSource(root, name);
+      const physical = readInspectionSource(root, name);
       if (source.sha256 !== physical.sha256 || source.code !== physical.code)
         throw new Error("changed physical semantic source bytes");
     }
@@ -74,7 +73,7 @@ export function currentSemanticContexts(root: string, contexts: readonly Runtime
     )
       throw new Error("sequence VM realm requires finite owned projection");
     const raw = new Map(
-      [...previous.raw].map(([name]) => [name, readUnusedPhysicalSource(root, name)]),
+      [...previous.raw].map(([name]) => [name, readInspectionSource(root, name)]),
     );
     const origin =
       previous instanceof RuntimeUnusedOrigin

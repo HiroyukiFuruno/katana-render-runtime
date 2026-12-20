@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { parseSync } from "@swc/core";
 import { inspectUnusedBiomeReport } from "./runtime-unused-biome";
-import { type RuntimeUnusedContext, readUnusedPhysicalSource } from "./runtime-unused-contexts";
 import { entrypointReads, readEntrypointOwner } from "./runtime-unused-entrypoint-owner";
 import {
   BrowserUnusedOrigin,
@@ -17,6 +16,7 @@ import {
 } from "./semantic-manifest";
 import { admitSemanticDirectory, currentSemanticContexts } from "./semantic-physical";
 import { rawDiagnosticPoint, verifyPoint } from "./semantic-points";
+import { type RuntimeUnusedContext, readInspectionSource } from "./unused-physical-source";
 
 export {
   type SharedUnusedSemanticManifest,
@@ -74,7 +74,7 @@ export function inspectSharedUnusedSemantics(
     manifest.sources.some(
       (source) =>
         inventory.get(source.sourcePath) !== source.sourceSha256 ||
-        readUnusedPhysicalSource(root, source.sourcePath).sha256 !== source.sourceSha256,
+        readInspectionSource(root, source.sourcePath).sha256 !== source.sourceSha256,
     )
   )
     throw new Error("changed semantic source inventory/pin");
@@ -149,7 +149,7 @@ export function inspectSharedUnusedSemantics(
   for (const disposition of dispositions)
     disposition.provenLive = disposition.bindings.some((binding) => binding.readCount > 0);
   for (const source of manifest.sources)
-    if (readUnusedPhysicalSource(root, source.sourcePath).sha256 !== source.sourceSha256)
+    if (readInspectionSource(root, source.sourcePath).sha256 !== source.sourceSha256)
       throw new Error("semantic source changed during inspection");
   verifyGroupOwnerSources(root, groups.values());
   return {

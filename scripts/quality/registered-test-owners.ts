@@ -8,6 +8,7 @@ const roots = [
   "scripts/html/harness-contract_test.ts",
   "scripts/quality/owned-validation-contract_test.ts",
   "scripts/runtime-bundles/runtime-unused-semantic-adapter_test.ts",
+  "scripts/runtime-bundles/runtime-unused-check_test.ts",
 ];
 
 type Source = Pick<ContractContext, "read" | "tracked" | "visible">;
