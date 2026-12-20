@@ -39,3 +39,5 @@ v0.4.26 の契約を release-contract-baseline.json、移管前の検査を vali
 - q5hol55mで旧runtimeのRust 1,666ファイルを所有元の公開SHAと比較。1,332ファイルは同じGit blob、327ファイルは同名差分、3ファイルは名前変更など、4ファイルはKRRの公開窓口。名前だけの一致は逐語移植の証明に含めない。
 - 所有側に同名のないテスト13件のうち、11件はKRRの実行パス、1件は複数描画器の組み合わせ。残る形式不一致の拒否テストは旧backendsからKRRのrenderer直下へ移し、インポート先だけ公開経路に変更。i964ss32でAST、c7wyxsjbで整形検査が成功。
 - wzwub28t の cargo test --locked -p katana-render-runtime -p katana-render-runtime-cli --tests --no-fail-fast が成功。runtime 124件、CLI 120件。子プロセスの1件は重複集計しない。外部Live入力と設定を明示する診断専用の1件は別に未実行。
+- uslk2ge2 でMoon 2.6.10はレビュー済み2.6.8との不一致により失敗。Justfileのdepends-update-mutationsは @moonrepo/* を明示的に更新対象から外す。既存の2.6.8に揃え、w89ht_zcのfrozen install、amu32i00の依存534項目、w0msw21tの型検査、zov_mlyhの140件は成功。
+- wlbyfjk1の bun scripts/html/harness-contract-cli.ts はバージョン検査を通過後に18件を拒否。実行元15ファイルと実行・外部ツール・import解決の3項目。SWCとTypeScriptの検証済み版、分割した実行経路の照合が必要。完了まで完全検査・pushは行わない。
