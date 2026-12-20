@@ -50,12 +50,16 @@ fn assert_root_coverage_contract(
         std::fs::read_to_string(root.join("scripts/release/native_nextest_root_coverage.py"))?;
     let commands =
         std::fs::read_to_string(root.join("scripts/release/native_nextest_coverage_commands.py"))?;
+    let state =
+        std::fs::read_to_string(root.join("scripts/release/native_nextest_producer_state.py"))?;
+    let preparation =
+        std::fs::read_to_string(root.join("scripts/release/native_coverage_preparation.py"))?;
     assert_root_coverage_recipe(justfile, recipe);
     assert_root_coverage_producer(&producer);
     assert_root_coverage_commands(&commands);
     assert_root_coverage_stage_order(&producer)?;
     assert_contains_none(
-        &format!("{recipe}\n{producer}\n{commands}"),
+        &format!("{recipe}\n{producer}\n{commands}\n{state}\n{preparation}"),
         &[
             "--fail-under-lines",
             "--fail-uncovered-lines",
@@ -113,17 +117,35 @@ fn assert_root_coverage_stage_order(producer: &str) -> Result<(), Box<dyn std::e
         .nth(1)
         .ok_or("root coverage producer must define run_root")?;
     for stage in [
+        "with producer_state._root_lock(repo / REPORT_DIRECTORY / \"root-nextest-producer.lock\"):",
+        "preparation.prepare_cargo_inputs(repo)",
         "identity_sha, cacheable = _begin(repo)",
         "code, run_id = _test(repo, cargo, os.environ.get(\"TEST_THREADS\", \"1\"),",
-        "report = _guarded(repo, \"--coverage-collection-domain\", cargo, report_arguments(repo))",
-        "code = _execute(directory, \"report\", report, repo, _child_environment(repo))",
+        "report = producer_state._guarded(repo, \"--coverage-collection-domain\", cargo, report_arguments(repo))",
+        "code = _execute(directory, \"report\", report, repo, producer_state._child_environment(repo))",
         "local.local_collect_finish(repo, \"root\", 0)",
     ] {
         let position = remaining
             .find(stage)
-            .ok_or("missing ordered root coverage stage")?;
+            .ok_or_else(|| format!("missing ordered root coverage stage: {stage}"))?;
         remaining = &remaining[position + stage.len()..];
     }
+    Ok(())
+}
+
+#[test]
+fn root_coverage_cannot_defer_dependency_preparation_until_after_begin()
+-> Result<(), Box<dyn std::error::Error>> {
+    let producer = std::fs::read_to_string(
+        workspace_root()?.join("scripts/release/native_nextest_root_coverage.py"),
+    )?;
+    let prepare = "preparation.prepare_cargo_inputs(repo)";
+    let begin = "identity_sha, cacheable = _begin(repo)";
+    let late = producer
+        .replace(prepare, "")
+        .replace(begin, &format!("{begin}\n        {prepare}"));
+    assert_root_coverage_stage_order(&producer)?;
+    assert!(assert_root_coverage_stage_order(&late).is_err());
     Ok(())
 }
 
