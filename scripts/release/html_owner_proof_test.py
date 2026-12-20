@@ -2,69 +2,19 @@
 from __future__ import annotations
 
 import unittest
-from collections.abc import Callable
 
 import html_owner_proof
-
-
-SOURCE = "a" * 40
-HEAD = "b" * 40
-TREE = "c" * 40
-PULL = 19
-RUN = 49855226396
-JOB = 153638483597
+import html_owner_proof_fixture as fixture
+from html_owner_proof_fixture import HEAD, PULL, RUN, SOURCE, VISUAL_JOB, VISUAL_JOB_STEPS
 
 
 class HtmlOwnerProofTest(unittest.TestCase):
-    def responses(self, steps: list[dict[str, object]]) -> dict[str, object]:
-        api = html_owner_proof.API
-        return {
-            f"{api}/pulls/{PULL}": {
-                "merged": True,
-                "merge_commit_sha": SOURCE,
-                "head": {"sha": HEAD},
-                "base": {"ref": "main"},
-            },
-            f"{api}/git/commits/{SOURCE}": {"sha": SOURCE, "tree": {"sha": TREE}},
-            f"{api}/git/commits/{HEAD}": {"sha": HEAD, "tree": {"sha": TREE}},
-            f"{api}/actions/runs/{RUN}": {
-                "path": html_owner_proof.WORKFLOW,
-                "event": "pull_request",
-                "id": RUN,
-                "head_sha": HEAD,
-                "conclusion": "success",
-                "head_repository": {"full_name": html_owner_proof.REPO},
-            },
-            f"{api}/actions/jobs/{JOB}": {
-                "name": html_owner_proof.JOB,
-                "head_sha": HEAD,
-                "id": JOB,
-                "run_id": RUN,
-                "conclusion": "success",
-                "steps": steps,
-            },
-        }
-
-    def request(self, steps: list[dict[str, object]]) -> Callable[[str], object]:
-        values = self.responses(steps)
-
-        def fetch(url: str) -> object:
-            return values[url]
-
-        return fetch
-
-    def evidence(self) -> dict[str, object]:
-        return {"head": HEAD, "tree": TREE, "pull": PULL, "run": RUN, "job": JOB}
-
-    def steps(self, *names: str) -> list[dict[str, object]]:
-        return [{"name": name, "conclusion": "success"} for name in names]
-
     def verify_with(self, steps: list[dict[str, object]]) -> None:
         row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
-        html_owner_proof.verify(row, self.evidence(), self.request(steps))
+        html_owner_proof.verify(row, fixture.evidence(), fixture.request(steps))
 
     def test_accepts_authenticated_reuse(self) -> None:
-        self.verify_with(self.steps(
+        self.verify_with(fixture.steps(
             "Checkout exact measurement source",
             "Verify HTML performance evidence regressions",
             "Verify optional local HTML performance evidence",
@@ -72,7 +22,7 @@ class HtmlOwnerProofTest(unittest.TestCase):
         ))
 
     def test_accepts_fresh_full_measurement(self) -> None:
-        self.verify_with(self.steps(
+        self.verify_with(fixture.steps(
             "Checkout exact measurement source",
             "Verify HTML performance evidence regressions",
             "Capture all 84 HTML catalog conditions",
@@ -83,8 +33,8 @@ class HtmlOwnerProofTest(unittest.TestCase):
 
     def test_rejects_job_only_success_or_tool_failure(self) -> None:
         for steps in (
-            self.steps("Checkout exact measurement source", "Verify HTML performance evidence regressions"),
-            self.steps(
+            fixture.steps("Checkout exact measurement source", "Verify HTML performance evidence regressions"),
+            fixture.steps(
                 "Checkout exact measurement source",
                 "Verify HTML performance evidence regressions",
                 "Capture all 84 HTML catalog conditions",
@@ -99,26 +49,26 @@ class HtmlOwnerProofTest(unittest.TestCase):
 
     def test_rejects_repository_and_identity_mismatches(self) -> None:
         row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
-        request = self.request(self.steps(
+        request = fixture.request(fixture.steps(
             "Checkout exact measurement source",
             "Verify HTML performance evidence regressions",
             "Verify optional local HTML performance evidence",
             "Report local HTML performance evidence",
         ))
         cases: list[tuple[str, dict[str, object], dict[str, object]]] = [
-            ("repository", {"repository": "other/repo", "source_sha": SOURCE}, self.evidence()),
-            ("source", {"repository": html_owner_proof.REPO, "source_sha": "d" * 40}, self.evidence()),
-            ("tree", row, {**self.evidence(), "tree": SOURCE}),
-            ("pull", row, {**self.evidence(), "pull": 0}),
-            ("run", row, {**self.evidence(), "run": "bad"}),
-            ("job", row, {**self.evidence(), "job": -1}),
+            ("repository", {"repository": "other/repo", "source_sha": SOURCE}, fixture.evidence()),
+            ("source", {"repository": html_owner_proof.REPO, "source_sha": "d" * 40}, fixture.evidence()),
+            ("tree", row, {**fixture.evidence(), "tree": SOURCE}),
+            ("pull", row, {**fixture.evidence(), "pull": 0}),
+            ("run", row, {**fixture.evidence(), "run": "bad"}),
+            ("job", row, {**fixture.evidence(), "job": -1}),
         ]
         for label, candidate_row, evidence in cases:
             with self.subTest(label=label), self.assertRaises(ValueError):
                 html_owner_proof.verify(candidate_row, evidence, request)
 
     def test_rejects_pr_head_tree_and_owner_repository(self) -> None:
-        base = self.responses(self.steps(
+        base = fixture.responses(fixture.steps(
             "Checkout exact measurement source",
             "Verify HTML performance evidence regressions",
             "Verify optional local HTML performance evidence",
@@ -161,7 +111,41 @@ class HtmlOwnerProofTest(unittest.TestCase):
             values[url] = value
 
             with self.subTest(label=label), self.assertRaises(ValueError):
-                html_owner_proof.verify(row, self.evidence(), values.__getitem__)
+                html_owner_proof.verify(row, fixture.evidence(), values.__getitem__)
+
+    def test_rejects_invalid_visual_job_identity_or_steps(self) -> None:
+        api = html_owner_proof.API
+        row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
+        base = fixture.responses(fixture.steps(
+            "Checkout exact measurement source",
+            "Verify HTML performance evidence regressions",
+            "Verify optional local HTML performance evidence",
+            "Report local HTML performance evidence",
+        ))
+        visual_url = f"{api}/actions/jobs/{VISUAL_JOB}"
+        cases: list[tuple[str, dict[str, object]]] = [
+            ("job name", {"name": "spoofed job"}),
+            ("run", {"run_id": RUN + 1}),
+            ("head", {"head_sha": SOURCE}),
+            ("id", {"id": VISUAL_JOB + 1}),
+            ("conclusion", {"conclusion": "failure"}),
+        ]
+        for index, name in enumerate(VISUAL_JOB_STEPS):
+            missing = fixture.steps(*VISUAL_JOB_STEPS)
+            missing.pop(index)
+            cases.append((f"missing step: {name}", {"steps": missing}))
+            skipped = fixture.steps(*VISUAL_JOB_STEPS)
+            skipped[index]["conclusion"] = "skipped"
+            cases.append((f"skipped step: {name}", {"steps": skipped}))
+        for label, changes in cases:
+            values = dict(base)
+            values[visual_url] = {**base[visual_url], **changes}
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                html_owner_proof.verify(row, fixture.evidence(), values.__getitem__)
+
+        evidence = {**fixture.evidence(), "visual_job": True}
+        with self.assertRaises(ValueError):
+            html_owner_proof.verify(row, evidence, base.__getitem__)
 
 
 if __name__ == "__main__":

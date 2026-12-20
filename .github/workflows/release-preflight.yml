@@ -120,7 +120,8 @@ jobs:
             "$GITHUB_EVENT_NAME" "$REQUESTED_VERSION" "$GITHUB_HEAD_REF"
 
       - name: Acquire completed exact-source CI and paired performance evidence
-        if: steps.version.outputs.version != '' && steps.version.outputs.version != 'v0.4.24'
+        # v0.4.27はrelease-check内でHTML公開判定を完了するため、旧CI証跡の重複取得を行わない。
+        if: steps.version.outputs.version != '' && steps.version.outputs.version != 'v0.4.24' && steps.version.outputs.version != 'v0.4.27'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
