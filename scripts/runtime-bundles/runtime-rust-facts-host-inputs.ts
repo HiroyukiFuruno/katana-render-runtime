@@ -17,6 +17,31 @@ import {
 export { hostFileRecord } from "./runtime-rust-facts-host-protocol";
 export type RustFactsHostInputs = z.infer<typeof hostInputsSchema>;
 
+export const hostAuthorityFiles = Object.freeze([
+  "Cargo.toml",
+  "Cargo.lock",
+  "Justfile",
+  "moon.yml",
+  "package.json",
+  "bun.lock",
+  "scripts/runtime-bundles/runtime-rust-facts-host.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts",
+  "scripts/runtime-bundles/mathjax-source-files.ts",
+  "scripts/runtime-bundles/mathjax-owned-diagnostics.ts",
+  "scripts/runtime-bundles/pre-split-mathjax-facts.ts",
+  "scripts/runtime-bundles/pre-split-facts.ts",
+  "scripts/runtime-bundles/pre-split-rust.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts",
+  "crates/kdr-linter/tests/support/pre_split_fixture.rs",
+  "scripts/runtime-bundles/runtime-unused-mathjax.ts",
+  "scripts/runtime-bundles/runtime-unused-native-width-hash.ts",
+  "scripts/runtime-bundles/runtime-unused-rust-classic.ts",
+  "scripts/html/harness-contract-graph.ts",
+  "scripts/html/harness-contract-policy.json",
+  "scripts/quality/owned-validation-contract.ts",
+] as const);
+
 function configurationFiles(root: string, environment: NodeJS.ProcessEnv): string[] {
   const home = environment.HOME ?? os.homedir();
   const bases = [environment.CARGO_HOME ?? path.join(home, ".cargo")];
@@ -143,36 +168,12 @@ export function currentRustFactsHostInputs(
 ): RustFactsHostInputs {
   if (!path.isAbsolute(root) || fs.realpathSync(root) !== root || !fs.lstatSync(root).isDirectory())
     throw new Error("Rust facts host root is not canonical");
-  const authority = [
-    "Cargo.toml",
-    "Cargo.lock",
-    "Justfile",
-    "moon.yml",
-    "package.json",
-    "bun.lock",
-    "scripts/runtime-bundles/runtime-rust-facts-host.ts",
-    "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts",
-    "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts",
-    "scripts/runtime-bundles/mathjax-source-files.ts",
-    "scripts/runtime-bundles/mathjax-owned-diagnostics.ts",
-    "scripts/runtime-bundles/pre-split-mathjax-facts.ts",
-    "scripts/runtime-bundles/pre-split-facts.ts",
-    "scripts/runtime-bundles/pre-split-rust.ts",
-    "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts",
-    "crates/kdr-linter/tests/support/pre_split_fixture.rs",
-    "scripts/runtime-bundles/runtime-unused-mathjax.ts",
-    "scripts/runtime-bundles/runtime-unused-native-width-hash.ts",
-    "scripts/runtime-bundles/runtime-unused-rust-classic.ts",
-    "scripts/html/harness-contract-graph.ts",
-    "scripts/html/harness-contract-policy.json",
-    "scripts/quality/owned-validation-contract.ts",
-  ];
   const files = [
     ...packageRoots(root, metadata).flatMap(sourceFiles),
     // guard/lock/toml_loaderとvendored _tomliはPython sourceを使い、.pyc生成物は入力ではない。
     ...sourceFiles(path.join(root, "scripts/build")).filter((file) => file.endsWith(".py")),
     ...sourceFiles(path.join(root, "scripts/release")).filter((file) => file.endsWith(".py")),
-    ...authority.map((relative) => path.join(root, relative)),
+    ...hostAuthorityFiles.map((relative) => path.join(root, relative)),
     ...configurationFiles(root, environment),
   ];
   return hostInputsSchema.parse({

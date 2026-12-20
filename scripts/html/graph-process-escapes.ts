@@ -126,7 +126,7 @@ export const HOST_EVIDENCE_SOURCE_AST_SHA256: Record<string, string | readonly s
     "44853e4e8df1cfa6078c1024b409d599f8c0c2e390f563b066cb820c82175988",
   ],
   "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts":
-    "964e316680a8031c76f35bcc575acaa251b5b8dfb5de3446fcf5deea337221d5",
+    "5c5d33ffd28ade53c6826c5d6701ee2e0b5fd0a0c53be31004e4eed9cd7ce466",
   "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts":
     "487d4cedf7cf10a522f10a4a1a5935dbf29b749b0cb8d13e0488565d7e001d4c",
   "scripts/runtime-bundles/pre-split-mathjax-facts.ts":

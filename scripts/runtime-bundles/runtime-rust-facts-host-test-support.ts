@@ -8,7 +8,7 @@ import {
   hostBuildOutputRecord,
   publishRustFactsHostBinary,
 } from "./runtime-rust-facts-host-protocol";
-import { hostFixtureInputs } from "./runtime-rust-facts-host-test-fixture";
+import { hostFixtureInputs, hostFixtureSources } from "./runtime-rust-facts-host-test-fixture";
 
 export const directory = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "rust-facts-host-unit-")),
@@ -17,34 +17,9 @@ export function cleanupHostFixtures(): void {
   fs.rmSync(directory, { recursive: true, force: true });
 }
 const authorities = [
-  "scripts/runtime-bundles/mathjax-source-files.ts",
-  "scripts/runtime-bundles/mathjax-owned-diagnostics.ts",
-  "scripts/runtime-bundles/pre-split-mathjax-facts.ts",
-  "scripts/runtime-bundles/pre-split-facts.ts",
-  "scripts/runtime-bundles/pre-split-rust.ts",
-  "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts",
-  "crates/kdr-linter/tests/support/pre_split_fixture.rs",
-  "Cargo.toml",
-  "Cargo.lock",
-  "Justfile",
-  "moon.yml",
-  "package.json",
-  "bun.lock",
-  "scripts/runtime-bundles/runtime-rust-facts-host.ts",
-  "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts",
-  "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts",
-  "scripts/runtime-bundles/runtime-unused-mathjax.ts",
-  "scripts/runtime-bundles/runtime-unused-native-width-hash.ts",
-  "scripts/runtime-bundles/runtime-unused-rust-classic.ts",
-  "scripts/html/harness-contract-graph.ts",
-  "scripts/html/harness-contract-policy.json",
-  "scripts/quality/owned-validation-contract.ts",
+  ...hostFixtureSources,
   "scripts/build/cargo_capacity_guard.py",
   "scripts/release/toml_loader.py",
-  "crates/kdr-linter/Cargo.toml",
-  "crates/kdr-linter/src/bin/mathjax_consumer_facts.rs",
-  "dependency/Cargo.toml",
-  "dependency/src/lib.rs",
 ];
 
 export function write(root: string, name: string, text: string): string {

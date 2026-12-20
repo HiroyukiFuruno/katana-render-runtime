@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { rustFactsHostReceiptSchema } from "../runtime-bundles/runtime-rust-facts-host";
 import { fileSha256 } from "./mermaid-pair-manifest";
 import { verifyNativeBuildReceipt } from "./native-build-receipt";
 import { createManagedReaderFixture } from "./native-cli-managed-build-test-fixture";
@@ -82,6 +83,18 @@ describe("managed native CLI frozen build receipts", () => {
 
   const verify = (binary: string) =>
     verifyNativeBuildReceipt(f.receiptPath, binary, f.runtimePath, f.root);
+
+  test("the managed source snapshot covers the Rust facts host inputs", () => {
+    const host = rustFactsHostReceiptSchema.parse(
+      JSON.parse(fs.readFileSync(f.hostReceiptPath, "utf8")),
+    );
+    const source = new Map(f.receipt.snapshotBefore.source.map((file) => [file.path, file]));
+    const fixturePath = path.join(f.root, "crates/kdr-linter/tests/support/pre_split_fixture.rs");
+    expect(host.inputs.files.some((file) => file.path === fixturePath)).toBe(true);
+    for (const file of host.inputs.files) {
+      if (file.path.startsWith(f.root + path.sep)) expect(source.get(file.path)).toEqual(file);
+    }
+  });
 
   test.each(["available", "changed", "missing"] as const)(
     "v4 retains the selected Cargo proof with the original %s",
