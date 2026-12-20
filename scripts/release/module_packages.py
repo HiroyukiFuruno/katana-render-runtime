@@ -10,6 +10,7 @@ from freshness_metadata import cargo_metadata
 from html_diagnostic_sources import diagnostic_sources
 from module_asset_package import verify_assets
 from module_asset_provenance import owner_directory
+from module_mathjax_sources import MATHJAX, mathjax_sources
 from module_mermaid_sources import MERMAID, mermaid_sources
 from module_package_contract import BUNDLES, verify_owner, verify_runtime
 from module_svg_provenance import ENGINE
@@ -43,6 +44,8 @@ def verify_installed(name: str, directory: Path) -> None:
     verify_owner(ROOT, name, files, read)
     if name == HTML:
         diagnostic_sources(ROOT, directory)
+    if name == MATHJAX:
+        mathjax_sources(ROOT, directory)
     if name == MERMAID:
         mermaid_sources(ROOT, directory)
 
