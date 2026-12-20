@@ -15,6 +15,12 @@ export const hostEvidenceRecipeMutations = [
     "runtime-asset-script-test",
   ],
   [
+    "missing reviewed source preflight",
+    "python3 -B scripts/release/runtime_script_tool_fingerprint_inputs.py",
+    "",
+    "runtime-asset-script-preflight-run",
+  ],
+  [
     "missing host precondition",
     "bun scripts/runtime-bundles/runtime-rust-facts-host.ts verify",
     "bun scripts/runtime-bundles/runtime-rust-facts-host.ts prepare",

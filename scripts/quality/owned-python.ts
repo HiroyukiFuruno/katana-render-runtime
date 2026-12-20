@@ -71,7 +71,11 @@ const HTML_PERFORMANCE_TEST_SOURCES = {
   "scripts/release/automation_release_test_cases.py":
     "4637fd72fb994db2edc04994362878f18455050db6cfca3c7f65616885ed98ae",
   "scripts/release/automation_release_test_identity.py":
-    "5e1096b2630c244b3e8a520905786eeb17d5b7565ae7374a8c9dbdbb5938b0db",
+    "a22b38df036cb8671523ef4810204a70341051841af2c9ef2eabd56a05d1c720",
+  "scripts/release/runtime_script_fingerprint_files.py":
+    "7dde425a9858b378d209ca4af003ee085a00f1b9062fe6504ce5f3c002266d22",
+  "scripts/release/runtime_script_fingerprint_git.py":
+    "2c4e83813ccc9a1b067c43ce99bf9de004b0259e47df0ca453b8d5f9ee80c6be",
 } as const;
 export function pythonPerformanceTestSelection(
   context: ContractContext,

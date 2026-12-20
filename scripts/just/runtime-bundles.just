@@ -54,6 +54,7 @@ runtime-asset-script-aggregate-run:
     bun scripts/runtime-bundles/runtime-unused-check.ts --gate
 
 runtime-asset-script-preflight-run:
+    python3 -B scripts/release/runtime_script_tool_fingerprint_inputs.py
     bun scripts/runtime-bundles/runtime-rust-facts-host.ts verify {{ quote(REPO_ROOT) }} {{ quote(REPO_ROOT + "/tmp/quality/rust-facts-host/current/receipt.json") }}
     NODE_ENV=test bun scripts/runtime-bundles/runtime-mathjax-audit-evidence.ts verify
     bun test --path-ignore-patterns 'tmp/**' ./scripts/mermaid/native_cli_managed_frozen_build_test.ts

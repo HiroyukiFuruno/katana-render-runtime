@@ -91,8 +91,9 @@ function hostEvidenceRecipesRegistered(context: ContractContext): boolean {
     context.recipes.get(RUNTIME_UNUSED_FINAL_VERIFY_RECIPE)?.trim() ===
       RUNTIME_UNUSED_FINAL_VERIFY_COMMAND &&
     reviewedRuntimeAggregateBody(context) === MATHJAX_UNUSED_STANDARD_GATE_COMMAND &&
-    preflight.length === HOST_EVIDENCE_PRECONDITIONS.length + 1 &&
-    HOST_EVIDENCE_PRECONDITIONS.every((command, index) => preflight[index] === command) &&
+    preflight.length === HOST_EVIDENCE_PRECONDITIONS.length + 2 &&
+    preflight[0] === "python3 -B scripts/release/runtime_script_tool_fingerprint_inputs.py" &&
+    HOST_EVIDENCE_PRECONDITIONS.every((command, index) => preflight[index + 1] === command) &&
     preflight.at(-1) === FROZEN_NATIVE_UNIT_COMMAND &&
     registered(context, RUNTIME_ASSET_PREFLIGHT_RECIPE) &&
     unusedRegressionRecipeVerified(context) &&

@@ -94,7 +94,12 @@ export function validationOwnedTests(): void {
     expect(codes(root)).toContain("unit-local-missing:scripts/tool_test.py");
   });
 
-  test("release Python reuse requires the tracked suite runner and exact recipe", () => {
+  test.each([
+    "automation_release_test_cases",
+    "automation_release_test_identity",
+    "runtime_script_fingerprint_files",
+    "runtime_script_fingerprint_git",
+  ])("release Python reuse requires the tracked suite runner and exact recipe for %s", (name) => {
     const root = fixture();
     const unit = "scripts/release/cache_scope_test.py";
     write(
@@ -108,7 +113,7 @@ export function validationOwnedTests(): void {
     });
     track(root);
     expect(codes(root)).not.toContain(`unit-local-missing:${unit}`);
-    write(root, "scripts/release/automation_release_test_cases.py", "raise SystemExit(0)\n");
+    write(root, `scripts/release/${name}.py`, "raise SystemExit(0)\n");
     expect(codes(root)).toContain(`unit-local-missing:${unit}`);
   });
 }

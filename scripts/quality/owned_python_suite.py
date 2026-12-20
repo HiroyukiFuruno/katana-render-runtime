@@ -9,6 +9,7 @@ from owned_python_bindings import mutates_unittest_attribute, statement_bound_na
 DEBUG_OBJECT_ENTRY = "scripts/build/cargo_capacity_guard_debug_object_ownership_test.py"
 GROUPS = {
     "scripts/build/cargo_capacity_guard_state_integration_test.py": "capacity_state_cases_",
+    "scripts/release/runtime_script_tool_fingerprint_inputs_test.py": "fingerprint_cases_",
     "scripts/release/local_macos_evidence_test.py": "mac_cases_",
     "scripts/release/local_macos_workflow_contract_test.py": "mac_workflow_cases_",
     "scripts/release/local_html_performance_evidence_test.py": "local_html_proof_cases_",

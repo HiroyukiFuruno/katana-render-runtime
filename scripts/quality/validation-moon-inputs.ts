@@ -15,6 +15,8 @@ export const moonFixtureInputPaths = [
   "scripts/release/automation_release_test_cache.py",
   "scripts/release/automation_release_test_cases.py",
   "scripts/release/automation_release_test_identity.py",
+  "scripts/release/runtime_script_fingerprint_files.py",
+  "scripts/release/runtime_script_fingerprint_git.py",
 ] as const;
 
 export function writeCurrentMoonFixtureInputs(root: string): void {
