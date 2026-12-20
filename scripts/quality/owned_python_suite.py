@@ -11,6 +11,7 @@ GROUPS = {
     "scripts/release/local_macos_evidence_test.py": "mac_cases_",
     "scripts/release/local_macos_workflow_contract_test.py": "mac_workflow_cases_",
     "scripts/release/local_html_performance_evidence_test.py": "local_html_proof_cases_",
+    "scripts/hooks/run_parallel_checks_test.py": "run_parallel_cases_",
     "scripts/hooks/local_review_test.py": "local_review_cases_",
     "scripts/release/release_workflow_contract_test.py": "release_workflow_cases_",
     "scripts/release/verify_ci_quality_evidence_test.py": "ci_quality_cases_",

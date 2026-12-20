@@ -22,6 +22,7 @@ class PythonSuiteTest(unittest.TestCase):
     def test_state_and_evidence_suites_require_every_concrete_case(self) -> None:
         for entry, stem, base in (
             ("build/cargo_capacity_guard_state_integration_test", "capacity_state_cases_", "capacity_state_cases_base"),
+            ("hooks/run_parallel_checks_test", "run_parallel_cases_", "run_parallel_cases_fixture"),
             ("release/local_macos_evidence_test", "mac_cases_", "mac_fixture_base"),
             ("release/local_macos_workflow_contract_test", "mac_workflow_cases_", "mac_workflow_cases_base"),
             ("release/local_html_performance_evidence_test", "local_html_proof_cases_", "local_html_proof_fixture"),
