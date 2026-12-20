@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from freshness_metadata import cargo_metadata
+from html_diagnostic_sources import diagnostic_sources
 from module_asset_package import verify_assets
 from module_asset_provenance import owner_directory
 from module_package_contract import BUNDLES, verify_owner, verify_runtime
@@ -39,6 +40,8 @@ def verify_installed(name: str, directory: Path) -> None:
         return source.read_bytes()
 
     verify_owner(ROOT, name, files, read)
+    if name == HTML:
+        diagnostic_sources(ROOT, directory)
 
 
 def asset_sources(metadata: dict[str, object]) -> dict[str, str]:
@@ -55,11 +58,20 @@ def asset_sources(metadata: dict[str, object]) -> dict[str, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", *SOURCE_ROOTS])
+    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", "html-sources", *SOURCE_ROOTS])
     group = parser.parse_args().group
     metadata = cargo_metadata(ROOT)
     if group == "asset-sources":
         print(json.dumps(asset_sources(metadata)))
+        return
+    if group in {"html-root", "html-sources"}:
+        directory = owner_directory(ROOT, metadata, HTML)
+        sources = diagnostic_sources(ROOT, directory)
+        if group == "html-sources":
+            proof = json.loads((ROOT / "docs/release/module-proofs.json").read_bytes())["crates"][HTML]
+            print(json.dumps({"version": proof["version"], "checksum": proof["checksum"], "sources": sources}))
+        else:
+            print(directory)
         return
     if group in SOURCE_ROOTS:
         print(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))

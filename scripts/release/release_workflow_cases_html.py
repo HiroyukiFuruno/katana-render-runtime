@@ -9,6 +9,25 @@ from release_workflow_cases_base import ReleaseWorkflowContractBase
 
 
 class ReleaseWorkflowHtmlTest(ReleaseWorkflowContractBase):
+    def test_html_fidelity_interaction_uses_owner_with_krr_report(self) -> None:
+        report = "tmp/html-interaction/explicit-report.json"
+        for rtk in ("", "rtk"):
+            with self.subTest(rtk=rtk):
+                dry_run = self.just_dry_run(
+                    f"RTK={rtk}", f"HTML_INTERACTION_REPORT={report}", "html-interaction-check",
+                )
+                prefix = "rtk proxy " if rtk else ""
+                self.assertIn('html_root="$(python3 -B scripts/release/module_packages.py html-root)"', dry_run)
+                self.assertIn(
+                    f'KRR_HTML_INTERACTION_REPORT="$report" {prefix}cargo test --release --locked '
+                    '-p katana-render-html --lib --manifest-path "$html_root/Cargo.toml" '
+                    '--target-dir "${CARGO_TARGET_DIR:-target}" interaction_state_is_derived_from_the_runtime_snapshot',
+                    dry_run,
+                )
+                self.assertIn(f'report="{report}"', dry_run)
+                self.assertIn(f'report="{Path(__file__).parents[2]}/$report"', dry_run)
+                self.assertIn('--krr-report "$report"', dry_run)
+
     def test_html_fidelity_recipes_skip_heavy_followups_after_failure(self) -> None:
         root = Path(__file__).parents[2]
         for recipe in ("html-fidelity-check", "html-fidelity-interim-check", "html-fidelity-release95-check"):
@@ -94,52 +113,52 @@ class ReleaseWorkflowHtmlTest(ReleaseWorkflowContractBase):
             ),
             (
                 "html-fidelity-check-owned",
-                ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
+                ("cargo test --release -p katana-render-html", "toc-test-build.jsonl"),
             ),
             (
                 "html-fidelity-interim-check-owned",
-                ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
+                ("cargo test --release -p katana-render-html", "toc-test-build.jsonl"),
             ),
             (
                 "html-fidelity-release95-check-owned",
-                ("cargo test --release -p katana-render-runtime", "toc-test-build.jsonl"),
+                ("cargo test --release -p katana-render-html", "toc-test-build.jsonl"),
             ),
             (
                 "html-dynamic-fidelity-check",
-                ("cargo test --release -p katana-render-runtime", 'output="$base/dynamic"'),
+                ("cargo test --release -p katana-render-html", 'output="$base/dynamic"'),
             ),
             (
                 "html-dynamic-fidelity-interim-check",
                 (
-                    "cargo test --release -p katana-render-runtime",
+                    "cargo test --release -p katana-render-html",
                     'output="$base/dynamic-interim"',
                 ),
             ),
             (
                 "html-dynamic-fidelity-release95-check",
                 (
-                    "cargo test --release -p katana-render-runtime",
+                    "cargo test --release -p katana-render-html",
                     'output="$base/dynamic-release95"',
                 ),
             ),
             (
                 "html-input-state-fidelity-check",
                 (
-                    "cargo test --release -p katana-render-runtime",
+                    "cargo test --release -p katana-render-html",
                     'output="$base/input-state"',
                 ),
             ),
             (
                 "html-input-state-fidelity-interim-check",
                 (
-                    "cargo test --release -p katana-render-runtime",
+                    "cargo test --release -p katana-render-html",
                     'output="$base/input-state-interim"',
                 ),
             ),
             (
                 "html-input-state-fidelity-release95-check",
                 (
-                    "cargo test --release -p katana-render-runtime",
+                    "cargo test --release -p katana-render-html",
                     'output="$base/input-state-release95"',
                 ),
             ),
@@ -157,5 +176,12 @@ class ReleaseWorkflowHtmlTest(ReleaseWorkflowContractBase):
                     recipe,
                     *(arguments[0] if arguments else ()),
                 )
+                if recipe not in ("html-fidelity-probe-build", "html-performance-catalog-captures-owned"):
+                    self.assertIn(
+                        'html_root="$(python3 -B scripts/release/module_packages.py html-root)"',
+                        dry_run,
+                    )
+                    self.assertIn('--manifest-path "$html_root/Cargo.toml"', dry_run)
+                    self.assertIn('--target-dir "${CARGO_TARGET_DIR:-target}"', dry_run)
                 for fragment in required:
                     self.assertIn(fragment, dry_run)

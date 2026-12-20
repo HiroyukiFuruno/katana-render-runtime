@@ -1,9 +1,48 @@
 import { expect, test } from "bun:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { fixture } from "./contract-base-fixtures";
 import { nativeHtmlSourceFixture } from "./contract-native-fixtures";
 import { executionGraph } from "./harness-contract-graph";
+import { tocBinaryFromBuildReport } from "./toc-fidelity";
 
 export function contractNativeEntry(): void {
+  test("diagnostic build reports accept the current HTML lib test target", () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "native-entry-contract-"));
+    const report = path.join(directory, "build.jsonl");
+    try {
+      fs.writeFileSync(
+        report,
+        `${JSON.stringify({ reason: "compiler-artifact", executable: process.execPath, target: { name: "katana_render_html", kind: ["lib"] }, profile: { test: true } })}\n`,
+      );
+      expect(tocBinaryFromBuildReport(report)).toBe(process.execPath);
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("diagnostic build reports reject mixed runtime and HTML targets before file filtering", () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "native-entry-mixed-"));
+    const report = path.join(directory, "build.jsonl");
+    try {
+      const row = (name: string, executable: string) =>
+        JSON.stringify({
+          reason: "compiler-artifact",
+          executable,
+          target: { name, kind: ["lib"] },
+          profile: { test: true },
+        });
+      fs.writeFileSync(
+        report,
+        `${row("katana_render_runtime", "/missing/runtime")}\n${row("katana_render_html", process.execPath)}\n`,
+      );
+      expect(() => tocBinaryFromBuildReport(report)).toThrow("Mixed diagnostic build targets");
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   test("native example target override cannot silently choose a different source", () => {
     const actual = nativeHtmlSourceFixture("scripts/html/fidelity-suite.ts");
     actual.files.set(

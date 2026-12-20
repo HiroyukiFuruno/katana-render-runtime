@@ -1,36 +1,36 @@
 # Compare every input-state boundary operation against Chrome at the immutable 99 threshold.
 html-input-state-fidelity-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/input-state"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$output/test-build.jsonl"; \
       args=(input-state-final "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
 # Interim input-state release gate; final fidelity remains fixed at 99.
 html-input-state-fidelity-interim-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/input-state-interim"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$output/test-build.jsonl"; \
       args=(input-state-interim "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
 # Issue #134 release gate; historical interim90 and final99 stay distinct.
 html-input-state-fidelity-release95-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/input-state-release95"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$output/test-build.jsonl"; \
       args=(input-state-release95 "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
 # Compare every script-state case against Chrome at the immutable 99 threshold.
 html-dynamic-fidelity-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/dynamic"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$output/test-build.jsonl"; \
       args=(dynamic-final "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
 # Interim dynamic-state release gate; final script-feature results remain fixed at 99.
 html-dynamic-fidelity-interim-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/dynamic-interim"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$output/test-build.jsonl"; \
       args=(dynamic-interim "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
 html-dynamic-fidelity-release95-check run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; output="$base/dynamic-release95"; if [[ -n "$root" ]]; then [[ "$root" =~ ^tmp/html-fidelity-runs/[A-Za-z0-9][A-Za-z0-9._-]*$ && ! -L tmp && ! -L tmp/html-fidelity-runs && ! -L "$root" && -d "$root" ]]; mkdir "$output"; else mkdir -p "$output"; fi; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$output/test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$output/test-build.jsonl"; \
       args=(dynamic-release95 "$output/test-build.jsonl"); if [[ -n "$root" ]]; then args+=(--run-root "$root"); fi; bun scripts/html/fidelity-acceptance-cli.ts "${args[@]}"
 
 html-fidelity-probe-build:
@@ -58,7 +58,7 @@ html-fidelity-check-owned run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
       if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; else mkdir -p "$base"; fi; \
       just html-fidelity-probe-build; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$base/toc-test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$base/toc-test-build.jsonl"; \
       status=0; \
       just browser-contract-test || status=1; \
       bun test --path-ignore-patterns 'tmp/**' ./scripts/html/visual-state-fidelity_test.ts || status=1; \
@@ -80,7 +80,7 @@ html-fidelity-interim-check-owned run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
       if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; fi; \
       mkdir -p "$base/interim"; just html-fidelity-probe-build; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$base/interim/toc-test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$base/interim/toc-test-build.jsonl"; \
       status=0; \
       just browser-contract-test || status=1; \
       bun test --path-ignore-patterns 'tmp/**' ./scripts/html/interim-feature-results_test.ts || status=1; \
@@ -101,7 +101,7 @@ html-fidelity-release95-check-owned run_root='':
     @set -euo pipefail; root={{quote(run_root)}}; base="${root:-tmp/html-fidelity}"; \
       if [[ -n "$root" ]]; then just html-fidelity-fresh-root "$root"; fi; \
       mkdir -p "$base/release95"; just html-fidelity-probe-build; \
-      {{RTK_PROXY_CMD}}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json > "$base/release95/toc-test-build.jsonl"; \
+      html_root="$(python3 -B scripts/release/module_packages.py html-root)"; {{RTK_PROXY_CMD}}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" > "$base/release95/toc-test-build.jsonl"; \
       status=0; \
       just browser-contract-test || status=1; \
       bun test --path-ignore-patterns 'tmp/**' ./scripts/html/interim-feature-results_test.ts || status=1; \
@@ -120,7 +120,6 @@ html-release-fidelity-check run_root='':
 # Run the independent KRR snapshot interaction probe and compare it with real Google Chrome.
 # Interaction evidence supplements the final 99-point visual and performance contract.
 html-interaction-check:
-    mkdir -p "$(dirname '{{HTML_INTERACTION_REPORT}}')" "{{HTML_INTERACTION_OUTPUT}}"
-    KRR_HTML_INTERACTION_REPORT="{{HTML_INTERACTION_REPORT}}" {{CARGO}} test --release --locked -p katana-render-runtime --lib interaction_state_is_derived_from_the_runtime_snapshot -- --nocapture
-    bun scripts/html/interaction-suite.ts --html "{{REPO_ROOT}}/tests/fixtures/html/interaction-fidelity.html" --krr-report "{{HTML_INTERACTION_REPORT}}" --output "{{HTML_INTERACTION_OUTPUT}}" --max-performance-ms 3000
+    @set -euo pipefail; html_root="$(python3 -B scripts/release/module_packages.py html-root)"; report="{{HTML_INTERACTION_REPORT}}"; [[ "$report" = /* ]] || report="{{REPO_ROOT}}/$report"; mkdir -p "$(dirname "$report")" "{{HTML_INTERACTION_OUTPUT}}"; KRR_HTML_INTERACTION_REPORT="$report" {{RTK_PROXY_CMD}}cargo test --release --locked -p katana-render-html --lib --manifest-path "$html_root/Cargo.toml" --target-dir "${CARGO_TARGET_DIR:-target}" interaction_state_is_derived_from_the_runtime_snapshot -- --nocapture
+    report="{{HTML_INTERACTION_REPORT}}"; [[ "$report" = /* ]] || report="{{REPO_ROOT}}/$report"; bun scripts/html/interaction-suite.ts --html "{{REPO_ROOT}}/tests/fixtures/html/interaction-fidelity.html" --krr-report "$report" --output "{{HTML_INTERACTION_OUTPUT}}" --max-performance-ms 3000
     @echo "HTML interaction evidence completed; the final 99-point visual and performance gates still apply."

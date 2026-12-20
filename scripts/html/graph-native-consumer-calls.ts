@@ -11,6 +11,7 @@ import {
   nativeParameterKey,
 } from "./graph-native-consumers";
 import { nativeFeatureEnvironment } from "./graph-native-features";
+import { nativeProducer } from "./graph-native-html-owner";
 import { sourceDigest } from "./graph-native-unit";
 import { type ProcessBinding, processMethod, processMethods } from "./graph-shell-process";
 
@@ -104,15 +105,14 @@ export function nativeConsumerCall(
         )
       : sourceDigest(source.replaceAll("\r\n", "\n")) === descriptor.sourceSha256;
   const entrypoint = `${HTML_NATIVE_MEMBER}/${descriptor.entrypoint}`;
-  const producer = `${HTML_NATIVE_MEMBER}/${descriptor.producer}`;
-  const producerSource = context.read(producer);
   if (
     !valid ||
     !nativeCargoEntrypoint(context.read, descriptor.entrypoint) ||
-    context.read(entrypoint) === undefined ||
-    producerSource === undefined
+    context.read(entrypoint) === undefined
   )
     return undefined;
+  const producer = nativeProducer(context.read, descriptor.entrypoint, descriptor.producer);
+  if (!producer) return undefined;
   // このrecordは期待producerのsource登録であり、選択binaryやruntime guardの検証ではない。
   context.onNativeConsumerBinding?.({
     proofKind: "source-ownership-classification",
@@ -125,7 +125,7 @@ export function nativeConsumerCall(
     swcVersion,
     manifest: HTML_NATIVE_MANIFEST,
     entrypoint,
-    expectedProducerSources: [{ path: producer, sourceSha256: sourceDigest(producerSource) }],
+    expectedProducerSources: [producer],
   });
   return {
     calls: new Set(calls.filter((call): call is Record<string, unknown> => call !== undefined)),

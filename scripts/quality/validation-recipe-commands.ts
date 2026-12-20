@@ -21,7 +21,7 @@ export function validationRecipeCommands(): void {
     delete env.CARGO;
     const expectedPrefix = rtk === "" ? "" : "rtk proxy ";
 
-    const buildArgv = `${expectedPrefix}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json`;
+    const buildArgv = `html_root="$(python3 -B scripts/release/module_packages.py html-root)"; ${expectedPrefix}cargo test --release -p katana-render-html --lib --no-run --locked --message-format=json --manifest-path "$html_root/Cargo.toml" --target-dir "\${CARGO_TARGET_DIR:-target}"`;
     for (const recipe of [
       "html-input-state-fidelity-check",
       "html-input-state-fidelity-interim-check",
@@ -49,7 +49,7 @@ export function validationRecipeCommands(): void {
       }
       const buildCommands = [
         ...output.matchAll(
-          /(?:^|;\s*)((?:rtk proxy )?cargo test --release -p katana-render-runtime --lib --no-run[^;>\n]*)(?=\s*>)/gu,
+          /(?:^|;\s*)((?:html_root="\$\(python3 -B scripts\/release\/module_packages\.py html-root\)";\s*)?(?:rtk proxy )?cargo test --release -p katana-render-html --lib --no-run[^;>\n]*)(?=\s*>)/gu,
         ),
       ].map((match) => match[1]?.trim());
       expect(buildCommands).toEqual([buildArgv]);

@@ -88,6 +88,12 @@ export function contractNativeMutations(): void {
   });
 
   test.each([
+    ["owner proof missing", "docs/release/module-proofs.json", undefined],
+    [
+      "wrong published owner",
+      "docs/release/module-proofs.json",
+      '{"crates":{"katana-render-html":{"version":"0.0.0","checksum":"other"}}}',
+    ],
     ["member missing", "Cargo.toml", ""],
     ["unknown package", "crates/katana-render-runtime/Cargo.toml", '[package]\nname="other"'],
     [
@@ -96,11 +102,7 @@ export function contractNativeMutations(): void {
       '[package]\nname="katana-render-runtime"\n[lib]\npath="src/other.rs"',
     ],
     ["entrypoint missing", "crates/katana-render-runtime/src/lib.rs", undefined],
-    [
-      "producer missing",
-      "crates/katana-render-runtime/src/renderer/backends/html_interactive/tests/feature_diagnostic.rs",
-      undefined,
-    ],
+    ["producer missing", "scripts/release/html_diagnostic_sources.py", undefined],
   ])("native Cargo registration rejects %s", (_name, path, text) => {
     const actual = nativeHtmlSourceFixture("scripts/html/dynamic-fidelity.ts");
     if (text === undefined) actual.files.delete(path);

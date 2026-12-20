@@ -16,8 +16,8 @@ export function nativeHtmlSourceFixture(caller: string) {
     `${member}/Cargo.toml`,
     `${member}/src/lib.rs`,
     `${member}/examples/html_fidelity_probe.rs`,
-    `${member}/src/renderer/backends/html_interactive/tests/feature_diagnostic.rs`,
-    `${member}/src/renderer/backends/html_interactive/tests/toc_diagnostic.rs`,
+    "scripts/release/html_diagnostic_sources.py",
+    "docs/release/module-proofs.json",
     `${member}/examples/probe/frame.rs`,
   ];
   const files = new Map(paths.map((name) => [name, fs.readFileSync(name, "utf8")]));
@@ -75,6 +75,11 @@ export function contractNativeFixtures(): void {
         createHash("sha256").update(actual.source).digest("hex"),
       );
       expect(actual.records[0]?.expectedProducerSources).toHaveLength(1);
+      if (entrypoint === "src/lib.rs") {
+        expect(actual.records[0]?.expectedProducerSources[0]?.path).toStartWith(
+          "registry/katana-render-html-",
+        );
+      }
       expect(actual.files.has("binary")).toBe(false);
     },
   );
