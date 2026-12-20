@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import call, patch
+
+import repair_cached_v8
 from release_workflow_cases_base import ReleaseWorkflowContractBase
 
 
@@ -61,78 +64,86 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
     def test_ubuntu_repairs_only_a_missing_cached_v8_archive_before_first_cargo_link(
         self,
     ) -> None:
-        repair = self.workflow_step(self.ci, "Repair cached V8 archive on Ubuntu")
-        self.assertIn("if: matrix.os == 'ubuntu-latest'", repair)
-        script = self.workflow_script(self.ci, "Repair cached V8 archive on Ubuntu")
-        self.assertIn("for target_dir in target target/llvm-cov-target; do", script)
-        self.assertIn(
-            'if [ ! -s "$target_dir/debug/gn_out/obj/librusty_v8.a" ]', script
-        )
-        self.assertIn('cargo clean --target-dir "$target_dir" -p katana-js-runtime', script)
-        self.assertNotIn("rm -rf", repair)
-        self.assertLess(
-            self.ci.index("Repair cached V8 archive on Ubuntu"),
-            self.ci.index("Check Rust types"),
-        )
+        call = "run: python3 -B scripts/release/repair_cached_v8.py"
+        for workflow, cache, following, condition in (
+            (self.ci, "Cache Rust build outputs", "Check Rust types", "matrix.os == 'ubuntu-latest'"),
+            (self.ci, "Cache cargo", "Release preflight checks", "startsWith(github.head_ref, 'release/v')"),
+            (self.preflight, "Cache cargo", "Release check", "github.event_name == 'workflow_dispatch'"),
+            (self.release, "Cache Rust build outputs", "Verify published renderer provenance and dependency graph", ""),
+        ):
+            start = workflow.index("- name: " + cache + "\n")
+            end = workflow.index("- name: " + following + "\n", start)
+            section = workflow[start:end]
+            self.assertEqual(section.count(call), 1)
+            name = "Repair cached V8 archive on Ubuntu"
+            repair = self.workflow_step(section, name)
+            self.assertIn(call, repair)
+            if condition:
+                self.assertIn(f"if: {condition}", repair)
+            else:
+                self.assertNotIn("if:", repair)
+            self.assertNotIn("rm -rf", repair)
 
     def test_ubuntu_v8_repair_cleans_only_targets_with_missing_or_empty_archives(
         self,
     ) -> None:
-        script = self.workflow_script(self.ci, "Repair cached V8 archive on Ubuntu")
-        debug_cleanup = ["clean --target-dir target -p katana-js-runtime"]
-        coverage_cleanup = [
-            "clean --target-dir target/llvm-cov-target -p katana-js-runtime"
-        ]
-        cases: tuple[tuple[tuple[str, ...], str | None, list[str]], ...] = (
-            ((), None, []),
-            (("target",), None, debug_cleanup),
-            (("target/llvm-cov-target",), None, coverage_cleanup),
-            ((), "target/llvm-cov-target", coverage_cleanup),
-            ((), "target", debug_cleanup),
-            (("target", "target/llvm-cov-target"), None, debug_cleanup + coverage_cleanup),
-            (("target/llvm-cov-target",), "target", debug_cleanup + coverage_cleanup),
-            (("target",), "target/llvm-cov-target", debug_cleanup + coverage_cleanup),
+        targets = ("target", "target/llvm-cov-target", "target/package/katana-render-runtime-0.4.27/target")
+        valid = ("archive", "binding")
+        missing_archive = (None, "binding")
+        empty_archive = ("", "binding")
+        missing_binding = ("archive", None)
+        empty_binding = ("archive", "")
+        cases = (
+            (valid, valid, valid),
+            (missing_archive, valid, valid),
+            (valid, missing_archive, valid),
+            (valid, empty_archive, valid),
+            (empty_archive, valid, valid),
+            (missing_archive, missing_archive, valid),
+            (empty_archive, missing_archive, valid),
+            (missing_archive, empty_archive, valid),
+            (missing_binding, valid, valid),
+            (valid, empty_binding, valid),
+            (missing_archive, empty_binding, valid),
+            (empty_archive, missing_binding, valid),
+            (valid, valid, missing_binding),
+            (valid, valid, empty_archive),
+            (valid, valid, (None, None)),
         )
-        for missing_targets, empty_target, expected_calls in cases:
-            with self.subTest(missing_targets=missing_targets, empty_target=empty_target):
-                with tempfile.TemporaryDirectory() as directory:
-                    root = Path(directory)
-                    for target_dir in ("target", "target/llvm-cov-target"):
-                        archive = root / target_dir / "debug/gn_out/obj/librusty_v8.a"
-                        if target_dir not in missing_targets:
-                            archive.parent.mkdir(parents=True, exist_ok=True)
-                            archive.write_bytes(
-                                b"" if target_dir == empty_target else b"archive"
-                            )
-
-                    binary_dir = root / "bin"
-                    binary_dir.mkdir()
-                    cargo = binary_dir / "cargo"
-                    cargo.write_text(
-                        '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$CARGO_CALL_LOG"\n',
-                        encoding="utf-8",
+        for states in cases:
+            with self.subTest(states=states), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.4.27"\n')
+                expected_calls: list[list[str]] = []
+                for name, values in zip(targets, states, strict=True):
+                    profile = root / name / "debug"
+                    (profile / ".fingerprint").mkdir(parents=True)
+                    outputs = (
+                        "obj/librusty_v8.a",
+                        "src-binding/src_binding_release_x86_64-unknown-linux-gnu.rs",
                     )
-                    cargo.chmod(0o755)
-                    call_log = root / "cargo-calls.log"
-                    environment = os.environ.copy()
-                    environment["PATH"] = f"{binary_dir}:{environment['PATH']}"
-                    environment["CARGO_CALL_LOG"] = str(call_log)
+                    for path, value in zip(outputs, values, strict=True):
+                        if value is not None:
+                            output = profile / "gn_out" / path
+                            output.parent.mkdir(parents=True, exist_ok=True)
+                            output.write_text(value)
+                    if values != valid:
+                        expected_calls.append(["cargo", "clean", "--target-dir", name, "-p", "katana-js-runtime"])
 
-                    subprocess.run(
-                        ["bash", "-euo", "pipefail", "-c", script],
-                        cwd=root,
-                        env=environment,
-                        check=True,
-                        capture_output=True,
-                        text=True,
-                    )
+                with patch.object(subprocess, "run", autospec=True) as run:
+                    repair_cached_v8.repair(root)
+                self.assertEqual(run.call_args_list, [call(args, cwd=root, check=True) for args in expected_calls])
 
-                    calls = (
-                        call_log.read_text(encoding="utf-8").splitlines()
-                        if call_log.exists()
-                        else []
-                    )
-                    self.assertEqual(calls, expected_calls)
+    def test_cold_v8_cache_needs_no_cleanup_and_clean_errors_are_propagated(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.4.27"\n')
+            script = Path(__file__).with_name("repair_cached_v8.py").resolve()
+            subprocess.run([sys.executable, "-B", str(script)], cwd=root, check=True)
+            (root / "target/debug/.fingerprint").mkdir(parents=True)
+            failure = subprocess.CalledProcessError(1, ["cargo", "clean"])
+            with patch.object(subprocess, "run", side_effect=failure), self.assertRaises(subprocess.CalledProcessError):
+                repair_cached_v8.repair(root)
 
     def test_coverage_identity_environment_is_exported_from_shared_justfile(self) -> None:
         definitions = [

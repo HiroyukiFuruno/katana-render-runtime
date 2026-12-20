@@ -57,6 +57,10 @@ class EvidenceVerificationBase(unittest.TestCase):
 
 class WorkflowContractBase(unittest.TestCase):
     ROOT = MODULE_PATH.parents[2]
+    V8_RESET_CONDITION = (
+        "matrix.os != 'ubuntu-latest' && (matrix.platform != 'mac-arm64' "
+        "|| steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')"
+    )
 
     @staticmethod
     def workflow_step(workflow: str, name: str) -> str:
@@ -78,10 +82,9 @@ class WorkflowContractBase(unittest.TestCase):
         self.assertIn(f"if: {platform_condition}", setup)
         if windows:
             self.assertIn("shell: pwsh", setup)
-        clean = "cargo clean -p katana-js-runtime"
         build = "cargo build -p katana-render-runtime-cli --locked"
         commands = [line.strip() for line in setup.splitlines() if line.strip().startswith("cargo ")]
-        self.assertEqual(commands, [clean, build])
+        self.assertEqual(commands, [build])
 
         type_check = workflow.index("- name: Check Rust types")
         run_tests = workflow.index("- name: Run tests")
@@ -89,3 +92,17 @@ class WorkflowContractBase(unittest.TestCase):
         self.assertLess(type_check, setup_start)
         self.assertLess(setup_start, run_tests)
         self.assertLess(setup_start, smoke_check)
+
+    def assert_v8_reset_precedes_type_check(
+        self, workflow: str, reset_condition: str, rebuild_name: str,
+    ) -> None:
+        reset = self.workflow_step(workflow, "Reset V8 build state on macOS and Windows")
+        self.assertIn(f"if: {reset_condition}", reset)
+        self.assertIn("shell: bash", reset)
+        commands = [line.strip() for line in reset.splitlines() if line.strip().startswith("cargo ")]
+        self.assertEqual(commands, ["cargo clean -p katana-js-runtime"])
+        reset_start = workflow.index("- name: Reset V8 build state on macOS and Windows")
+        type_check = workflow.index("- name: Check Rust types")
+        rebuild = workflow.index(f"- name: {rebuild_name}")
+        self.assertLess(reset_start, type_check)
+        self.assertLess(type_check, rebuild)

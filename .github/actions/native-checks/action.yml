@@ -26,21 +26,22 @@ runs:
         shell: pwsh
         run: just fmt-check
 
-      # 正常なUbuntu Rustキャッシュを使い、V8 archive欠落時だけ所有元のビルドスクリプトを再実行する。
       - name: Repair cached V8 archive on Ubuntu
         if: inputs.os == 'ubuntu-latest'
         shell: bash
-        run: |
-          for target_dir in target target/llvm-cov-target; do
-            if [ ! -s "$target_dir/debug/gn_out/obj/librusty_v8.a" ]; then
-              cargo clean --target-dir "$target_dir" -p katana-js-runtime
-            fi
-          done
+        run: python3 -B scripts/release/repair_cached_v8.py
 
       - name: Initialize fixed capacity reference
         if: inputs.os == 'ubuntu-latest'
         shell: bash
         run: python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
+
+      # ビルド済みの印だけが復元されても、型検査が参照する生成ファイルを先に用意する。
+      - name: Reset V8 build state on macOS and Windows
+        if: inputs.os != 'ubuntu-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: |
+          cargo clean -p katana-js-runtime
 
       - name: Check Rust types
         if: (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
@@ -72,20 +73,17 @@ runs:
         shell: bash
         run: just macos-browser-contract-test
 
-      # rust-cache は target を復元しても rusty_v8 の静的アーカイブを復元しない場合がある。
-      # 各OSでCLIをリンクする前に、V8の取得を担当するクレートを再構築する。
+      # CLIのリンクは静的検査を通過してから実行する。
       - name: Rebuild V8 static archive on macOS arm64
         if: startsWith(inputs.platform, 'mac-') && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
         shell: bash
         run: |
-          cargo clean -p katana-js-runtime
           cargo build -p katana-render-runtime-cli --locked
 
       - name: Rebuild V8 static archive on Windows
         if: inputs.platform == 'win64'
         shell: pwsh
         run: |
-          cargo clean -p katana-js-runtime
           cargo build -p katana-render-runtime-cli --locked
 
       - name: Check runtime bundle sync
