@@ -13,7 +13,7 @@ export function ownedRtkProxyDryRunCallVerified(
   processes: Map<string, ProcessBinding>,
   module: Record<string, unknown>,
 ): boolean {
-  if (context?.name !== "scripts/quality/validation-inventory-issues.ts") return false;
+  if (context?.name !== "scripts/quality/validation-recipe-commands.ts") return false;
   const binding = processMethod(object(node.callee), processes);
   if (binding?.api !== "node" || binding.method !== "spawnSync") return false;
   const args = Array.isArray(node.arguments) ? node.arguments : [];

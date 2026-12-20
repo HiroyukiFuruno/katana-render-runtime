@@ -10,11 +10,19 @@ import { fixture } from "./validation-template-copy";
 
 export const strictUnusedAuditInputPaths: string[] = [...MATHJAX_UNUSED_INPUTS];
 
+const bundleDirectory = "scripts/runtime-bundles";
+const adapterSources = fs
+  .readdirSync(path.join(import.meta.dir, "../runtime-bundles"))
+  .filter((file) => /^runtime-unused-semantic-adapter_test_.*\.ts$/.test(file))
+  .map((file) => `${bundleDirectory}/${file}`);
+
+export const adapterCases = adapterSources.filter((name) => name.endsWith("-cases.ts"));
+
 export const classicGenerationUnitTestPaths = [
   "scripts/runtime-bundles/runtime-unused-classic-capture_test.ts",
   "scripts/runtime-bundles/runtime-unused-classic-binding_test.ts",
   "scripts/runtime-bundles/runtime-classic-generation_test.ts",
-  "scripts/runtime-bundles/runtime-unused-semantic-adapter_test.ts",
+  ...adapterCases,
 ];
 
 export const performanceHistoryTestPath = "scripts/html/performance-history_test.ts";
@@ -33,7 +41,7 @@ export function strictUnusedRegistrationFixture(): string {
       write(root, name, fs.readFileSync(path.join(actualRoot, name), "utf8"));
   }
   for (const name of [
-    ...classicGenerationUnitTestPaths,
+    ...new Set([...classicGenerationUnitTestPaths, ...adapterSources]),
     performanceHistoryTestPath,
     markerCaptureTestPath,
     markerDiagnosticTestPath,

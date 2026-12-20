@@ -1,11 +1,25 @@
 import { expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { inspectStandalonePerformanceRoute } from "./owned-validation-contract";
 import { write } from "./validation-fixture-writer";
 import { codes } from "./validation-inventory-issues";
 import { performanceHarnessFixture, performanceManifest } from "./validation-performance-recipe";
 
+function changedPerformanceManifest(before: string, after: string): string {
+  const root = performanceHarnessFixture();
+  const source = fs.readFileSync(path.join(root, performanceManifest), "utf8");
+  expect(source).toContain(before);
+  write(root, performanceManifest, source.replace(before, after));
+  return root;
+}
+
 export function validationPerformanceCommand(): void {
+  test("standalone performance manifest rejection reaches the repository report", () => {
+    const root = changedPerformanceManifest("publish = false", "publish = true");
+    expect(codes(root)).toContain(`performance-harness-manifest-unverified:${performanceManifest}`);
+  });
+
   test.each([
     ["workspace", "[workspace]", '[workspace]\nmembers = ["nested"]'],
     ["publish", "publish = false", "publish = true"],
@@ -116,10 +130,12 @@ export function validationPerformanceCommand(): void {
     ["overflow checks", "debug = 1", "debug = 1\noverflow-checks = false"],
     ["debug assertions", "debug = 1", "debug = 1\ndebug-assertions = false"],
   ])("standalone performance manifest rejects %s drift", (_name, before, after) => {
-    const root = performanceHarnessFixture();
-    const source = fs.readFileSync(path.join(root, performanceManifest), "utf8");
-    expect(source).toContain(before);
-    write(root, performanceManifest, source.replace(before, after));
-    expect(codes(root)).toContain(`performance-harness-manifest-unverified:${performanceManifest}`);
+    const root = changedPerformanceManifest(before, after);
+    expect(inspectStandalonePerformanceRoute(root).issues).toContainEqual(
+      expect.objectContaining({
+        code: "performance-harness-manifest-unverified",
+        path: performanceManifest,
+      }),
+    );
   });
 }

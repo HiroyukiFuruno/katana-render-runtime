@@ -37,7 +37,14 @@ export function validationMathjaxOptions(): void {
     const cfg = z
       .object({ compilerOptions: z.record(z.string(), z.unknown()), files: z.array(z.string()) })
       .parse(JSON.parse(fs.readFileSync(file, "utf8")));
+    // 空配列はコンパイラ自身が拒否する。有効だが別の宣言だけを読む設定も拒否する。
     cfg.files = [];
+    writeJson(root, MATHJAX_DECL_PROFILE, cfg);
+    expect(() => mathJaxJavaScriptReader(root)(MATHJAX_RUNTIME)).toThrow(
+      expect.objectContaining({ status: 1, stdout: expect.stringContaining("TS18002") }),
+    );
+    write(root, "scripts/quality/unrelated.d.ts", "declare const other: string;\n");
+    cfg.files = ["unrelated.d.ts"];
     writeJson(root, MATHJAX_DECL_PROFILE, cfg);
     expect(mathJaxJavaScriptReader(root)(MATHJAX_RUNTIME)).toBe(false);
   });

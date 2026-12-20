@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { RUNTIME_QUALITY_LEAVES } from "../html/harness-contract-graph";
@@ -105,51 +104,4 @@ export function validationInventoryIssues(): void {
       expectRuntimeAssetRegistrationRejected(mutated);
     });
   }
-
-  test.each([
-    ["empty", ""],
-    ["configured", "rtk"],
-  ] as const)("Just RTK proxy prefixes render correctly when RTK is %s", (_name, rtk) => {
-    const root = path.resolve(import.meta.dir, "../..");
-    const env: NodeJS.ProcessEnv = { ...process.env, RTK: rtk };
-    delete env.CARGO;
-    const expectedPrefix = rtk === "" ? "" : "rtk proxy ";
-
-    const buildArgv = `${expectedPrefix}cargo test --release -p katana-render-runtime --lib --no-run --locked --message-format=json`;
-    for (const recipe of [
-      "html-input-state-fidelity-check",
-      "html-input-state-fidelity-interim-check",
-      "html-input-state-fidelity-release95-check",
-      "html-dynamic-fidelity-check",
-      "html-dynamic-fidelity-interim-check",
-      "html-dynamic-fidelity-release95-check",
-      "html-fidelity-check",
-      "html-fidelity-interim-check",
-      "html-fidelity-release95-check",
-    ]) {
-      const result = spawnSync("just", ["--dry-run", recipe], {
-        cwd: root,
-        encoding: "utf8",
-        env,
-      });
-      expect(result.status).toBe(0);
-      const output = `${result.stdout}\n${result.stderr}`;
-      const buildCommands = [
-        ...output.matchAll(
-          /(?:^|;\s*)((?:rtk proxy )?cargo test --release -p katana-render-runtime --lib --no-run[^;>\n]*)(?=\s*>)/gu,
-        ),
-      ].map((match) => match[1]?.trim());
-      expect(buildCommands).toEqual([buildArgv]);
-    }
-
-    const capacityResult = spawnSync("just", ["--dry-run", "build-capacity-check"], {
-      cwd: root,
-      encoding: "utf8",
-      env,
-    });
-    expect(capacityResult.status).toBe(0);
-    const capacityOutput = `${capacityResult.stdout}\n${capacityResult.stderr}`;
-    const capacityCommand = `${expectedPrefix}python3 -m unittest discover -s scripts/build -p 'cargo_capacity_guard*test.py' -v`;
-    expect(capacityOutput.split(capacityCommand)).toHaveLength(2);
-  });
 }

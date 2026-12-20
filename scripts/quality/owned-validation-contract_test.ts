@@ -36,6 +36,7 @@ import { validationPerformancePackages } from "./validation-performance-packages
 import { validationPerformanceRecipe } from "./validation-performance-recipe";
 import { validationPerformanceWorkspace } from "./validation-performance-workspace";
 import { validationPythonConfiguration } from "./validation-python-configuration";
+import { validationRecipeCommands } from "./validation-recipe-commands";
 import { registeredTestCases } from "./validation-registered-cases";
 import { validationRegistrationRoutes } from "./validation-registration-routes";
 import { validationRunnerInputs } from "./validation-runner-inputs";
@@ -59,6 +60,7 @@ setDefaultTimeout(REPOSITORY_GRAPH_TEST_TIMEOUT_MS);
 validationFixtureHooks();
 validationWidthOrder();
 validationInventoryIssues();
+validationRecipeCommands();
 validationRegistrationRoutes();
 validationCargoGuards();
 validationAssetOrder();

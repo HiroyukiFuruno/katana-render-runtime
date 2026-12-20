@@ -73,7 +73,7 @@ export function contractArtifactRegistry(): void {
   });
 
   test("resolves only the owned literal RTK dry-run recipe inventory", () => {
-    const name = "scripts/quality/validation-inventory-issues.ts";
+    const name = "scripts/quality/validation-recipe-commands.ts";
     const read = (file: string) =>
       fs.readFileSync(path.join(import.meta.dir, "../..", file), "utf8");
     const source = read(name);
@@ -101,6 +101,10 @@ export function contractArtifactRegistry(): void {
       [
         "interim recipe missing",
         (value: string) => value.replace('    "html-dynamic-fidelity-interim-check",\n', ""),
+      ],
+      [
+        "owner recipe missing",
+        (value: string) => value.replace('"html-fidelity-release95-check-owned",', ""),
       ],
       [
         "loop binding",

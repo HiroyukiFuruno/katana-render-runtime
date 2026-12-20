@@ -6,6 +6,7 @@ import {
 import { recipes } from "./validation-recipe-headers";
 import { actualRecipeBody } from "./validation-recipe-source";
 import {
+  adapterCases,
   classicGenerationUnitTestPaths,
   markerCaptureTestPath,
   markerDiagnosticTestPath,
@@ -95,6 +96,7 @@ export function validationClassicRegistration(): void {
 
   test("runtime asset consumer registers evidence, performance history, and marker tests in local and CI", () => {
     const root = strictUnusedRegistrationFixture();
+    expect(adapterCases).toHaveLength(11);
     const report = inspectOwnedValidationContract(root);
     const issueCodes = report.issues.map((issue) => `${issue.code}:${issue.path}`);
     for (const name of [
