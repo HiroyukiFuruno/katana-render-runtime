@@ -20,3 +20,16 @@ export const NATIVE_WIDTH_CONSUMER_PINS = {
   [`${directory}js_runtime_native_width_bbox_trace.js`]:
     "e2aae9c8755431d6a5a0c92c7816b273fc204fb4f8f845cf1eae57574b929d4b",
 } as const;
+
+// 公開版の入力位置3件とBridgeの呼び出し1件。分離前の変異回帰の固定値は変更しない。
+export const PUBLISHED_WIDTH_CONSUMER_PINS: Readonly<Record<string, string>> = {
+  ...NATIVE_WIDTH_CONSUMER_PINS,
+  [`${directory}js_runtime_native_width_helpers.rs`]:
+    "51cb8a5fcaec10c842b4d7d0615e67d07084424059dc7ccf3aad55a9453a488e",
+  [`${directory}js_runtime_native_width_tests.rs`]:
+    "31afbb992c206610abf78092da3ed6ba26290b230e8f9f3fe76e2c50ebd159fd",
+  [`${directory}js_runtime_native_width_c4_description_tests.rs`]:
+    "2736c9e7cc8d4d846eb51975d17c173a80a316da33040333d3bd9d1e8c2f7163",
+  [`${directory}js_runtime_native_width_ishikawa_tests.rs`]:
+    "697e7a373f856c42d622d77d9585acd74c351b9c40dc6206e05ddfe861b04676",
+};

@@ -28,6 +28,13 @@ const JUST_SOURCES = [
 ] as const;
 
 export const NATIVE_WIDTH_HASH_INPUTS = Object.freeze([
+  "scripts/runtime-bundles/published-mermaid.ts",
+  "scripts/runtime-bundles/native-width-consumer-contract.ts",
+  "scripts/runtime-bundles/pre-split-rust.ts",
+  "scripts/release/module_mermaid_sources.py",
+  "scripts/release/module_registry_sources.py",
+  "scripts/release/pre_split_rust_inputs.py",
+  "crates/kdr-linter/tests/support/pre_split_fixture.rs",
   MATHJAX_UNUSED_AUDIT_SOURCE,
   "scripts/runtime-bundles/runtime-unused-check_test.ts",
   "scripts/runtime-bundles/runtime-unused-contexts.ts",

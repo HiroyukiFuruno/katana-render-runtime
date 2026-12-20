@@ -60,6 +60,10 @@ export function validationNativeCommands(): void {
   });
 
   test.each([
+    "./scripts/runtime-bundles/bundle-utility-types_test.ts",
+    "./scripts/runtime-bundles/bundle-utility-vm_test.ts",
+    "./scripts/runtime-bundles/bundle-mathjax-contract_test.ts",
+    "./scripts/runtime-bundles/bundle-mathjax-errors_test.ts",
     "./scripts/runtime-assets/update-drawio_test.ts",
     "./scripts/runtime-assets/published-asset_test.ts",
     "./scripts/mermaid/native-source-manifest_test.ts",

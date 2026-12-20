@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import fs from "node:fs";
-import path from "node:path";
+import { preSplitRust } from "./pre-split-rust";
 import {
   NATIVE_WIDTH_HASH_INPUT_PATHS,
   parseNativeWidthHashFactsOutput,
@@ -8,13 +7,11 @@ import {
 } from "./runtime-unused-native-width-hash";
 import { physicalUnusedSource } from "./runtime-unused-origin";
 
-const repositoryRoot = path.resolve(import.meta.dir, "../..");
-
 function actualSources() {
   return new Map(
     NATIVE_WIDTH_HASH_INPUT_PATHS.map((sourcePath) => [
       sourcePath,
-      physicalUnusedSource(fs.readFileSync(path.join(repositoryRoot, sourcePath))),
+      physicalUnusedSource(Buffer.from(preSplitRust(sourcePath), "utf8")),
     ]),
   );
 }

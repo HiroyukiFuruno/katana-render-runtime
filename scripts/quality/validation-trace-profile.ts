@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { NATIVE_WIDTH_CONSUMER_PINS } from "../runtime-bundles/native-width-consumer-contract";
+import { preSplitRust } from "../runtime-bundles/pre-split-rust";
 import { inspectOwnedValidationContract } from "./owned-validation-contract";
 import { fixtures } from "./validation-fixture-state";
 import { write, writeJson } from "./validation-fixture-writer";
@@ -39,7 +40,13 @@ export function nativeWidthTraceFixture(): string {
     nativeWidthProfilePath,
     "scripts/quality/tsconfig-owned-native-pure-utilities.json",
   ])
-    write(root, name, fs.readFileSync(path.join(actual, name), "utf8"));
+    write(
+      root,
+      name,
+      name.startsWith(`${nativeWidthTraceDirectory}/`) && name.endsWith(".rs")
+        ? preSplitRust(name)
+        : fs.readFileSync(path.join(actual, name), "utf8"),
+    );
   const pkg = z
     .looseObject({ scripts: z.record(z.string(), z.string()) })
     .parse(JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")));

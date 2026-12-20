@@ -1,4 +1,11 @@
-import { NATIVE_WIDTH_CONSUMER_PINS } from "../runtime-bundles/native-width-consumer-contract";
+import {
+  NATIVE_WIDTH_CONSUMER_PINS,
+  PUBLISHED_WIDTH_CONSUMER_PINS,
+} from "../runtime-bundles/native-width-consumer-contract";
+import {
+  isPublishedMermaidInput,
+  publishedMermaidInputs,
+} from "../runtime-bundles/published-mermaid";
 import { add, type ContractContext, type TypeScope } from "./owned-context";
 import {
   NATIVE_WIDTH_BBOX_TRACE,
@@ -28,19 +35,31 @@ export function nativeWidthTraceBinding(
   );
   const selected = types.find((scope) => scope.name === NATIVE_WIDTH_TYPE_PROFILE);
   const active = present || consumers.some(([name]) => context.visible.has(name)) || !!selected;
+  let published: ReturnType<typeof publishedMermaidInputs> | undefined;
   const consumerSources = active
-    ? consumers.map(([name]) => ({
-        path: name,
-        sha256: context.visible.has(name) ? sha(context.read(name)) : null,
-      }))
+    ? consumers.map(([name]) => {
+        if (isPublishedMermaidInput(context.root, name)) {
+          published ??= publishedMermaidInputs();
+          return { path: name, sha256: published(name).sha256 };
+        }
+        return { path: name, sha256: context.visible.has(name) ? sha(context.read(name)) : null };
+      })
     : [];
   const consumerVerified =
     active &&
-    consumers.every(
-      ([name, expected]) =>
+    consumers.every(([name, expected]) => {
+      if (isPublishedMermaidInput(context.root, name)) {
+        const ownerHash = PUBLISHED_WIDTH_CONSUMER_PINS[name];
+        return (
+          !!ownerHash &&
+          consumerSources.some((row) => row.path === name && row.sha256 === ownerHash)
+        );
+      }
+      return (
         context.tracked.has(name) &&
-        consumerSources.some((row) => row.path === name && row.sha256 === expected),
-    );
+        consumerSources.some((row) => row.path === name && row.sha256 === expected)
+      );
+    });
   const typeProfileVerified = nativeWidthTypeProfile(selected);
   if (active) {
     if (!present) add(context, "native-test-trace-missing", NATIVE_WIDTH_TRACE);

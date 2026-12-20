@@ -6,6 +6,10 @@ import {
   sourceCode,
 } from "../html/harness-contract-graph";
 import {
+  isPublishedMermaidInput,
+  publishedMermaidInputs,
+} from "../runtime-bundles/published-mermaid";
+import {
   reviewedSplitRuntimeAssetTestCommands,
   runtimeAssetTestCommands,
 } from "./owned-asset-commands";
@@ -59,7 +63,13 @@ export function nativeWidthHashProcessRouteVerified(context: ContractContext): b
 
 export function nativeWidthHashInputDigest(context: ContractContext): string {
   const inputRecords: string[] = [];
+  let owner: ReturnType<typeof publishedMermaidInputs> | undefined;
   for (const name of NATIVE_WIDTH_HASH_INPUTS) {
+    if (isPublishedMermaidInput(context.root, name)) {
+      owner ??= publishedMermaidInputs();
+      inputRecords.push(`${name}\0${owner(name).sha256}\n`);
+      continue;
+    }
     if (!context.visible.has(name)) {
       add(context, "native-width-hash-input-missing", name);
       inputRecords.push(`${name}\0missing\n`);

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AnyNode, CallExpression, TemplateLiteral } from "acorn";
 import { parse as parseLoose } from "acorn-loose";
 import { full } from "acorn-walk";
+import { readMermaidEntrypoint } from "./published-mermaid";
 import type { RuntimeBundlePaths } from "./runtime-bundle-paths";
 import type { GeneratedBundle } from "./runtime-bundle-types";
 import { runtimeEntryName } from "./runtime-entry-names";
@@ -179,12 +180,7 @@ export class RuntimeBundleChecks {
   }
 
   private checkRustEntrypointUsage(): void {
-    const renderScript = fs.readFileSync(
-      this.paths.resolve(
-        "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime_scripts.rs",
-      ),
-      "utf8",
-    );
+    const renderScript = readMermaidEntrypoint(this.paths.resolve("."));
     if (renderScript.includes("katanaInstallMermaidZenumlRuntimeAdapter()")) {
       throw new Error("Mermaid render script must not call the ZenUML adapter installer directly");
     }

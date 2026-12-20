@@ -10,7 +10,26 @@ import {
 } from "./owned-asset-tokens";
 import { unitCommand } from "./owned-unit-commands";
 
-export function removeReviewedRuntimeAssetTests(lines: string[]): string[] | undefined {
+const bundleSuite = [
+  "./scripts/runtime-bundles/runtime-bundle-checks_test.ts",
+  "./scripts/runtime-bundles/bundle-utility-types_test.ts",
+  "./scripts/runtime-bundles/bundle-utility-vm_test.ts",
+  "./scripts/runtime-bundles/bundle-mathjax-contract_test.ts",
+  "./scripts/runtime-bundles/bundle-mathjax-errors_test.ts",
+];
+
+function restoreBundleSuite(commands: string[]) {
+  const suite = bundleSuite.join(" ");
+  const matches = commands.filter((line) => line.endsWith(suite));
+  if (matches.length !== 1) return undefined;
+  return commands.map((line) =>
+    line.endsWith(suite) ? line.slice(0, -suite.length) + bundleSuite[0] : line,
+  );
+}
+
+export function removeReviewedRuntimeAssetTests(commands: string[]): string[] | undefined {
+  const lines = restoreBundleSuite(commands);
+  if (!lines) return undefined;
   const withoutDownload = removeReviewedTestToken(
     lines,
     "./scripts/runtime-assets/update-drawio_test.ts",
