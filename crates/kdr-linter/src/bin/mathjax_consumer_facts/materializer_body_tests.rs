@@ -1,5 +1,4 @@
 use super::super::{default_route, materializer, materializer_body, source};
-use std::path::Path;
 
 const EXISTING_GUARD_INDEX: usize = 0;
 const PARENT_BINDING_INDEX: usize = 1;
@@ -87,12 +86,9 @@ fn rejects_statement_and_expression_shape_variants_from_real_source()
 }
 
 fn actual_materialize_block() -> Result<syn::Block, Box<dyn std::error::Error>> {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("workspace root")?;
+    let workspace = crate::test_support::repository_root()?;
     let parsed =
-        source::source(workspace, source::RUST_INPUTS[0]).map_err(std::io::Error::other)?;
+        source::source(&workspace, source::RUST_INPUTS[0]).map_err(std::io::Error::other)?;
     let method = source::method(
         &parsed.ast,
         "MathJaxGeneratedRuntimeAsset",

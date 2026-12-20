@@ -7,6 +7,9 @@ pre-commit:
   parallel: false
   piped: true
   commands:
+    implementation-lines:
+      priority: 0
+      run: python3 -B node_modules/katana-render-validation/scripts/source-quality/file_length.py --root . --mode staged
     fmt-check:
       priority: 1
       glob: "{*.rs,*.toml,Cargo.lock,**/Cargo.lock,Justfile,**/Justfile}"

@@ -25,6 +25,7 @@
         "acorn-loose": "^8.5.2",
         "acorn-walk": "^8.3.5",
         "css-tree": "3.2.1",
+        "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#aa849302d0bb5735e494a2183d073bb0a64fad4b",
         "magic-string": "1.4.5",
         "p-map": "7.1.2",
         "parse5": "8.1.1",
@@ -294,6 +295,8 @@
     "is-module": ["is-module@1.0.0", "", {}, "sha512-51ypPSPCoTEIN9dy5Oy+h4pShgJmPCygKfyRCISBI+JoWT/2oJvK8QPxmwv7b/p239jXrm9M1mlQbyKJ5A152g=="],
 
     "is-reference": ["is-reference@1.2.1", "", { "dependencies": { "@types/estree": "*" } }, "sha512-U82MsXXiFIrjCK4otLT+o2NA2Cd2g5MLoOVXUZjIOhLurrRxpEXzI8O0KZHr3IjLvlAH1kTPYSuqer5T9ZVBKQ=="],
+
+    "katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#aa84930", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-aa84930", "sha512-1bJ64IG3eszFJ6DgtN8LrrKj84IfgF2zpHnsfurF2t73Mto5vgjtDEaXHQjSJWEIaS9XfcAnl5SDZN8AuPMGnw=="],
 
     "lru-cache": ["lru-cache@11.5.4", "", {}, "sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw=="],
 
