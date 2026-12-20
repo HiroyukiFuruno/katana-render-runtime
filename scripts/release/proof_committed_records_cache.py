@@ -1,0 +1,13 @@
+from __future__ import annotations
+
+from proof_committed_records_cache_blob_fact_cache_evicts import CommittedRecordsCacheTestBlobFactCacheEvictsCases
+from proof_committed_records_cache_query_lifetime_unknown_and import CommittedRecordsCacheTestQueryLifetimeUnknownAndCases
+from proof_committed_records_cache_real_git_reuses_blob import CommittedRecordsCacheTestRealGitReusesBlobCases
+
+
+class CommittedRecordsCacheTest(
+    CommittedRecordsCacheTestRealGitReusesBlobCases,
+    CommittedRecordsCacheTestBlobFactCacheEvictsCases,
+    CommittedRecordsCacheTestQueryLifetimeUnknownAndCases,
+):
+    pass

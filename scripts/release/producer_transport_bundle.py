@@ -1,0 +1,13 @@
+from __future__ import annotations
+
+from producer_transport_bundle_formal_receipt_is_exclusive import TransportBundleUnitTestsFormalReceiptIsExclusiveCases
+from producer_transport_bundle_staged_transport_publishes_only import TransportBundleUnitTestsStagedTransportPublishesOnlyCases
+from producer_transport_bundle_transport_copies_readonly_system import TransportBundleUnitTestsTransportCopiesReadonlySystemCases
+
+
+class TransportBundleUnitTests(
+    TransportBundleUnitTestsStagedTransportPublishesOnlyCases,
+    TransportBundleUnitTestsFormalReceiptIsExclusiveCases,
+    TransportBundleUnitTestsTransportCopiesReadonlySystemCases,
+):
+    pass

@@ -26,7 +26,7 @@ from html_performance_harness_dependency_closure import (
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS_MANIFEST = Path("scripts/html/performance-harness/Cargo.toml")
 ROOT_MANIFEST = Path("Cargo.toml")
-GATE = Path("scripts/release/verify_html_performance_evidence.py")
+GATE = Path("scripts/release/html_evidence_policy.py")
 LOCK_PIN = re.compile(r'(?m)^(LOCK_SHA\s*=\s*)"([0-9a-f]{64})"$')
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # Python 3.9 でも型 aliasの評価時にPEP 604の演算を実行しない。

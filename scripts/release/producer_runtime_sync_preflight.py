@@ -1,0 +1,11 @@
+from __future__ import annotations
+
+from producer_runtime_sync_preflight_lifecycle_failures_stop_before import RuntimeSyncPreflightTestLifecycleFailuresStopBeforeCases
+from producer_runtime_sync_preflight_public_producer_rejects_unaccepted import RuntimeSyncPreflightTestPublicProducerRejectsUnacceptedCases
+
+
+class RuntimeSyncPreflightTest(
+    RuntimeSyncPreflightTestPublicProducerRejectsUnacceptedCases,
+    RuntimeSyncPreflightTestLifecycleFailuresStopBeforeCases,
+):
+    pass
