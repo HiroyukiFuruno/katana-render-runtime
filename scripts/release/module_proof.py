@@ -14,6 +14,8 @@ import urllib.request
 from pathlib import Path
 from typing import cast
 
+from module_package_contract import verify_archive
+
 ROOT = Path(__file__).parents[2]
 MANIFEST = ROOT / "docs/release/module-proofs.json"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
@@ -73,6 +75,7 @@ def crate_proof(name: str, version: str) -> dict[str, object]:
         raise ValueError(f"crate archive checksum mismatch: {name}")
     vcs_sha: object = None
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+        verify_archive(ROOT, name, version, tar)
         member = next((item for item in tar.getmembers() if item.name == f"{name}-{version}/.cargo_vcs_info.json"), None)
         if member is not None:
             stream = tar.extractfile(member)

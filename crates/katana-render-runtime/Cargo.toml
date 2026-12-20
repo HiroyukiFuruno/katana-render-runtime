@@ -12,6 +12,7 @@ build = false
 include = [
     "Cargo.toml",
     "src/lib.rs",
+    "assets/test-fixtures/font-probes/**",
     "vendor/drawio/32.8.0/drawio.min.js.sha256",
     "vendor/drawio/32.8.0/LICENSE",
     "src/markdown/mod.rs",
