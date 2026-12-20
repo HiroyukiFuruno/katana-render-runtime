@@ -1,0 +1,11 @@
+from __future__ import annotations
+
+from proof_build_artifact_argv_build_reader_reuses_policy import BuildArtifactArgvTestBuildReaderReusesPolicyCases
+from proof_build_artifact_argv_guard_python_binds_producer import BuildArtifactArgvTestGuardPythonBindsProducerCases
+
+
+class BuildArtifactArgvTest(
+    BuildArtifactArgvTestGuardPythonBindsProducerCases,
+    BuildArtifactArgvTestBuildReaderReusesPolicyCases,
+):
+    pass

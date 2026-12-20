@@ -88,6 +88,14 @@ jobs:
         with:
           shared-key: release-ubuntu-stable-publish
 
+      - name: Repair cached V8 archive on Ubuntu
+        run: python3 -B scripts/release/repair_cached_v8.py
+
+      - name: Verify published renderer provenance and dependency graph
+        uses: ./.github/actions/release-modules
+        with:
+          source: .
+
       - name: Create release tag
         env:
           TAG: ${{ needs.release-context.outputs.version }}
@@ -134,3 +142,11 @@ jobs:
             --release-branch "${RELEASE_BRANCH}" \
             --remote origin \
             --default-branch master
+
+  verify-installation:
+    needs: [release-context, release]
+    if: github.event_name == 'pull_request' || inputs.publish_crates == true
+    permissions: {}
+    uses: ./.github/workflows/published-install.yml
+    with:
+      tag: ${{ needs.release-context.outputs.version }}

@@ -1,9 +1,5 @@
-use super::api::{DiagramKind, RenderError, Renderer};
-use super::backends::{DrawioRenderer, MathJaxRenderer, MermaidRenderer, PlantUmlRenderer};
-use crate::markdown::{
-    drawio_renderer::DrawioRendererOps, mathjax_renderer::MathJaxRendererOps,
-    mermaid_renderer::MermaidBinaryOps, plantuml_renderer::PlantUmlRendererOps,
-};
+use katana_render_contract::{DiagramKind, RenderError, Renderer};
+use katana_render_plantuml::PlantUmlRenderer;
 use std::path::PathBuf;
 
 type RendererWithPath = (PathBuf, Box<dyn Renderer>);
@@ -16,80 +12,25 @@ impl RuntimePathResolver {
         runtime_path: Option<PathBuf>,
         plantuml_cache_dir: Option<PathBuf>,
     ) -> Result<RendererWithPath, RenderError> {
-        let env_name = Self::runtime_env_name(kind);
-        let env_value = if runtime_path.is_none() {
-            env_name.and_then(std::env::var_os)
-        } else {
-            None
+        let resolve = match kind {
+            DiagramKind::Mermaid => katana_render_mermaid::RuntimePathResolver::resolve_renderer,
+            DiagramKind::Drawio => katana_render_drawio::RuntimePathResolver::resolve_renderer,
+            DiagramKind::MathJax => katana_render_mathjax::RuntimePathResolver::resolve_renderer,
+            DiagramKind::PlantUml => return Self::plantuml(runtime_path, plantuml_cache_dir),
         };
-        let bundled = runtime_path.is_none() && env_name.is_some() && env_value.is_none();
-        let path = match runtime_path {
-            Some(path) => path,
-            None => Self::resolve_selected_path(kind, env_value, plantuml_cache_dir)?,
-        };
-        let renderer = Self::make_renderer(kind, &path, bundled);
-        Ok((path, renderer))
+        resolve(kind, runtime_path, plantuml_cache_dir)
     }
 
-    fn runtime_env_name(kind: DiagramKind) -> Option<&'static str> {
-        match kind {
-            DiagramKind::Mermaid => Some("MERMAID_JS"),
-            DiagramKind::Drawio => Some("DRAWIO_JS"),
-            DiagramKind::MathJax => Some("MATHJAX_JS"),
-            DiagramKind::PlantUml => None,
-        }
-    }
-
-    fn resolve_selected_path(
-        kind: DiagramKind,
-        env_value: Option<std::ffi::OsString>,
-        plantuml_cache_dir: Option<PathBuf>,
-    ) -> Result<PathBuf, RenderError> {
-        match kind {
-            DiagramKind::Mermaid => MermaidBinaryOps::resolve_mermaid_js_with_env(
-                env_value,
-                MermaidBinaryOps::default_install_path(),
-            ),
-            DiagramKind::Drawio => DrawioRendererOps::resolve_drawio_js_with_env(
-                env_value,
-                DrawioRendererOps::default_install_path(),
-            ),
-            DiagramKind::MathJax => MathJaxRendererOps::resolve_mathjax_js_with_env(
-                env_value,
-                MathJaxRendererOps::default_install_path(),
-            ),
-            DiagramKind::PlantUml => Ok(plantuml_cache_dir
-                .map_or_else(PlantUmlRendererOps::default_jar_path, |path| {
-                    PlantUmlRendererOps::default_jar_path_for_cache_dir(&path)
-                })),
-        }
-        .map_err(RenderError::RuntimeResolution)
-    }
-
-    fn make_renderer(
-        kind: DiagramKind,
-        path: &std::path::Path,
-        bundled: bool,
-    ) -> Box<dyn Renderer> {
-        let path = path.to_path_buf();
-        match kind {
-            DiagramKind::Mermaid => Box::new(if bundled {
-                MermaidRenderer::with_bundled_runtime_path(path)
-            } else {
-                MermaidRenderer::with_runtime_path(path)
-            }),
-            DiagramKind::Drawio => Box::new(if bundled {
-                DrawioRenderer::with_bundled_runtime_path(path)
-            } else {
-                DrawioRenderer::with_runtime_path(path)
-            }),
-            DiagramKind::MathJax => Box::new(if bundled {
-                MathJaxRenderer::with_bundled_runtime_path(path)
-            } else {
-                MathJaxRenderer::with_runtime_path(path)
-            }),
-            DiagramKind::PlantUml => Box::new(PlantUmlRenderer::with_runtime_path(path)),
-        }
+    fn plantuml(
+        runtime_path: Option<PathBuf>,
+        cache: Option<PathBuf>,
+    ) -> Result<RendererWithPath, RenderError> {
+        let path =
+            Self::resolve_with_plantuml_cache_dir(DiagramKind::PlantUml, runtime_path, cache)?;
+        Ok((
+            path.clone(),
+            Box::new(PlantUmlRenderer::with_runtime_path(path)),
+        ))
     }
 
     pub fn resolve(
@@ -108,15 +49,17 @@ impl RuntimePathResolver {
             return Ok(path);
         }
         match kind {
-            DiagramKind::Mermaid => MermaidBinaryOps::resolve_mermaid_js(),
-            DiagramKind::Drawio => DrawioRendererOps::resolve_drawio_js(),
-            DiagramKind::MathJax => MathJaxRendererOps::resolve_mathjax_js(),
-            DiagramKind::PlantUml => Ok(plantuml_cache_dir
-                .map_or_else(PlantUmlRendererOps::default_jar_path, |path| {
-                    PlantUmlRendererOps::default_jar_path_for_cache_dir(&path)
-                })),
+            DiagramKind::Mermaid => katana_render_mermaid::RuntimePathResolver::resolve(kind, None),
+            DiagramKind::Drawio => katana_render_drawio::RuntimePathResolver::resolve(kind, None),
+            DiagramKind::MathJax => katana_render_mathjax::RuntimePathResolver::resolve(kind, None),
+            DiagramKind::PlantUml => {
+                katana_render_plantuml::RuntimePathResolver::resolve_with_plantuml_cache_dir(
+                    kind,
+                    None,
+                    plantuml_cache_dir,
+                )
+            }
         }
-        .map_err(RenderError::RuntimeResolution)
     }
 }
 

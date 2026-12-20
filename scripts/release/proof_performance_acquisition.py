@@ -1,0 +1,13 @@
+from __future__ import annotations
+
+from proof_performance_acquisition_duplicate_zip_path_is import PerformanceAcquisitionTestDuplicateZipPathIsCases
+from proof_performance_acquisition_producer_acquisition_rejects_new import PerformanceAcquisitionTestProducerAcquisitionRejectsNewCases
+from proof_performance_acquisition_remote_formal_entry_requires import PerformanceAcquisitionTestRemoteFormalEntryRequiresCases
+
+
+class PerformanceAcquisitionTest(
+    PerformanceAcquisitionTestRemoteFormalEntryRequiresCases,
+    PerformanceAcquisitionTestProducerAcquisitionRejectsNewCases,
+    PerformanceAcquisitionTestDuplicateZipPathIsCases,
+):
+    pass

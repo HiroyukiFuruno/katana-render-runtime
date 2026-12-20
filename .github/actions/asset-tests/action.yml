@@ -1,0 +1,15 @@
+name: KRR asset tests
+description: Run asset tests for katana-render-runtime
+runs:
+  using: composite
+  steps:
+      - name: Run runtime asset script tests
+        env:
+          MOON_CONCURRENCY: "2"
+        shell: bash
+        run: |
+          asset_python="$RUNNER_TEMP/krr-asset-python"
+          uv venv --python 3.13 "$asset_python"
+          uv pip sync --python "$asset_python/bin/python3" --require-hashes scripts/release/html-performance-requirements.lock
+          export PATH="$asset_python/bin:$PATH"
+          just runtime-asset-script-test

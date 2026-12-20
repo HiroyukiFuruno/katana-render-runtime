@@ -1,0 +1,12 @@
+name: KRR linux contracts
+description: Run linux contracts for katana-render-runtime
+runs:
+  using: composite
+  steps:
+      - name: Run automation contract tests
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          source scripts/release/check-linux-contracts.sh
+          just check-contracts

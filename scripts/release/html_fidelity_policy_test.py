@@ -38,6 +38,19 @@ class HtmlPolicyTests(unittest.TestCase):
                 value = POLICY.select_html_policy("0.4.26", ref)
                 self.assertEqual((value["phase"], value["threshold"], value["authorization"]), ("final", 99, None))
 
+    def test_issue149_applies_only_to_the_integration_release_pull_request(self) -> None:
+        for ref in ("release/v0.4.27", "refs/heads/release/v0.4.27"):
+            with self.subTest(ref=ref):
+                value = POLICY.select_html_policy("0.4.27", ref)
+                self.assertEqual((value["phase"], value["threshold"]), ("release95", 95))
+                self.assertEqual(value["authorization"], "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/149")
+                with self.assertRaisesRegex(ValueError, "version differ"):
+                    POLICY.select_html_policy("0.4.26", ref)
+        for version, ref in (("0.4.27", "master"), ("0.4.27", "refs/tags/v0.4.27"), ("0.4.28", "release/v0.4.28")):
+            with self.subTest(version=version, ref=ref):
+                value = POLICY.select_html_policy(version, ref)
+                self.assertEqual((value["phase"], value["threshold"], value["authorization"]), ("final", 99, None))
+
     def test_historical_interim90_selection_is_preserved_for_the_published_release(self) -> None:
         for ref in ("release/v0.4.24", "refs/heads/release/v0.4.24", "master", "refs/heads/master", "refs/tags/v0.4.24"):
             value = POLICY.select_html_policy("0.4.24", ref)
@@ -104,6 +117,11 @@ class HtmlPolicyTests(unittest.TestCase):
                 target.write_text(json.dumps(mutated))
                 with self.assertRaisesRegex(ValueError, "unauthorized"):
                     POLICY.select_html_policy("9.8.7", "release/html-fidelity-106", root)
+
+    def test_source_covers_every_imported_recipe_file(self) -> None:
+        lines = (POLICY.ROOT / "Justfile").read_text().splitlines()
+        imports = {Path(line.split("'")[1]) for line in lines if line.startswith("import ")}
+        self.assertEqual(imports, {p for p in POLICY.SOURCE_PATHS if p.suffix == ".just"})
 
     def test_source_digest_changes_when_current_contract_changes(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

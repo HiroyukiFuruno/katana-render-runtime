@@ -1,0 +1,11 @@
+from __future__ import annotations
+
+from producer_native_cli_owner_hook_tests_live_child_raw_stdout import NativeCliOwnerHookTestsLiveChildRawStdoutCases
+from producer_native_cli_owner_hook_tests_worker_native_fd_projection import NativeCliOwnerHookTestsWorkerNativeFdProjectionCases
+
+
+class NativeCliOwnerHookTests(
+    NativeCliOwnerHookTestsWorkerNativeFdProjectionCases,
+    NativeCliOwnerHookTestsLiveChildRawStdoutCases,
+):
+    pass

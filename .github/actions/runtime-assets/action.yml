@@ -1,0 +1,81 @@
+name: KRR runtime assets
+description: Run runtime assets for katana-render-runtime
+inputs:
+  os:
+    description: Hosted runner label
+    required: true
+  platform:
+    description: KRR platform identifier
+    required: true
+  outcome:
+    description: Local macOS proof verification outcome
+    required: true
+  reuse:
+    description: Local macOS proof reuse decision
+    required: true
+runs:
+  using: composite
+  steps:
+      - name: Run PlantUML smoke check
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: |
+          cargo run -p katana-render-runtime-cli -- plantuml render --input tests/fixtures/plantuml/representative/01-sequence.puml --output "$RUNNER_TEMP/plantuml-sequence.svg"
+          grep -q '<svg' "$RUNNER_TEMP/plantuml-sequence.svg"
+
+      - name: Run PlantUML smoke check on Windows
+        if: inputs.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP "plantuml-sequence.svg"
+          cargo run -p katana-render-runtime-cli -- plantuml render --input tests/fixtures/plantuml/representative/01-sequence.puml --output $output
+          if (-not (Select-String -Path $output -Pattern "<svg" -Quiet)) {
+            throw "PlantUML smoke output did not contain SVG"
+          }
+
+      - name: Check TypeScript formatting and lint
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just biome
+
+      - name: Check TypeScript types
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just typecheck
+
+      - name: Check runtime asset checksums
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just runtime-asset-check
+
+      - name: Check packaged runtime bundles
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: just runtime-bundle-package-check
+
+      - name: Check packaged PlantUML runtime manifest
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: just plantuml-runtime-package-check
+
+      - name: Install Google Chrome for independent HTML reference
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: bunx playwright install --with-deps chrome chromium
+
+      - name: Install pinned ImageMagick for HTML comparison
+        if: inputs.os == 'ubuntu-latest'
+        env:
+          IMAGEMAGICK_DIR: ${{ runner.temp }}/imagemagick
+        shell: bash
+        run: |
+          mkdir -p "$IMAGEMAGICK_DIR"
+          cd "$IMAGEMAGICK_DIR"
+          curl --fail --location --retry 3 --output imagemagick.AppImage https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-33/ImageMagick-7.1.2-33-gcc-x86_64.AppImage
+          printf '%s  %s\n' af598b07ab4dd8b8123623602dc9fc69d5e32185a36fd3739795a0deb02c1fb7 imagemagick.AppImage | sha256sum --check
+          chmod +x imagemagick.AppImage
+          ./imagemagick.AppImage --appimage-extract > /dev/null
+          mkdir -p bin
+          ln -s ../squashfs-root/AppRun bin/magick
+          echo "$IMAGEMAGICK_DIR/bin" >> "$GITHUB_PATH"
+          bin/magick -version

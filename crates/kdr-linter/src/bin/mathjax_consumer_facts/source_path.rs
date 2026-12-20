@@ -1,11 +1,18 @@
 use super::super::canonical_path::CanonicalPath;
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 
 pub(super) struct SourcePath;
 
 impl SourcePath {
     pub(super) fn opaque_bytes(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
+        /* WHY: Windows の拡張パスに結合すると親参照が消えるので、入力のまま検査する。 */
+        if Path::new(relative)
+            .components()
+            .any(|c| c == Component::ParentDir)
+        {
+            return Err(format!("unsafe-source-path:{relative}"));
+        }
         let candidate = root.join(relative);
         let path = candidate
             .canonicalize()
@@ -25,6 +32,19 @@ impl SourcePath {
 #[cfg(test)]
 mod tests {
     use super::SourcePath;
+
+    #[test]
+    fn parent_reference_is_rejected_before_filesystem_resolution() -> std::io::Result<()> {
+        let temporary = tempfile::tempdir()?;
+        let root = temporary.path().canonicalize()?;
+        std::fs::write(root.join("source.rs"), b"fn example() {}")?;
+        let input = "missing/../source.rs";
+        assert_eq!(
+            SourcePath::opaque_bytes(&root, input),
+            Err(format!("unsafe-source-path:{input}"))
+        );
+        Ok(())
+    }
 
     #[test]
     fn existing_absolute_input_cannot_use_a_missing_source_root() -> std::io::Result<()> {

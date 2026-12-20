@@ -1,9 +1,7 @@
 export type RuntimeBundleName = "mermaid" | "drawio" | "zenuml" | "mathjax";
 
 export type RuntimeFragmentTransform =
-  | "verbatim"
-  | "drawio-runtime-adapter-without-installer"
-  | "drawio-render-without-auto-call";
+  "verbatim" | "drawio-runtime-adapter-without-installer" | "drawio-render-without-auto-call";
 
 export interface RuntimeFragment {
   readonly label: string;

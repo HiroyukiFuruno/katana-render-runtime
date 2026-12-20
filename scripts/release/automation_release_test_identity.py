@@ -17,7 +17,8 @@ from pathlib import Path
 from native_coverage_local_context import UNSUPPORTED_ENV as NATIVE_UNSUPPORTED_ENV
 from native_coverage_local_context import VOLATILE_ENV as NATIVE_VOLATILE_ENV
 from html_performance_inventory import _stamp, inventory
-from runtime_script_tool_fingerprint_inputs import OVERRIDES, _config_absence, _quality_git
+from runtime_script_fingerprint_files import OVERRIDES, _config_absence
+from runtime_script_fingerprint_git import _quality_git
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
 RELEASE_TEST_PROGRAM = "scripts/release/automation_release_test_cases.py"

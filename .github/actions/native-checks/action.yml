@@ -1,0 +1,106 @@
+name: KRR native checks
+description: Run native checks for katana-render-runtime
+inputs:
+  os:
+    description: Hosted runner label
+    required: true
+  platform:
+    description: KRR platform identifier
+    required: true
+  outcome:
+    description: Local macOS proof verification outcome
+    required: true
+  reuse:
+    description: Local macOS proof reuse decision
+    required: true
+# V8 のバインディングは型検査に必要になる。CLIのリンクは静的検査の通過後に行う。
+runs:
+  using: composite
+  steps:
+      - name: Check formatting
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just fmt-check
+
+      - name: Run Windows format check
+        if: inputs.os == 'windows-latest'
+        shell: pwsh
+        run: just fmt-check
+
+      - name: Repair cached V8 archive on Ubuntu
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: python3 -B scripts/release/repair_cached_v8.py
+
+      - name: Initialize fixed capacity reference
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: python3 scripts/build/initialize_ci_capacity_state.py --root "$PWD"
+
+      - name: Reset V8 build state on macOS and Windows
+        if: inputs.os != 'ubuntu-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: |
+          cargo clean -p katana-js-runtime
+
+      - name: Check Rust types
+        if: (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: cargo check --workspace --locked
+
+      - name: Run linter
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just lint
+
+      - name: Run AST linter
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just ast-lint
+
+      - name: Check dependency boundary
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just dependency-leak
+
+      - name: Install ImageMagick for the macOS browser test
+        if: inputs.platform == 'mac-arm64'
+        shell: bash
+        run: brew install imagemagick
+
+      - name: Run macOS official producer browser test
+        if: inputs.platform == 'mac-arm64'
+        shell: bash
+        run: just macos-browser-contract-test
+
+      - name: Rebuild V8 static archive on macOS arm64
+        if: startsWith(inputs.platform, 'mac-') && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: |
+          cargo build -p katana-render-runtime-cli --locked
+
+      - name: Rebuild V8 static archive on Windows
+        if: inputs.platform == 'win64'
+        shell: pwsh
+        run: |
+          cargo build -p katana-render-runtime-cli --locked
+
+      - name: Check runtime bundle sync
+        if: inputs.os != 'windows-latest' && (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just runtime-bundle-check
+
+      - name: Install Linux runtime test prerequisites
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: bash scripts/release/install-linux-runtime-prerequisites.sh
+
+      - name: Install Graphviz for PlantUML on macOS
+        if: inputs.platform == 'mac-arm64' && (inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: brew install graphviz
+
+      - name: Install PlantUML runtime
+        if: (inputs.platform != 'mac-arm64' || inputs.outcome != 'success' || inputs.reuse != 'true')
+        shell: bash
+        run: just plantuml-install

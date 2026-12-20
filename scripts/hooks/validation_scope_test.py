@@ -54,6 +54,24 @@ class ValidationScopeTest(unittest.TestCase):
             self.write("Justfile", "check:\n    echo unrelated\n")
             self.assertEqual(scope(self.repo, base, self.commit()), "full")
 
+    def test_automation_checks_the_committed_blob_including_an_unterminated_last_line(self) -> None:
+        script = "scripts/hooks/managed_scratch_cargo.py"
+        self.write(script, "pass\n" * 200)
+        self.assertEqual(scope(self.repo, self.base, self.commit()), "automation")
+        self.write(script, "pass\n" * 200 + "pass")
+        oversized = self.commit()
+        self.write(script, "pass\n")
+        with self.assertRaisesRegex(ValueError, "201 lines"):
+            scope(self.repo, self.base, oversized)
+
+    def test_scratch_lifecycle_uses_automation_until_product_files_change(self) -> None:
+        for module in ("output_contract", "output_fixture", "output_cleanup", "process_lifetime",
+                       "scratch_cargo", "scratch_cargo_test", "scratch_interruption_test"):
+            self.write(f"scripts/hooks/managed_{module}.py", "pass\n")
+        self.assertEqual(scope(self.repo, self.base, self.commit()), "automation")
+        self.write("crates/kdr-linter/src/lib.rs", "fn main() {}\n")
+        self.assertEqual(scope(self.repo, self.base, self.commit()), "full")
+
     def test_product_change_alongside_automation_requires_full_checks(self) -> None:
         self.write(self.workflow, "name: new\n")
         self.write("Cargo.toml", "[workspace]\nresolver = \"3\"\n")

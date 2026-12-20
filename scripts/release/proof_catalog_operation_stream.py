@@ -1,0 +1,13 @@
+from __future__ import annotations
+
+from proof_catalog_operation_stream_pointer_stream_uses_only import CatalogOperationStreamTestPointerStreamUsesOnlyCases
+from proof_catalog_operation_stream_remote_provenance_requires_matching import CatalogOperationStreamTestRemoteProvenanceRequiresMatchingCases
+from proof_catalog_operation_stream_script_real_events_rejects import CatalogOperationStreamTestScriptRealEventsRejectsCases
+
+
+class CatalogOperationStreamTest(
+    CatalogOperationStreamTestPointerStreamUsesOnlyCases,
+    CatalogOperationStreamTestRemoteProvenanceRequiresMatchingCases,
+    CatalogOperationStreamTestScriptRealEventsRejectsCases,
+):
+    pass

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "files": {
     "includes": [
       "scripts/**/*.ts",
@@ -20,6 +20,7 @@
       "!crates/katana-render-runtime/vendor",
       "!target",
       "!tmp",
+      "!!krr-modules",
       "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime_native_width_trace_host.d.ts",
       "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/browser_reference_host.d.ts"
     ]

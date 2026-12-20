@@ -1,0 +1,121 @@
+name: KRR native tools
+description: Run native tools for katana-render-runtime
+inputs:
+  os:
+    description: Hosted runner label
+    required: true
+  platform:
+    description: KRR platform identifier
+    required: true
+outputs:
+  outcome:
+    description: Result of optional macOS proof verification
+    value: ${{ steps.mac_proof.outcome }}
+  reuse:
+    description: Verified macOS results can be reused
+    value: ${{ steps.mac_proof.outputs.reuse }}
+runs:
+  using: composite
+  steps:
+      - name: Verify optional local macOS evidence
+        id: mac_proof
+        if: inputs.platform == 'mac-arm64' && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: >-
+          python3 scripts/release/local_macos_evidence.py --verify
+          --repo "${{ github.repository }}"
+          --pr "${{ github.event.pull_request.number }}"
+          --base "${{ github.event.pull_request.base.sha }}"
+          --head "${{ github.event.pull_request.head.sha }}"
+
+      - name: Report reused local macOS evidence
+        if: inputs.platform == 'mac-arm64' && steps.mac_proof.outcome == 'success' && steps.mac_proof.outputs.reuse == 'true'
+        shell: bash
+        run: echo 'macOS Apple Silicon checks reused from verified maintainer evidence.'
+
+      - name: Install Java runtime
+        if: (inputs.platform != 'mac-arm64' || steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Rust toolchain
+        if: (inputs.platform != 'mac-arm64' || steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          # Cargo 1.100 の中間成果物配置に容量管理が対応するまでは互換版を使う。
+          toolchain: "1.100.1"
+          components: clippy, rustfmt, llvm-tools-preview
+
+      - name: Cache Rust build outputs
+        if: (inputs.platform != 'mac-arm64' || steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ci-v2-${{ inputs.os }}-stable-default
+
+      - name: Install Bun
+        if: inputs.os != 'windows-latest'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install JavaScript dependencies
+        if: inputs.os != 'windows-latest'
+        shell: bash
+        run: bun install --frozen-lockfile
+
+      - name: Install Python analysis tools
+        if: inputs.os == 'ubuntu-latest' || (inputs.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true'))
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.0"
+          enable-cache: true
+
+      - name: Install cargo-llvm-cov
+        if: inputs.os == 'ubuntu-latest'
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-llvm-cov@0.9.4
+
+      - name: Install cargo-nextest
+        if: (inputs.platform != 'mac-arm64' || steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-nextest@0.9.148
+
+      - name: Install ShellCheck 0.11.0 on macOS
+        if: inputs.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl --fail --location --retry 3 --output "$archive" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.aarch64.tar.xz
+          printf '%s  %s\n' 56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79 "$archive" | shasum -a 256 --check
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" --version | grep -Fx 'version: 0.11.0'
+          echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
+
+      - name: Install just
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: just
+
+      - name: Install Chrome for the macOS official producer browser test
+        if: inputs.platform == 'mac-arm64'
+        shell: bash
+        run: bunx playwright install chrome chromium
+
+      - name: Install capacity cleanup tool
+        if: inputs.os == 'ubuntu-latest'
+        shell: bash
+        run: cargo install cargo-sweep --version 0.8.0 --locked
+
+      - name: Install cargo-shear for Linux runtime asset validation
+        if: inputs.os == 'ubuntu-latest'
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-shear@1.14.1
+          fallback: none

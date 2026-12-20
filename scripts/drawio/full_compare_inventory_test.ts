@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { readRootJustfile } from "../html/graph-shell-syntax";
 import { assertFreshDrawioOutput } from "./svg-capture";
 
 interface CompareRecipes {
@@ -47,7 +48,12 @@ function readCompareRecipes(source: string): CompareRecipes {
     throw new Error("Unsupported Draw.io CI compare command");
   }
   if (
-    !/run_root="\$\(mktemp -d tmp\/krr-drawio-ci\.XXXXXX\)"/.test(ci) ||
+    !ci.includes(
+      `run_root="tmp/krr-drawio-ci.$(bun -e 'process.stdout.write(crypto.randomUUID())')"`,
+    ) ||
+    !ci.includes('managed_validation_output.py --family drawio-ci --output "$run_root"') ||
+    !ci.includes('just drawio-compare-ci-owned {{quote(min_score)}} "$run_root"') ||
+    !ci.includes("run_root={{quote(run_root)}}") ||
     !/output="\$run_root\/representative"/.test(ci)
   ) {
     throw new Error("Draw.io CI output must be a new representative child directory");
@@ -94,9 +100,7 @@ function fixtureDomains(root: string): string[] {
 test("the actual full and CI recipes cover every Draw.io fixture domain exactly once", () => {
   const repositoryRoot = path.resolve(".");
   const fixtureRoot = path.join(repositoryRoot, "tests/fixtures/drawio");
-  const recipes = readCompareRecipes(
-    fs.readFileSync(path.join(repositoryRoot, "Justfile"), "utf8"),
-  );
+  const recipes = readCompareRecipes(readRootJustfile(repositoryRoot));
   const discovered = fixtureDomains(fixtureRoot);
   const combined = [...recipes.fullDomains, recipes.ciDomain];
   const fullCount = recipes.fullDomains.reduce(
@@ -123,9 +127,7 @@ test("the actual full and CI recipes cover every Draw.io fixture domain exactly 
 
 test("the prebuilt recipe accepts a new CI child output and rejects an existing one", () => {
   const repositoryRoot = path.resolve(".");
-  const recipes = readCompareRecipes(
-    fs.readFileSync(path.join(repositoryRoot, "Justfile"), "utf8"),
-  );
+  const recipes = readCompareRecipes(readRootJustfile(repositoryRoot));
   const runRoot = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-ci-output-"));
   const output = path.join(runRoot, recipes.ciDomain);
   try {

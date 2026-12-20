@@ -2,15 +2,14 @@
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
 from local_macos_workflow_contract_test import workflow_job, workflow_steps
+from ci_contract_workflow import expanded_ci, legacy_ci
 
 
 class ObserverWorkflowTest(unittest.TestCase):
     def test_local_performance_evidence_requires_pull_request_and_performance_policy(self) -> None:
-        root = Path(__file__).resolve().parents[2]
-        workflow = (root / ".github/workflows/test-and-build.yml").read_text(encoding="utf8")
+        workflow = legacy_ci()
         job = workflow_job(workflow, "paired-performance")
         steps = {step.get("name"): step for step in workflow_steps(job)}
         proof = steps["Verify optional local HTML performance evidence"]
@@ -41,8 +40,7 @@ class ObserverWorkflowTest(unittest.TestCase):
         self.assertIn("performance remains deferred to issue #106", visual_report_text)
 
     def test_fresh_capture_uses_verified_pinned_observer_from_release_or_ci(self) -> None:
-        root = Path(__file__).resolve().parents[2]
-        workflow = (root / ".github/workflows/test-and-build.yml").read_text(encoding="utf8")
+        workflow = legacy_ci()
         job = workflow_job(workflow, "paired-performance")
         steps = workflow_steps(job)
         by_name = {step.get("name"): step for step in steps}
@@ -87,6 +85,18 @@ class ObserverWorkflowTest(unittest.TestCase):
         self.assertIn("attestations: write", job)
         self.assertIn("id-token: write", job)
         self.assertIn("needs: [validation_scope, test, paired-performance]", workflow_job(workflow, "preflight"))
+
+    def test_integration_uses_published_observations_without_measuring_again(self) -> None:
+        workflow = expanded_ci()
+        job = workflow_job(workflow, "paired-performance")
+        steps = workflow_steps(job)
+        self.assertEqual(len(steps), 2)
+        self.assertIn("actions/checkout@", steps[0]["uses"])
+        self.assertEqual(steps[1]["run"], "|")
+        self.assertIn("          python3 -B scripts/release/html_owner_proof.py\n", job)
+        self.assertNotIn("if", steps[1])
+        self.assertNotIn("font observer", job)
+        self.assertNotIn("Capture all 84", job)
 
 
 if __name__ == "__main__":

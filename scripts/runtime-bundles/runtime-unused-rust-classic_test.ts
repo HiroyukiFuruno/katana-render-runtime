@@ -3,12 +3,16 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { inspectRustClassicScriptFacts } from "./runtime-unused-rust-classic";
+import { preSplitFactRoot } from "./pre-split-facts";
+import {
+  inspectRustClassicScriptFacts,
+  RUST_CLASSIC_INPUT_PATHS,
+} from "./runtime-unused-rust-classic";
 
-const repositoryRoot = fs.realpathSync(path.resolve(import.meta.dir, "../.."));
 const temporaryRoot = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "rust-classic-adapter-managed-")),
 );
+const repositoryRoot = preSplitFactRoot(temporaryRoot, RUST_CLASSIC_INPUT_PATHS);
 let facts: ReturnType<typeof inspectRustClassicScriptFacts>;
 // 実Rust facts変異の準備・拒否検証だけを既存の結合検査予算へ合わせる。純粋な境界assertionは5秒のままにする。
 const RUST_FACTS_INTEGRATION_TIMEOUT_MS = 30_000;
@@ -153,4 +157,20 @@ test("the public adapter rejects a symlinked physical input before invoking Rust
   fs.symlinkSync(outside, target);
 
   expect(() => inspectRustClassicScriptFacts(sourceRoot)).toThrow("canonical regular file");
+});
+
+test("pre-split facts refuse ambiguous paths and remove incomplete fixtures", () => {
+  const initial = fs.readdirSync(temporaryRoot).sort();
+  for (const name of [
+    "../escape",
+    "/tmp/input",
+    "fixture//file",
+    "src\\input",
+    "C:/input",
+    "unknown.rs",
+  ]) {
+    expect(() => preSplitFactRoot(temporaryRoot, ["Cargo.toml", name])).toThrow();
+  }
+  expect(() => preSplitFactRoot(temporaryRoot, ["Cargo.lock", "Cargo.lock"])).toThrow();
+  expect(fs.readdirSync(temporaryRoot).sort()).toEqual(initial);
 });
