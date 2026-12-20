@@ -52,6 +52,26 @@ flowchart TB
 
 同manifestの `dev-dependencies` にある `katana-render-runtime-assets` と `katana-render-drawio-assets` は、統合テスト・資産互換テスト用であり、KRR本体の製品依存ではない。`base64`、`image`、`tempfile` 等のテスト補助も同じ扱いとする。CLIの `tempfile` と画像依存もCLIテスト専用である。Cargo.lockは通常依存とdev依存を同じpackage解決表へ収録するため、依存方向の判定は各manifestのテーブルを優先する。
 
+## 検証時だけ使う依存
+
+```mermaid
+flowchart TB
+    KrrTests["KRRの統合テスト"] --> Compat["KRR互換資産"]
+    KrrTests --> Assets["Draw.ioの配布資産"]
+    KrrTests --> Shared["katana-render-validation"]
+    KrrTests --> Proof["公開版のソースとCI結果"]
+    Scoring["Mermaidの全図採点"] --> Frames["HTML公開元のフレーム検証"]
+    Scoring --> Shared
+    Frames --> Fixtures["KRRの固定入力 805d1992"]
+    HtmlChecks["HTMLの画像・操作・性能検証"] --> Fixtures
+    HtmlChecks --> Shared
+    OtherChecks["Draw.io・PlantUML・MathJaxの検証"] --> Shared
+```
+
+Mermaidの[全図採点](https://github.com/HiroyukiFuruno/katana-render-mermaid/blob/176fbf9999d8c1c959f148cc164215583950bb1b/.github/workflows/mermaid-full-scoring.yml)では、採点用にHTMLの公開元を別ディレクトリに取得する。[HTMLの検証](https://github.com/HiroyukiFuruno/katana-render-html/blob/cf49b88a043086f2745f4b8430c863eb4a6940da/.github/workflows/html-native.yml)が読むKRRの入力は分離前の固定コミットにある。どちらの検証も開発中のKRRをリンクしない。共通検証パッケージは各リポジトリが採用したコミットを使う。
+
+KRRでは[公開元の記録](release/html-owner-proof.json)から、同一のHTMLソースで画像比較・操作・性能の各ジョブと必要なステップが成功したかを照合する。製品グラフは `scripts/release/module_graph.py` が `Cargo.lock` と全機能を有効にしたCargoの解決結果の両方に照合し、通常・ビルド・開発用の区分を検査する。
+
 ## 分離crate側の直接依存
 
 | 利用側 | Cargo.lockで確認した分離crate依存 |

@@ -6,6 +6,9 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
 
+from freshness_metadata import cargo_metadata
+from module_proof import object_value
+
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = "katana-render-runtime"
 CLI = f"{RUNTIME}-cli"
@@ -56,6 +59,65 @@ def diagram_edges(text: str, versions: dict[str, str]) -> set[tuple[str, str]]:
     return edges
 
 
+def rows(value: object, label: str) -> list[dict[str, object]]:
+    if not isinstance(value, list):
+        raise ValueError(f"expected a Cargo list: {label}")
+    return [object_value(row, label) for row in value]
+
+
+def resolved_packages(metadata: dict[str, object], versions: dict[str, str]) -> dict[str, str]:
+    names: dict[str, str] = {}
+    for package in rows(metadata.get("packages"), "packages"):
+        name = package.get("name")
+        if not isinstance(name, str) or name not in versions:
+            continue
+        identifier = package.get("id")
+        if not isinstance(identifier, str) or identifier in names or name in names.values():
+            raise ValueError(f"invalid or duplicate Cargo identity for {name}")
+        if package.get("version") != versions[name]:
+            raise ValueError(f"unexpected Cargo version for {name}")
+        names[identifier] = name
+    if set(names.values()) != set(versions):
+        raise ValueError("Cargo metadata is missing a renderer")
+    return names
+
+
+def verify_resolved_edges(
+    metadata: dict[str, object], versions: dict[str, str],
+    production: set[tuple[str, str]], dev: set[str],
+) -> None:
+    # lockの依存一覧だけでは通常と開発用の兼用やbuild依存への変更を識別できない。
+    names = resolved_packages(metadata, versions)
+    resolve = object_value(metadata.get("resolve"), "Cargo resolve")
+    seen: set[str] = set()
+    kinds: set[tuple[str, str, str]] = set()
+    for node in rows(resolve.get("nodes"), "nodes"):
+        parent = names.get(str(node.get("id")))
+        if parent is None:
+            continue
+        if parent in seen:
+            raise ValueError(f"duplicate Cargo node: {parent}")
+        seen.add(parent)
+        for edge in rows(node.get("deps"), "deps"):
+            child = names.get(str(edge.get("pkg")))
+            if child is None:
+                continue
+            entries = rows(edge.get("dep_kinds"), "dep_kinds")
+            if not entries:
+                raise ValueError(f"missing dependency kind: {parent} -> {child}")
+            for entry in entries:
+                kind = entry.get("kind", "missing")
+                if kind is not None and kind not in ("dev", "build"):
+                    raise ValueError(f"unknown dependency kind: {kind}")
+                kinds.add((parent, child, "normal" if kind is None else str(kind)))
+    if seen != set(versions):
+        raise ValueError("Cargo resolve is missing a renderer")
+    expected = {(parent, child, "normal") for parent, child in production}
+    expected.update((RUNTIME, child, "dev") for child in dev)
+    if expected != kinds:
+        raise ValueError(f"missing dependency kinds {expected - kinds}, unexpected {kinds - expected}")
+
+
 def check() -> None:
     owners = json.loads((ROOT / "docs/release/module-proofs.json").read_text())["crates"]
     versions = {name: row["version"] for name, row in owners.items()}
@@ -70,7 +132,8 @@ def check() -> None:
     actual = diagram_edges((ROOT / "docs/render-module-dependencies.md").read_text(), versions)
     if expected != actual:
         raise ValueError(f"missing {expected - actual}, unexpected {actual - expected}")
-    print(f"{len(actual)} production edges, {len(dev)} dev edges, no cycles")
+    verify_resolved_edges(cargo_metadata(ROOT), versions, expected, dev)
+    print(f"{len(actual)} production edges, 0 build edges, {len(dev)} dev edges, no cycles")
 
 
 if __name__ == "__main__":

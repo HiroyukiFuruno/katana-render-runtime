@@ -321,7 +321,7 @@
 - [x] 4.2.2.3.3 KRRの `RuntimePathResolver` からMermaid・Draw.io・MathJax各所有側の公開 `RuntimePathResolver::resolve_renderer` を使う。各所有側の同梱・環境変数・明示パスの分岐を維持する。PlantUMLは公開 `resolve_with_plantuml_cache_dir` で解決したパスからrendererを構築する。旧Markdown `DiagramKind::DrawIo` と共通契約の `RenderKind::Drawio` はそれぞれの公開名を保持する。
 - [x] 4.2.2.3.4 KRRの `html_browser_preview` を既存のHTML公開APIを利用する統合の例として保持する。操作前後の実キャプチャと自己完結レポート、入力がない場合に出力を作成せず失敗する既存2件を、統合後の公開呼び出しで実行する。
 - [ ] 4.2.2.4 KRRのリポジトリ横断の品質契約を検証する `scripts/html/harness-contract_test.ts` をKRR側で引き継ぐ。Rust Facts、MathJax、所有ソース、CI/Moonの実DAGと承認済み境界を照合する旧経路を保持し、最終の統合経路でも採用版と検証証跡の束縛を確認する。MermaidとDraw.ioを埋め込んだ実フレームのChrome比較は今回の統合公開で承認済みのHTML 95点を適用し、後続のHTML 99点はIssue #106で追う。
-- [ ] 4.2.2.5 `docs/render-module-dependencies.md` の製品依存図を、11 crateの公開版および統合後のKRRとCLIの `Cargo.lock` に照合する。通常・ビルド・テストの各依存で循環や所有側からKRRへの逆辺を確認する。共通検証、HTMLフレームの採点、固定fixtureの取得などの検証依存は別の図に示し、両図を実際に描画して確認する。
+- [x] 4.2.2.5 `docs/render-module-dependencies.md` の製品依存図を、11 crateの公開版および統合後のKRRとCLIの `Cargo.lock` に照合する。通常・ビルド・テストの各依存で循環や所有側からKRRへの逆辺を確認する。共通検証、HTMLフレームの採点、固定fixtureの取得などの検証依存は別の図に示し、両図を実際に描画して確認する。
 - [ ] 4.3 保護されたレビューと公開順を維持して統合版を公開する。公開証跡と途中失敗からの再開・復帰手順を確認する。
 - [x] 4.1.15.4.10.68.24 JS Runtime #13 は最新HEAD `5c04f36` のレビューと必須 CI を通過し、`36e468c18b2e7815765e66be7e488d7051a2fc15` で保護マージ済み。マージ後の3 OS CI `48998520407` と Linux カバレッジ `48998520452` が成功した。
 - [x] 4.1.15.4.10.68.25 JS Runtime 0.1.2 の正式公開 workflow `48998753293` がマージSHAで成功。crates.ioで非yankと SHA256 `734458dba1dd66f4d346a0919ec20bd156902d2f02bf9b873e8fbf058c7ddb3e` を確認。SVG 0.4.35・Bridge 0.1.9 の Cargo.lock を公開版で更新し、Bridge の通常・開発依存が同じ JS Runtime 0.1.2 を解決すると確認した。
