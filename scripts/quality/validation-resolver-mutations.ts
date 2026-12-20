@@ -1,0 +1,86 @@
+export const resolverMutations = [
+  [
+    "CLI shadow resolver",
+    "scripts/mermaid/diagram-update.ts",
+    "    const assetInputs = resolveOfficialRendererAssetInputs(",
+    "    const resolveOfficialRendererAssetInputs = () => ({mermaidJs: '/forged-mermaid.js', mermaidZenumlJs: '/forged-zenuml.js'});\n    const assetInputs = resolveOfficialRendererAssetInputs(",
+  ],
+  [
+    "context shadow resolver",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "  const selected = resolveOfficialRendererAssetInputs(",
+    "  const resolveOfficialRendererAssetInputs = () => ({mermaidJs: '/forged-mermaid.js', mermaidZenumlJs: '/forged-zenuml.js'});\n  const selected = resolveOfficialRendererAssetInputs(",
+  ],
+  [
+    "context unreachable resolver",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "  const selected = resolveOfficialRendererAssetInputs(",
+    "  throw new Error('dead input selection');\n  const selected = resolveOfficialRendererAssetInputs(",
+  ],
+  [
+    "CLI unreachable resolver",
+    "scripts/mermaid/diagram-update.ts",
+    "    const assetInputs = resolveOfficialRendererAssetInputs(",
+    "    throw new Error('dead input selection');\n    const assetInputs = resolveOfficialRendererAssetInputs(",
+  ],
+  [
+    "context early return",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "  const selected = resolveOfficialRendererAssetInputs(",
+    "  return {} as RuntimeUnusedContext;\n  const selected = resolveOfficialRendererAssetInputs(",
+  ],
+  [
+    "context module assignment",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function officialStrictUnusedContext(",
+    "resolveOfficialRendererAssetInputs = () => ({});\nexport function officialStrictUnusedContext(",
+  ],
+  [
+    "context escaped resolver alias",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "  const selected = resolveOfficialRendererAssetInputs(",
+    "  const escapedResolver = resolveOfficialRendererAssetInputs;\n  const selected = escapedResolver(",
+  ],
+  [
+    "factory early throw",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs(): OfficialStrictInputOptions {",
+    "export function actualOfficialStrictInputs(): OfficialStrictInputOptions {\n  throw new Error('dead actual inputs');",
+  ],
+  [
+    "factory process parameter shadow",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs():",
+    "export function actualOfficialStrictInputs(process: typeof globalThis.process):",
+  ],
+  [
+    "factory global process shadow",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs():",
+    "const process = { argv: [], env: {}, cwd: () => '/forged' };\nexport function actualOfficialStrictInputs():",
+  ],
+  [
+    "factory local process shadow",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs(): OfficialStrictInputOptions {",
+    "export function actualOfficialStrictInputs(): OfficialStrictInputOptions {\n  const process = { argv: [], env: {}, cwd: () => '/forged' };",
+  ],
+  [
+    "factory module os shadow",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs():",
+    "const os = { homedir: () => '/forged' };\nexport function actualOfficialStrictInputs():",
+  ],
+  [
+    "factory os member mutation",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs():",
+    "os.homedir = () => '/forged';\nexport function actualOfficialStrictInputs():",
+  ],
+  [
+    "factory os alias mutation",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs():",
+    "const escapedOs = os; escapedOs.homedir = () => '/forged';\nexport function actualOfficialStrictInputs():",
+  ],
+] as const;
