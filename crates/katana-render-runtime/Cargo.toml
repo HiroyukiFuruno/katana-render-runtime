@@ -8,31 +8,19 @@ repository.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 description.workspace = true
+build = false
 include = [
     "Cargo.toml",
-    "build.rs",
-    "assets/fonts/**",
-    "assets/test-fixtures/font-probes/**",
-    "src/**/*.rs",
-    "vendor/svg-engine/**",
-    "vendor/private-v8/**",
-    "src/renderer/backends/html_runtime/*.js",
-    "src/markdown/diagram_runtime/generated/*.js",
-    "src/markdown/diagram_runtime/generated/*.sha256",
-    "src/markdown/mermaid_renderer/js_runtime_native_width_trace.js",
-    "src/markdown/mermaid_renderer/js_runtime_native_width_bbox_trace.js",
-    "tests/fixtures/svg/baseline-mixed-fallback.svg",
-    "tests/fixtures/svg/baseline-pixel-snap.svg",
+    "src/lib.rs",
     "vendor/drawio/32.8.0/drawio.min.js.sha256",
     "vendor/drawio/32.8.0/LICENSE",
-    "vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.br",
-    "vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.sha256",
-    "vendor/mermaid/12.3.0-krr.pr6823.1/LICENSE",
-    "vendor/mermaid-zenuml/1.0.1/mermaid-zenuml.min.js.sha256",
-    "vendor/plantuml/1.2026.10/plantuml.jar.sha256",
-    "vendor/zenuml-core/4.15.2/zenuml.js.sha256",
-    "src/markdown/generated/zenuml-runtime-assets.bin.br",
-    "src/markdown/drawio_renderer/generated/drawio-resources.bin.br",
+    "src/markdown/mod.rs",
+    "src/markdown/drawio_renderer_compat.rs",
+    "src/markdown/runtime_assets_compat.rs",
+    "src/renderer/mod.rs",
+    "src/renderer/runtime_path.rs",
+    "src/renderer/runtime_path_tests.rs",
+    "src/renderer/runtime_path_owner_tests.rs",
 ]
 
 [lib]
@@ -58,106 +46,35 @@ path = "tests/plantuml_renderer.rs"
 name = "non_env_integration"
 path = "tests/non_env_integration.rs"
 
+[[test]]
+name = "mixed_renderer"
+path = "tests/mixed_renderer.rs"
+
+[[test]]
+name = "assets_compat"
+path = "tests/assets_compat.rs"
+
 [dependencies]
-moka = { workspace = true }
-katana-render-runtime-assets = { workspace = true }
-anyhow = { workspace = true }
-base64 = { workspace = true }
-brotli-decompressor = { workspace = true }
-include_dir = { workspace = true }
-image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
-jni = { workspace = true }
-html5ever = { workspace = true }
-markup5ever = { workspace = true }
-tendril = { workspace = true }
-xml5ever = { workspace = true }
-bytemuck = "1.25"
-data-url = "0.3"
-flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
-fontdb = { version = "0.24", default-features = false, features = ["fs", "fontconfig", "memmap"] }
-gif = "0.14.2"
-image-webp = "0.2.4"
-imagesize = "0.15"
-rgb = "0.8"
-roxmltree = "0.21.2"
-siphasher = "1"
-strict-num = "0.2.0"
-svg_harfrust = { package = "harfrust", version = "0.12.0" }
-tiny-skia-path = "0.12"
-unicode-bidi = "0.3"
-unicode-script = "0.5"
-unicode-vo = "0.1"
-xmlwriter = "0.1"
-zune-jpeg = "0.5.15"
-skrifa = "^0.50"
-log = "0.4"
-rustybuzz = { workspace = true }
-harfrust = { workspace = true }
-read-fonts = { version = "=0.47.0", default-features = false }
-icu_properties = { workspace = true }
-icu_segmenter = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
-sha2 = { workspace = true }
-thiserror = { workspace = true }
-tiny-skia = { workspace = true }
-tracing = { workspace = true }
-ureq = { workspace = true }
-url = { version = "2.5", features = ["serde"] }
-paste = "1.0"
-temporal_capi = { version = "0.2.6", features = ["zoneinfo64"] }
-xmltree = { workspace = true }
-percent-encoding = { workspace = true }
-taffy = { workspace = true }
-cssparser = { workspace = true }
-cssparser-color = { workspace = true }
-kurbo = "=0.13.1"
-simplecss = "=0.2.2"
-svgtypes = "=0.16.2"
-unicode-linebreak = { workspace = true }
-unicode-width = { workspace = true }
-
-[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
-nix = { version = "0.32.0", default-features = false, features = ["fs", "mount"] }
-
-[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dev-dependencies]
-nix = { version = "0.32.0", default-features = false, features = ["resource"] }
-
-[target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
-# 公開済みCPU SDKの最小構成に合わせ、ローカルSkia改変や独自SDKへ依存しない。
-skia-safe = { version = "=0.158.0", default-features = false, features = ["binary-cache", "pdf"] }
-
-[target.'cfg(windows)'.dependencies]
-fontique = { version = "=0.14.0", default-features = false, features = ["system"] }
-same-file = "=1.0.6"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-fontique = { version = "=0.14.0", default-features = false, features = ["std"] }
-objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
-objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFString", "CFURL"] }
-objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGPath"] }
-objc2-core-text = { version = "=0.3.2", default-features = false, features = ["CTFont", "CTFontDescriptor", "CTFontManager", "CTFontTraits", "objc2-core-graphics"] }
-reflink-copy = "=0.1.34"
-tempfile = { workspace = true }
-write-fonts = { version = "0.56", default-features = false, features = ["read"] }
-
-[build-dependencies]
-fslock = "0.2"
-gzip-header = "1.1.0"
-home = "0"
-miniz_oxide = "0.9.1"
-sha2 = { workspace = true }
-which = "8.0.7"
-brotli-decompressor = { workspace = true }
+katana-render-contract = "=0.1.0"
+katana-render-support = "=0.1.0"
+katana-render-drawio = "=0.4.26"
+katana-render-html = "=0.4.26"
+katana-render-mathjax = "=0.4.28"
+katana-render-mermaid = "=0.4.26"
+katana-render-plantuml = "=0.4.27"
+katana-svg-engine = "=0.4.39"
 
 [dev-dependencies]
-env_logger = { version = "=0.11.12", default-features = false }
-imageproc = { version = "0.27.0", default-features = false }
+katana-render-runtime-assets.workspace = true
+katana-render-drawio-assets = "=0.4.26"
+base64.workspace = true
+html5ever.workspace = true
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+markup5ever.workspace = true
+roxmltree = "0.21.2"
 rstest = { version = "0.29.1", default-features = false }
-tempfile = { workspace = true }
-xml = "=1.4.0"
-
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-core-graphics = "=0.25.0"
-core-foundation = "=0.10.1"
-core-text = "=22.0.0"
+serde_json.workspace = true
+sha2.workspace = true
+taffy.workspace = true
+tempfile.workspace = true
+url = { version = "2.5", features = ["serde"] }

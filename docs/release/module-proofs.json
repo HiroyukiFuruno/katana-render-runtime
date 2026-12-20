@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "registry": "crates.io",
+  "lock_path": "Cargo.lock",
+  "crates": {
+    "katana-render-contract": {
+      "version": "0.1.0",
+      "checksum": "ad85f60c8374acfc1760262b9cd8f7780c7a23e8dd648e7bc7be23b809f24487",
+      "archive_sha256": "ad85f60c8374acfc1760262b9cd8f7780c7a23e8dd648e7bc7be23b809f24487",
+      "source_sha": "32155ceb264dde7cc6e44da49d342fe394b485a5",
+      "repository": "HiroyukiFuruno/katana-render-contract",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-contract",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 48457727937,
+          "head_sha": "32155ceb264dde7cc6e44da49d342fe394b485a5",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-contract",
+          "workflow": ".github/workflows/contract.yml",
+          "run_id": 48457331487,
+          "head_sha": "32155ceb264dde7cc6e44da49d342fe394b485a5",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/contract.yml"
+    },
+    "katana-render-support": {
+      "version": "0.1.0",
+      "checksum": "ebd52545418157cb885ffcc76a3efe26d6143dbf8bd9d07afa6291941a58ff0f",
+      "archive_sha256": "ebd52545418157cb885ffcc76a3efe26d6143dbf8bd9d07afa6291941a58ff0f",
+      "source_sha": "c3330b8d0a31a8ebb56eef7951991ca28b120734",
+      "repository": "HiroyukiFuruno/katana-render-support",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-support",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 48460886072,
+          "head_sha": "c3330b8d0a31a8ebb56eef7951991ca28b120734",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-support",
+          "workflow": ".github/workflows/runtime-support.yml",
+          "run_id": 48460491044,
+          "head_sha": "c3330b8d0a31a8ebb56eef7951991ca28b120734",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/runtime-support.yml"
+    },
+    "katana-js-runtime": {
+      "version": "0.1.2",
+      "checksum": "734458dba1dd66f4d346a0919ec20bd156902d2f02bf9b873e8fbf058c7ddb3e",
+      "archive_sha256": "734458dba1dd66f4d346a0919ec20bd156902d2f02bf9b873e8fbf058c7ddb3e",
+      "source_sha": "36e468c18b2e7815765e66be7e488d7051a2fc15",
+      "repository": "HiroyukiFuruno/katana-js-runtime",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-js-runtime",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 48998753293,
+          "head_sha": "36e468c18b2e7815765e66be7e488d7051a2fc15",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-js-runtime",
+          "workflow": ".github/workflows/js-runtime.yml",
+          "run_id": 48998520407,
+          "head_sha": "36e468c18b2e7815765e66be7e488d7051a2fc15",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/js-runtime.yml"
+    },
+    "katana-svg-engine": {
+      "version": "0.4.39",
+      "checksum": "8508aa4c7e6adcfa4e99725fd05fde6f29d434354d6cdc2edf22ade2265ac89d",
+      "archive_sha256": "8508aa4c7e6adcfa4e99725fd05fde6f29d434354d6cdc2edf22ade2265ac89d",
+      "source_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+      "repository": "HiroyukiFuruno/katana-svg-engine",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-svg-engine",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 49666959255,
+          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-svg-engine",
+          "workflow": ".github/workflows/svg-engine.yml",
+          "run_id": 49663629105,
+          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/svg-engine.yml"
+    },
+    "katana-diagram-bridge": {
+      "version": "0.1.13",
+      "checksum": "d55a64ae0da278df0e0f4798aece8f335863780fa2e8738594e1a8d5cb44ee87",
+      "archive_sha256": "d55a64ae0da278df0e0f4798aece8f335863780fa2e8738594e1a8d5cb44ee87",
+      "source_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+      "repository": "HiroyukiFuruno/katana-svg-engine",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-svg-engine",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 49666959255,
+          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-svg-engine",
+          "workflow": ".github/workflows/svg-engine.yml",
+          "run_id": 49663629105,
+          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/svg-engine.yml"
+    },
+    "katana-render-drawio-assets": {
+      "version": "0.4.26",
+      "checksum": "84e227573f6a19b2fd98643fae81daf2b57badd00f19567b806b4591d6e51424",
+      "archive_sha256": "84e227573f6a19b2fd98643fae81daf2b57badd00f19567b806b4591d6e51424",
+      "source_sha": "0b5a460d312e7cf55fa6c75d82332b7d566bb6cc",
+      "repository": "HiroyukiFuruno/katana-render-drawio",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-drawio",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 48487723104,
+          "head_sha": "0b5a460d312e7cf55fa6c75d82332b7d566bb6cc",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-drawio",
+          "workflow": ".github/workflows/drawio.yml",
+          "run_id": 48483812781,
+          "head_sha": "0b5a460d312e7cf55fa6c75d82332b7d566bb6cc",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/drawio.yml"
+    },
+    "katana-render-drawio": {
+      "version": "0.4.26",
+      "checksum": "e130418ff6123ca9690a4357c8e834b1c41b003ce1fa5f441eebf8d00821b49a",
+      "archive_sha256": "e130418ff6123ca9690a4357c8e834b1c41b003ce1fa5f441eebf8d00821b49a",
+      "source_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+      "repository": "HiroyukiFuruno/katana-render-drawio",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-drawio",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 50499616795,
+          "head_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-drawio",
+          "workflow": ".github/workflows/drawio.yml",
+          "run_id": 50493506452,
+          "head_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/drawio.yml"
+    },
+    "katana-render-mermaid": {
+      "version": "0.4.26",
+      "checksum": "316a813680fd2083ad16f06bbf4a6bc7b78b44635e20cab7d6d0007d81584043",
+      "archive_sha256": "316a813680fd2083ad16f06bbf4a6bc7b78b44635e20cab7d6d0007d81584043",
+      "source_sha": "176fbf9999d8c1c959f148cc164215583950bb1b",
+      "repository": "HiroyukiFuruno/katana-render-mermaid",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-mermaid",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 50555283898,
+          "head_sha": "176fbf9999d8c1c959f148cc164215583950bb1b",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-mermaid",
+          "workflow": ".github/workflows/mermaid-native.yml",
+          "run_id": 50544039600,
+          "head_sha": "176fbf9999d8c1c959f148cc164215583950bb1b",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/mermaid-native.yml"
+    },
+    "katana-render-html": {
+      "version": "0.4.26",
+      "checksum": "14fbe73eb1e9a3a3653610685b026cb96ce8791aa127b0b4a4943557f360404c",
+      "archive_sha256": "14fbe73eb1e9a3a3653610685b026cb96ce8791aa127b0b4a4943557f360404c",
+      "source_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+      "repository": "HiroyukiFuruno/katana-render-html",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-html",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 49871512396,
+          "head_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-html",
+          "workflow": ".github/workflows/html-native.yml",
+          "run_id": 49861265872,
+          "head_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/html-native.yml"
+    },
+    "katana-render-mathjax": {
+      "version": "0.4.28",
+      "checksum": "6058827258a0da303197eb78b7f330ad7d4d0f5bce529cc4a7bef29716b7f787",
+      "archive_sha256": "6058827258a0da303197eb78b7f330ad7d4d0f5bce529cc4a7bef29716b7f787",
+      "source_sha": "58d3bc627fc91f6703c41d7703982db797abbb8f",
+      "repository": "HiroyukiFuruno/katana-render-mathjax",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-mathjax",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 49033104874,
+          "head_sha": "58d3bc627fc91f6703c41d7703982db797abbb8f",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-mathjax",
+          "workflow": ".github/workflows/mathjax.yml",
+          "run_id": 49032631712,
+          "head_sha": "58d3bc627fc91f6703c41d7703982db797abbb8f",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/mathjax.yml"
+    },
+    "katana-render-plantuml": {
+      "version": "0.4.27",
+      "checksum": "3cd8cd9bea7d107d0a066b95386b29f946ea272faef3d7dab13d7de4bb061080",
+      "archive_sha256": "3cd8cd9bea7d107d0a066b95386b29f946ea272faef3d7dab13d7de4bb061080",
+      "source_sha": "5b63a427e60894a59db1f5f650f87c9ec849a4c1",
+      "repository": "HiroyukiFuruno/katana-render-plantuml",
+      "ci": {
+        "publication": {
+          "repository": "HiroyukiFuruno/katana-render-plantuml",
+          "workflow": ".github/workflows/publish-crates.yml",
+          "run_id": 48713267361,
+          "head_sha": "5b63a427e60894a59db1f5f650f87c9ec849a4c1",
+          "event": "workflow_dispatch",
+          "conclusion": "success"
+        },
+        "owner_push": {
+          "repository": "HiroyukiFuruno/katana-render-plantuml",
+          "workflow": ".github/workflows/plantuml.yml",
+          "run_id": 48712732518,
+          "head_sha": "5b63a427e60894a59db1f5f650f87c9ec849a4c1",
+          "event": "push",
+          "conclusion": "success"
+        }
+      },
+      "owner_workflow": ".github/workflows/plantuml.yml"
+    }
+  },
+  "lock_match": {
+    "katana-render-contract": true,
+    "katana-render-support": true,
+    "katana-js-runtime": true,
+    "katana-svg-engine": true,
+    "katana-diagram-bridge": true,
+    "katana-render-drawio-assets": true,
+    "katana-render-drawio": true,
+    "katana-render-mermaid": true,
+    "katana-render-html": true,
+    "katana-render-mathjax": true,
+    "katana-render-plantuml": true
+  }
+}
