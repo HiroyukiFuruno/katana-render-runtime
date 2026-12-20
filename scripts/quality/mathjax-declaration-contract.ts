@@ -1,4 +1,6 @@
+import path from "node:path";
 import { z } from "zod";
+import { publishedInputs, registryConsumerRoot } from "../runtime-bundles/published-inputs";
 import {
   closure,
   compilerFiles,
@@ -19,6 +21,13 @@ const MATHJAX_RUST_REQUEST_SHA256 =
   "51a88f81c92076dc82ae41aaead41741b84128885f0ff74acc01e2684ba2f807";
 const MATHJAX_RUST_SCRIPTS_SHA256 =
   "cd24a56b27e96d0050eedd814ecce3fa973f480852247f358e5b99d1a4c43e10";
+
+const renderer = "crates/katana-render-runtime/src/markdown/mathjax_renderer/";
+const request = `${renderer}js_runtime.rs`;
+const scripts = `${renderer}js_runtime_scripts.rs`;
+// 公開版は色設定とスクリプト実行を分離先に委譲し、名前をアクセサーで取得する。
+const publishedRequest = "87cc44547e2921202bbf6a7e88f5d2700440b81b04d64ddccd335067d10ae003";
+const publishedScripts = "504f53afbd929292351a8adf32510dad091f2535c44679067bd5acce625f5582";
 
 export { MATHJAX_RUNTIME } from "./mathjax-declaration-compiler";
 export const MATHJAX_ABI =
@@ -64,8 +73,14 @@ export function inspectMathJaxDeclarations(
 ): { inputDigest: string; issues: string[] } {
   const pins: string[] = [];
   const observed = new Map<string, string>();
+  const canonical = path.resolve(root) === registryConsumerRoot;
+  let published: ReturnType<typeof publishedInputs> | undefined;
   const source = (name: string): string => {
-    const value = read(name);
+    let value: string;
+    if (canonical && (name === request || name === scripts)) {
+      published ??= publishedInputs("mathjax");
+      value = published(name).source;
+    } else value = read(name);
     const prior = observed.get(name);
     requireBoundary(prior === undefined || prior === sha(value), `MathJax input changed: ${name}`);
     observed.set(name, sha(value));
@@ -102,13 +117,8 @@ export function inspectMathJaxDeclarations(
       "unreviewed MathJax profile configuration",
     );
     requireBoundary(
-      sha(source("crates/katana-render-runtime/src/markdown/mathjax_renderer/js_runtime.rs")) ===
-        MATHJAX_RUST_REQUEST_SHA256 &&
-        sha(
-          source(
-            "crates/katana-render-runtime/src/markdown/mathjax_renderer/js_runtime_scripts.rs",
-          ),
-        ) === MATHJAX_RUST_SCRIPTS_SHA256,
+      sha(source(request)) === (canonical ? publishedRequest : MATHJAX_RUST_REQUEST_SHA256) &&
+        sha(source(scripts)) === (canonical ? publishedScripts : MATHJAX_RUST_SCRIPTS_SHA256),
       "Rust MathJax request/call origin changed",
     );
     const pkg = source("node_modules/@mathjax/src/package.json");

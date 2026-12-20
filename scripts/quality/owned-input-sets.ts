@@ -80,12 +80,18 @@ const UNUSED_INSPECTION_INPUTS = [
   "scripts/runtime-bundles/unused-width-script-tests.ts",
 ] as const;
 
+const PUBLISHED_INPUTS = [
+  "scripts/runtime-bundles/published-inputs.ts",
+  "scripts/release/module_packages.py",
+  "scripts/release/module_registry_sources.py",
+] as const;
+
 export const NATIVE_WIDTH_HASH_INPUTS = Object.freeze([
+  ...PUBLISHED_INPUTS,
   "scripts/runtime-bundles/published-mermaid.ts",
   "scripts/runtime-bundles/native-width-consumer-contract.ts",
   "scripts/runtime-bundles/pre-split-rust.ts",
   "scripts/release/module_mermaid_sources.py",
-  "scripts/release/module_registry_sources.py",
   "scripts/release/pre_split_rust_inputs.py",
   "crates/kdr-linter/tests/support/pre_split_fixture.rs",
   MATHJAX_UNUSED_AUDIT_SOURCE,
@@ -107,6 +113,8 @@ export const NATIVE_WIDTH_HASH_INPUTS = Object.freeze([
   ...JUST_SOURCES,
 ] as const);
 export const MATHJAX_UNUSED_INPUTS = [
+  ...PUBLISHED_INPUTS,
+  "scripts/release/module_mathjax_sources.py",
   ...HOST_EVIDENCE_INPUTS,
   UNUSED_AUDIT,
   "scripts/runtime-bundles/runtime-unused-semantic-adapter.ts",

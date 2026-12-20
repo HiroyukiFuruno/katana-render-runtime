@@ -64,12 +64,15 @@ def asset_sources(metadata: dict[str, object]) -> dict[str, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", "html-sources", "mermaid-sources", *SOURCE_ROOTS])
+    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", "html-sources", "mermaid-sources", "mathjax-sources", *SOURCE_ROOTS])
     group = parser.parse_args().group
     metadata = cargo_metadata(ROOT)
-    if group == "mermaid-sources":
-        directory = owner_directory(ROOT, metadata, MERMAID)
-        print(json.dumps({"directory": str(directory), "digests": mermaid_sources(ROOT, directory)}))
+    if group in {"mermaid-sources", "mathjax-sources"}:
+        name, read_sources = (
+            (MERMAID, mermaid_sources) if group == "mermaid-sources" else (MATHJAX, mathjax_sources)
+        )
+        directory = owner_directory(ROOT, metadata, name)
+        print(json.dumps({"directory": str(directory), "digests": read_sources(ROOT, directory)}))
         return
     if group == "asset-sources":
         print(json.dumps(asset_sources(metadata)))

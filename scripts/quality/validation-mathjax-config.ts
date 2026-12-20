@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { preSplitRust } from "../runtime-bundles/pre-split-rust";
 import {
   MATHJAX_ABI,
   MATHJAX_DECL_PROFILE,
@@ -45,7 +46,11 @@ export function mathJaxFixture(): string {
     "node_modules/@mathjax/src/package.json",
     ...mathJaxFixtureProvenance.declarations.map((file) => file.path),
   ])
-    write(root, name, fs.readFileSync(path.join(actual, name), "utf8"));
+    write(
+      root,
+      name,
+      name.endsWith(".rs") ? preSplitRust(name) : fs.readFileSync(path.join(actual, name), "utf8"),
+    );
   const packagePath = path.join(root, "package.json");
   const pkg = z
     .object({
