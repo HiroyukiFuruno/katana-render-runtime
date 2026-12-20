@@ -90,6 +90,10 @@ html-harness-contract-check:
 owned-validation-contract-check:
     bun scripts/quality/owned-validation-contract.ts
     uv run --no-project --with-requirements {{quote(HTML_PERFORMANCE_PYTHON_REQUIREMENTS)}} python3 -m unittest discover -s scripts/mermaid -p native_cli_build_producer_test.py --failfast
+    just native-coverage-cargo-inputs
+
+# オフライン照合の開始後に依存を初取得すると、同じロックでも終了時に入力が変わる。
+native-coverage-cargo-inputs:
     {{CARGO}} metadata --locked --all-features --format-version 1 --manifest-path "{{REPO_ROOT}}/Cargo.toml" > /dev/null
     {{CARGO}} metadata --locked --no-default-features --features baseline --format-version 1 --manifest-path "{{REPO_ROOT}}/scripts/html/performance-harness/Cargo.toml" > /dev/null
     {{CARGO}} metadata --locked --no-default-features --features candidate --format-version 1 --manifest-path "{{REPO_ROOT}}/scripts/html/performance-harness/Cargo.toml" > /dev/null

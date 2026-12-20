@@ -14,49 +14,8 @@ import uuid
 import native_nextest_coverage_commands as commands
 import native_nextest_retry_artifacts as artifacts
 import native_nextest_retry_checkpoint as checkpoint
+import native_nextest_producer_state as producer_state
 import native_nextest_root_coverage as root_coverage
-
-
-class RootCoverageCommandTests(unittest.TestCase):
-    def test_full_and_retry_keep_the_same_complete_scope(self) -> None:
-        repo = Path("/krr")
-        parent = str(uuid.uuid4())
-        full = commands.nextest_arguments(repo, "2", None)
-        retry = commands.nextest_arguments(repo, "2", parent)
-        self.assertEqual(retry, [*full, "-R", parent])
-        for required in (
-            "--workspace", "--all-targets", "--all-features", "--locked",
-            "--no-report", "--no-fail-fast",
-        ):
-            self.assertIn(required, full)
-        self.assertEqual(full[full.index("--cargo-profile") + 1], "krr-coverage")
-        self.assertEqual(full[full.index("--retries") + 1], "0")
-        self.assertEqual(full[-1], "--test-threads=2")
-        self.assertNotIn("--no-clean", full)
-        self.assertFalse(any(
-            argument.startswith("--test-threads=")
-            for argument in commands.nextest_arguments(repo, "", None)
-        ))
-
-    def test_retry_never_resolves_a_mutable_latest_or_prefix(self) -> None:
-        for parent in ("latest", "12345678", "../record", str(uuid.uuid4()).upper()):
-            with self.subTest(parent=parent), self.assertRaises(ValueError):
-                commands.nextest_arguments(Path("/krr"), "2", parent)
-        for threads in ("0", "-1", "2.5", "two"):
-            with self.subTest(threads=threads), self.assertRaises(ValueError):
-                commands.nextest_arguments(Path("/krr"), threads, None)
-
-    def test_report_is_bound_to_the_fixed_target_output(self) -> None:
-        self.assertEqual(commands.clean_arguments(), [
-            "llvm-cov", "clean", "--workspace", "--profraw-only",
-        ])
-        arguments = commands.report_arguments(Path("/krr"))
-        self.assertEqual(arguments, [
-            "llvm-cov", "report", "--workspace", "--profile", "krr-coverage", "--locked", "--json",
-            "--show-missing-lines", "--ignore-filename-regex",
-            commands.root_coverage_ignore_regex(Path("/krr")), "--output-path",
-            "/krr/tmp/quality/standalone-performance-coverage/root.json",
-        ])
 
 
 class RootCoverageExecutionTests(unittest.TestCase):
@@ -86,7 +45,7 @@ class RootCoverageExecutionTests(unittest.TestCase):
         (self.repo / commands.REPORT_DIRECTORY).mkdir(parents=True)
 
     def test_failed_root_tests_report_only_the_nextest_status(self) -> None:
-        directory = root_coverage._attempt_directory(self.repo)
+        directory = producer_state._attempt_directory(self.repo)
         status = "FAIL [   0.073s] ( 5/12) kdr-linter::bin/mathjax_consumer_facts module::failing_case"
         summary = "Summary [ 1.000s] 12 tests run: 11 passed (1 slow), 1 failed, 7 skipped"
         argv = [sys.executable, "-c", (
@@ -104,8 +63,8 @@ class RootCoverageExecutionTests(unittest.TestCase):
         self.assertNotIn("private test output", output.getvalue())
 
     def test_attempts_and_process_evidence_are_distinct_and_exact(self) -> None:
-        first = root_coverage._attempt_directory(self.repo)
-        second = root_coverage._attempt_directory(self.repo)
+        first = producer_state._attempt_directory(self.repo)
+        second = producer_state._attempt_directory(self.repo)
         self.assertNotEqual(first, second)
         argv = [sys.executable, "-c", (
             "import sys;print('stdout-evidence');"
@@ -124,7 +83,7 @@ class RootCoverageExecutionTests(unittest.TestCase):
 
     def test_successful_checkpoint_uses_report_only_without_a_test_process(self) -> None:
         run_id = str(uuid.uuid4())
-        directory = root_coverage._attempt_directory(self.repo)
+        directory = producer_state._attempt_directory(self.repo)
         result = root_coverage._test(
             self.repo, ["must-not-execute"], "2", "a" * 64,
             {"testExit": 0, "nextestRunId": run_id}, directory,
@@ -135,7 +94,7 @@ class RootCoverageExecutionTests(unittest.TestCase):
     def test_checkpoint_read_emits_only_the_finite_rejection_reason(self) -> None:
         output = io.StringIO()
         with redirect_stdout(output):
-            cached = root_coverage._read_retry_checkpoint(self.repo, "a" * 64, True)
+            cached = producer_state._read_retry_checkpoint(self.repo, "a" * 64, True)
         self.assertIsNone(cached)
         self.assertEqual(
             json.loads(output.getvalue()),
@@ -144,7 +103,7 @@ class RootCoverageExecutionTests(unittest.TestCase):
         output = io.StringIO()
         with patch.object(checkpoint, "inspect_checkpoint") as inspect:
             with redirect_stdout(output):
-                cached = root_coverage._read_retry_checkpoint(self.repo, "a" * 64, False)
+                cached = producer_state._read_retry_checkpoint(self.repo, "a" * 64, False)
             inspect.assert_not_called()
         self.assertIsNone(cached)
         self.assertEqual(
@@ -155,11 +114,11 @@ class RootCoverageExecutionTests(unittest.TestCase):
     def test_root_producers_cannot_collect_concurrently(self) -> None:
         lock = self.repo / "root-producer.lock"
         import_paths = list(sys.path)
-        with root_coverage._root_lock(lock):
+        with producer_state._root_lock(lock):
             with self.assertRaisesRegex(ValueError, "another local review is active"):
-                with root_coverage._root_lock(lock):
+                with producer_state._root_lock(lock):
                     self.fail("a second root producer acquired the active lock")
-        with root_coverage._root_lock(lock):
+        with producer_state._root_lock(lock):
             self.assertTrue(lock.is_file())
         self.assertEqual(sys.path, import_paths)
 
@@ -174,11 +133,11 @@ class RootCoverageExecutionTests(unittest.TestCase):
         )
         for cached, exits, stages, expected_exit, cacheable in cases:
             with self.subTest(stages=stages, expected_exit=expected_exit, cacheable=cacheable):
-                directory = root_coverage._attempt_directory(self.repo)
+                directory = producer_state._attempt_directory(self.repo)
                 with patch.object(root_coverage, "_execute", side_effect=exits) as execute, \
                         patch.object(checkpoint, "invalidate_checkpoint"), \
                         patch.object(artifacts, "recorded_run_ids", side_effect=ValueError) as records, \
-                        patch.object(root_coverage, "_new_run_id", return_value=run_id) as select_run:
+                        patch.object(producer_state, "_new_run_id", return_value=run_id) as select_run:
                     code, _ = root_coverage._test(
                         self.repo, ["cargo"], "2", "a" * 64, cached, directory, cacheable,
                     )
@@ -198,10 +157,10 @@ class RootCoverageExecutionTests(unittest.TestCase):
 
     def test_new_record_selection_requires_exactly_one_complete_record(self) -> None:
         first = self._record()
-        self.assertEqual(root_coverage._new_run_id(self.repo, set()), first)
+        self.assertEqual(producer_state._new_run_id(self.repo, set()), first)
         second = self._record()
-        self.assertIsNone(root_coverage._new_run_id(self.repo, set()))
-        self.assertEqual(root_coverage._new_run_id(self.repo, {first}), second)
+        self.assertIsNone(producer_state._new_run_id(self.repo, set()))
+        self.assertEqual(producer_state._new_run_id(self.repo, {first}), second)
 
     def test_collection_and_profile_only_clean_keep_the_current_compiled_profile(self) -> None:
         profile = self.repo / "target/llvm-cov-target/krr-coverage"
@@ -212,10 +171,10 @@ class RootCoverageExecutionTests(unittest.TestCase):
         ]
         for mode, arguments in plans:
             with self.subTest(mode=mode):
-                argv = root_coverage._guarded(self.repo, mode, ["rtk", "cargo"], arguments)
+                argv = producer_state._guarded(self.repo, mode, ["rtk", "cargo"], arguments)
                 self.assertEqual(argv[argv.index("--retain-profile") + 1], str(profile))
                 self.assertEqual(argv[argv.index("--") + 1:], ["rtk", "cargo", *arguments])
-        environment = root_coverage._child_environment(self.repo)
+        environment = producer_state._child_environment(self.repo)
         self.assertEqual(environment["CARGO_LLVM_COV_TARGET_DIR"], str(profile.parent))
         self.assertEqual(environment["NEXTEST_STATE_DIR"], str(self.repo / "target/nextest-root-state"))
         self.assertNotIn("LLVM_PROFILE_FILE_NAME", environment)

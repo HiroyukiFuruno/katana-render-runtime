@@ -114,6 +114,9 @@ export function validationWidthCommands(): void {
     expect(actualRecipeBody("owned-validation-contract-check").split("\n")).toEqual([
       "bun scripts/quality/owned-validation-contract.ts",
       "uv run --no-project --with-requirements {{quote(HTML_PERFORMANCE_PYTHON_REQUIREMENTS)}} python3 -m unittest discover -s scripts/mermaid -p native_cli_build_producer_test.py --failfast",
+      "just native-coverage-cargo-inputs",
+    ]);
+    expect(actualRecipeBody("native-coverage-cargo-inputs").split("\n")).toEqual([
       '{{CARGO}} metadata --locked --all-features --format-version 1 --manifest-path "{{REPO_ROOT}}/Cargo.toml" > /dev/null',
       '{{CARGO}} metadata --locked --no-default-features --features baseline --format-version 1 --manifest-path "{{REPO_ROOT}}/scripts/html/performance-harness/Cargo.toml" > /dev/null',
       '{{CARGO}} metadata --locked --no-default-features --features candidate --format-version 1 --manifest-path "{{REPO_ROOT}}/scripts/html/performance-harness/Cargo.toml" > /dev/null',
