@@ -91,6 +91,9 @@ if split:
          "--root", ".", "--mode", "changed", "--base", "805d199265c015b515af11f3e5db640a59203d04"],
         ["scripts/release/module_graph.py"],
         ["scripts/release/module_proof_test.py"],
+        ["scripts/release/module_workflows_test.py"],
+        ["scripts/release/module_asset_provenance_test.py"],
+        ["scripts/release/module_svg_provenance_test.py"],
         ["scripts/release/module_proof.py", "check"],
     ):
         subprocess.run([sys.executable, "-B", *command], check=True)
