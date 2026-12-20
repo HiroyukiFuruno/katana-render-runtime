@@ -12,6 +12,7 @@ GROUPS = {
     "scripts/release/verify_dependency_freshness_test.py": "freshness_cases_",
     "scripts/release/produce_html_performance_evidence_test.py": "producer_",
     "scripts/release/verify_html_performance_evidence_test.py": "proof_",
+    "scripts/release/html_performance_source_reuse_test.py": "source_reuse_cases_",
 }
 
 Ref = tuple[str, str]

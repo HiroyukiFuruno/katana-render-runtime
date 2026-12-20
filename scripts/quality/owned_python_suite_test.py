@@ -39,3 +39,23 @@ class PythonSuiteTest(unittest.TestCase):
         sources = INPUT.copy()
         del sources[ENTRY]
         self.assertIn(PART, test_owners(sources)[1])
+
+    def test_program_evidence_and_source_reuse_have_independent_entry_points(self) -> None:
+        root = "scripts/release/"
+        entries = {
+            root + "verify_html_performance_evidence_test.py": "proof_measurement",
+            root + "html_performance_source_reuse_test.py": "source_reuse_cases_checkout",
+        }
+        sources: dict[str, str] = {}
+        for name, module in entries.items():
+            sources[name] = f"from {module} import Cases as Cases"
+            sources[root + module + ".py"] = "import unittest\nclass Cases(unittest.TestCase):\n def test_case(self): pass"
+        owners, broken = test_owners(sources)
+        self.assertFalse(broken)
+        for name, module in entries.items():
+            self.assertEqual(owners[root + module + ".py"][0], name)
+        suite, reuse = entries
+        owners, broken = test_owners(sources | {reuse: "import unittest"})
+        self.assertIn(reuse, broken)
+        self.assertNotIn(suite, broken)
+        self.assertEqual(owners[suite][0], suite)
