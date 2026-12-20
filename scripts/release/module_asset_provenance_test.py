@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import hashlib
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from freshness_metadata import release_cargo_manifests
+from freshness_metadata import cargo_metadata, release_cargo_manifests
 from freshness_model import Package
 from module_asset_provenance import OWNED, direct_assets, verify_asset
 
@@ -16,6 +18,19 @@ class ModuleAssetTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.owner = self.root / "published"
+
+    def test_metadata_is_utf8_independent_of_the_host_locale(self) -> None:
+        metadata = subprocess.CompletedProcess(["cargo"], 0, '{"workspace_root":"検証"}'.encode())
+        with patch.object(subprocess, "run", return_value=metadata) as run:
+            self.assertEqual(cargo_metadata(self.root), {"workspace_root": "検証"})
+        self.assertFalse(run.call_args.kwargs.get("text"))
+
+    def test_metadata_rejects_invalid_utf8(self) -> None:
+        invalid = subprocess.CompletedProcess(["cargo"], 0, b'{"workspace_root":"\xff"}')
+        with patch.object(subprocess, "run", return_value=invalid), self.assertRaisesRegex(
+            ValueError, "cargo metadata failed",
+        ):
+            cargo_metadata(self.root)
 
     def prepare(self, kind: str) -> tuple[Path, Path, str]:
         _, version, name = OWNED[kind]

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 IMPORT = re.compile(r"import '(scripts/just/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.just)'")
@@ -35,4 +36,5 @@ def read_justfile(root: Path) -> str:
 
 
 if __name__ == "__main__":
-    print(read_justfile(Path(__file__).resolve().parents[2]), end="")
+    # Rust 側は UTF-8 と LF でレシピの境界を検査する。
+    sys.stdout.buffer.write(read_justfile(Path(__file__).resolve().parents[2]).encode("utf-8"))

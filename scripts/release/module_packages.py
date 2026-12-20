@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from freshness_metadata import cargo_metadata
@@ -28,7 +29,7 @@ GROUPS = {
 def package_files(package: str) -> list[str]:
     return subprocess.check_output(
         ["cargo", "package", "-p", package, "--locked", "--allow-dirty", "--list"],
-        cwd=ROOT, text=True,
+        cwd=ROOT, encoding="utf-8",
     ).splitlines()
 
 
@@ -62,6 +63,10 @@ def asset_sources(metadata: dict[str, object]) -> dict[str, str]:
     return sources
 
 
+def write_directory(directory: Path) -> None:
+    sys.stdout.buffer.write(f"{directory}\n".encode())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", "html-sources", "mermaid-sources", "mathjax-sources", *SOURCE_ROOTS])
@@ -84,10 +89,10 @@ def main() -> None:
             proof = json.loads((ROOT / "docs/release/module-proofs.json").read_bytes())["crates"][HTML]
             print(json.dumps({"version": proof["version"], "checksum": proof["checksum"], "sources": sources}))
         else:
-            print(directory)
+            write_directory(directory)
         return
     if group in SOURCE_ROOTS:
-        print(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))
+        write_directory(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))
         return
     runtime = package_files("katana-render-runtime")
     verify_runtime(runtime)

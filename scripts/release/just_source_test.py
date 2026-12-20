@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -20,6 +23,17 @@ class JustSourceTest(TestCase):
     def test_import_order_and_whitespace(self) -> None:
         self.just.write_text("first:\n" + self.directive + "last:\n")
         self.assertEqual(read_justfile(self.root), "first:\nassets:\n    echo assets\n\nlast:\n")
+
+    def test_cli_outputs_utf8_and_lf_under_a_legacy_code_page(self) -> None:
+        script = self.root / "scripts/release/just_source.py"
+        script.parent.mkdir()
+        script.write_bytes(Path(__file__).with_name(script.name).read_bytes())
+        self.just.write_bytes(self.directive.replace("\n", "\r\n").encode())
+        self.part.write_bytes("assets:\r\n    echo 公開\r\n".encode())
+        output = subprocess.check_output(
+            [sys.executable, "-B", str(script)], env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        )
+        self.assertEqual(output, "assets:\n    echo 公開\n\n".encode())
 
     def test_unsupported_and_duplicate_imports(self) -> None:
         for value in [

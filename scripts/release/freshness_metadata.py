@@ -55,9 +55,9 @@ def _string_keyed_object(value: object, message: str) -> dict[str, object]:
 def cargo_metadata(root: Path) -> dict[str, object]:
     command = ["cargo", "metadata", "--format-version=1", "--all-features", "--locked", "--manifest-path", str(root / "Cargo.toml")]
     try:
-        completed = subprocess.run(command, check=True, capture_output=True, text=True)
-        payload = json.loads(completed.stdout)
-    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        completed = subprocess.run(command, check=True, capture_output=True)
+        payload = json.loads(completed.stdout.decode("utf-8"))
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"cargo metadata failed: {exc}") from exc
     return _string_keyed_object(payload, "cargo metadata response must be a JSON object")
 
