@@ -134,6 +134,31 @@ class ReleaseWorkflowCoverageTest(ReleaseWorkflowContractBase):
                     repair_cached_v8.repair(root)
                 self.assertEqual(run.call_args_list, [call(args, cwd=root, check=True) for args in expected_calls])
 
+    def test_ubuntu_repairs_the_selected_profile_without_invalidating_healthy_profiles(self) -> None:
+        for target, name in (
+            ("target", "release"),
+            ("target/llvm-cov-target", "krr-coverage"),
+            ("target/llvm-cov-performance-candidate", "krr-coverage"),
+        ):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.4.27"\n')
+                output = root / target / name / "gn_out"
+                binding = output / "src-binding/src_binding_release_x86_64-unknown-linux-gnu.rs"
+                archive = output / "obj/librusty_v8.a"
+                for resource in (archive, binding):
+                    resource.parent.mkdir(parents=True)
+                    resource.write_bytes(b"valid")
+                with patch.object(subprocess, "run", autospec=True) as run:
+                    repair_cached_v8.repair(root)
+                    run.assert_not_called()
+                    binding.unlink()
+                    repair_cached_v8.repair(root)
+                    run.assert_called_once_with(
+                        ["cargo", "clean", "--target-dir", target, "-p", "katana-js-runtime", "--profile", name],
+                        cwd=root, check=True,
+                    )
+
     def test_cold_v8_cache_needs_no_cleanup_and_clean_errors_are_propagated(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

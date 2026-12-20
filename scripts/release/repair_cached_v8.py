@@ -11,33 +11,37 @@ OUTPUTS = (
 )
 
 
-def restored_targets(root: Path) -> tuple[Path, ...]:
+def restored_profiles(root: Path) -> tuple[tuple[Path, str], ...]:
     with (root / "Cargo.toml").open("rb") as stream:
         version = tomllib.load(stream)["workspace"]["package"]["version"]
     if not isinstance(version, str) or not version or "/" in version or "\\" in version:
         raise ValueError("invalid workspace package version")
     target = Path("target")
     return (
-        target,
-        target / "llvm-cov-target",
-        target / "package" / f"katana-render-runtime-{version}" / "target",
+        (target, "debug"),
+        (target, "release"),
+        (target / "llvm-cov-target", "debug"),
+        (target / "llvm-cov-target", "krr-coverage"),
+        (target / "llvm-cov-performance-candidate", "krr-coverage"),
+        (target / "package" / f"katana-render-runtime-{version}" / "target", "debug"),
     )
 
 
 def repair(root: Path) -> None:
     # rust-cache は build と .fingerprint を残すが、同階層の gn_out は保存しない。
     # 型検査は Rust のバインディング、リンクは静的ライブラリに依存する。
-    for relative in restored_targets(root):
-        target = root / relative
-        profile = target / "debug"
+    for relative, name in restored_profiles(root):
+        profile = root / relative / name
         if not profile.exists():
             continue
         if not profile.is_dir() or profile.resolve() != profile:
             raise ValueError(f"unexpected build directory: {profile}")
-        files = (profile / "gn_out" / name for name in OUTPUTS)
+        files = (profile / "gn_out" / filename for filename in OUTPUTS)
         if not all(path.is_file() and path.stat().st_size > 0 for path in files):
+            # cargo clean -p の既定対象は debug。別プロファイルの記録は個別に無効化する。
+            selection = [] if name == "debug" else ["--profile", name]
             subprocess.run(
-                ["cargo", "clean", "--target-dir", str(relative), "-p", "katana-js-runtime"],
+                ["cargo", "clean", "--target-dir", str(relative), "-p", "katana-js-runtime", *selection],
                 cwd=root,
                 check=True,
             )
