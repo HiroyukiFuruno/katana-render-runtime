@@ -17,7 +17,7 @@ mod measurement;
 mod native_frame_capture;
 mod operations;
 mod options;
-#[path = "../../../../crates/katana-render-runtime/src/system/process.rs"]
+#[path = "../../../../crates/katana-render-runtime-cli/src/system/process.rs"]
 mod process;
 mod provenance;
 mod rss;

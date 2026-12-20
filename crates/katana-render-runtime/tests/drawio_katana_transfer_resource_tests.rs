@@ -1,5 +1,23 @@
 use super::*;
 
+#[test]
+fn drawio_compat_default_path_matches_owner_asset_path() {
+    assert_eq!(
+        DrawioRendererOps::default_install_path(),
+        katana_render_drawio::markdown::drawio_renderer::DrawioRendererOps::default_install_path(),
+    );
+}
+
+#[rstest::rstest]
+#[case::mermaid(DiagramKind::Mermaid)]
+#[case::plantuml(DiagramKind::PlantUml)]
+#[case::mathjax(DiagramKind::MathJax)]
+fn missing_explicit_drawio_path_preserves_not_installed_for_non_drawio_kinds(
+    #[case] kind: DiagramKind,
+) -> TestResult<()> {
+    assert_missing_drawio_runtime(kind)
+}
+
 #[rstest::rstest]
 #[case::cdn3("cdn3")]
 #[case::cdn0("cdn0")]

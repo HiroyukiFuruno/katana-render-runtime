@@ -174,12 +174,11 @@ impl Drop for Fixture {
     }
 }
 
+#[path = "../../../tests/support/pre_split_fixture.rs"]
+mod pre_split_fixture;
+
 pub(super) fn repository_root() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("repository root")?
-        .to_path_buf())
+    Ok(pre_split_fixture::root()?)
 }
 
 #[cfg(test)]

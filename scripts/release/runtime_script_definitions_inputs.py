@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 
-import runtime_script_tool_fingerprint_inputs as common
+import runtime_script_fingerprint_files as common
 
 PROFILE = "runtime-unused-bundle-definitions"
 SEMANTIC_SCOPE = "krr-runtime-definitions-profile-inputs-v1"

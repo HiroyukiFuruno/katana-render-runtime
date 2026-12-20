@@ -1,0 +1,11 @@
+from __future__ import annotations
+
+from proof_performance_json_boundary_acquired_versioned_evidence_is import PerformanceJsonBoundaryTestAcquiredVersionedEvidenceIsCases
+from proof_performance_json_boundary_json_container_and_text import PerformanceJsonBoundaryTestJsonContainerAndTextCases
+
+
+class PerformanceJsonBoundaryTest(
+    PerformanceJsonBoundaryTestAcquiredVersionedEvidenceIsCases,
+    PerformanceJsonBoundaryTestJsonContainerAndTextCases,
+):
+    pass

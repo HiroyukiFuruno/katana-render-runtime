@@ -1,0 +1,11 @@
+from __future__ import annotations
+
+from producer_measurement_lifecycle_integration_tests_actual_exit_keeps_raw import MeasurementLifecycleIntegrationTestsActualExitKeepsRawCases
+from producer_measurement_lifecycle_integration_tests_immutable_git_metadata_cache import MeasurementLifecycleIntegrationTestsImmutableGitMetadataCacheCases
+
+
+class MeasurementLifecycleIntegrationTests(
+    MeasurementLifecycleIntegrationTestsActualExitKeepsRawCases,
+    MeasurementLifecycleIntegrationTestsImmutableGitMetadataCacheCases,
+):
+    pass

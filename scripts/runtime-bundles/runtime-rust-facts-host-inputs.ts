@@ -3,8 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { z } from "zod";
-import { canonicalRegularFile } from "../mermaid/native-build-receipt";
+import type { z } from "zod";
+import { packageRoots, sourceFiles } from "./runtime-rust-facts-host-metadata";
+
+export { parseRustFactsHostMetadata } from "./runtime-rust-facts-host-metadata";
+
 import {
   hostEnvironmentDigest,
   hostFileRecord,
@@ -14,64 +17,30 @@ import {
 export { hostFileRecord } from "./runtime-rust-facts-host-protocol";
 export type RustFactsHostInputs = z.infer<typeof hostInputsSchema>;
 
-const metadataSchema = z.object({
-  packages: z.array(z.object({ id: z.string(), name: z.string(), manifest_path: z.string() })),
-  resolve: z.object({
-    nodes: z.array(z.object({ id: z.string(), dependencies: z.array(z.string()) })),
-  }),
-  target_directory: z.string(),
-});
-
-export function parseRustFactsHostMetadata(bytes: Buffer): unknown {
-  const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  return metadataSchema.parse(value);
-}
-
-function packageRoots(root: string, value: unknown): string[] {
-  const metadata = metadataSchema.parse(value);
-  if (metadata.target_directory !== path.join(root, "target"))
-    throw new Error("Rust facts host metadata target differs");
-  const host = metadata.packages.filter(
-    (item) =>
-      item.name === "kdr-linter" &&
-      item.manifest_path === path.join(root, "crates/kdr-linter/Cargo.toml"),
-  );
-  if (host.length !== 1 || !host[0]) throw new Error("Rust facts host package is not unique");
-  const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
-  const packages = new Map(metadata.packages.map((item) => [item.id, item]));
-  if (nodes.size !== metadata.resolve.nodes.length || packages.size !== metadata.packages.length)
-    throw new Error("Rust facts host dependency metadata is ambiguous");
-  const queue = [host[0].id];
-  const visited = new Set<string>();
-  const roots: string[] = [];
-  for (const id of queue) {
-    if (visited.has(id)) continue;
-    visited.add(id);
-    const node = nodes.get(id);
-    const item = packages.get(id);
-    if (!node || !item) throw new Error("Rust facts host dependency metadata is incomplete");
-    roots.push(path.dirname(canonicalRegularFile(item.manifest_path, "host dependency manifest")));
-    queue.push(...node.dependencies);
-  }
-  return [...new Set(roots)].sort();
-}
-
-function sourceFiles(directory: string): string[] {
-  if (
-    !path.isAbsolute(directory) ||
-    fs.realpathSync(directory) !== directory ||
-    !fs.lstatSync(directory).isDirectory()
-  )
-    throw new Error("unsafe host source directory");
-  return fs
-    .readdirSync(directory, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((item) => {
-      const file = path.join(directory, item.name);
-      if (item.isSymbolicLink()) throw new Error("host source closure contains a symlink");
-      return item.isDirectory() ? sourceFiles(file) : [canonicalRegularFile(file, "host source")];
-    });
-}
+export const hostAuthorityFiles = Object.freeze([
+  "Cargo.toml",
+  "Cargo.lock",
+  "Justfile",
+  "moon.yml",
+  "package.json",
+  "bun.lock",
+  "scripts/runtime-bundles/runtime-rust-facts-host.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts",
+  "scripts/runtime-bundles/mathjax-source-files.ts",
+  "scripts/runtime-bundles/mathjax-owned-diagnostics.ts",
+  "scripts/runtime-bundles/pre-split-mathjax-facts.ts",
+  "scripts/runtime-bundles/pre-split-facts.ts",
+  "scripts/runtime-bundles/pre-split-rust.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts",
+  "crates/kdr-linter/tests/support/pre_split_fixture.rs",
+  "scripts/runtime-bundles/runtime-unused-mathjax.ts",
+  "scripts/runtime-bundles/runtime-unused-native-width-hash.ts",
+  "scripts/runtime-bundles/runtime-unused-rust-classic.ts",
+  "scripts/html/harness-contract-graph.ts",
+  "scripts/html/harness-contract-policy.json",
+  "scripts/quality/owned-validation-contract.ts",
+] as const);
 
 function configurationFiles(root: string, environment: NodeJS.ProcessEnv): string[] {
   const home = environment.HOME ?? os.homedir();
@@ -199,29 +168,12 @@ export function currentRustFactsHostInputs(
 ): RustFactsHostInputs {
   if (!path.isAbsolute(root) || fs.realpathSync(root) !== root || !fs.lstatSync(root).isDirectory())
     throw new Error("Rust facts host root is not canonical");
-  const authority = [
-    "Cargo.toml",
-    "Cargo.lock",
-    "Justfile",
-    "moon.yml",
-    "package.json",
-    "bun.lock",
-    "scripts/runtime-bundles/runtime-rust-facts-host.ts",
-    "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts",
-    "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts",
-    "scripts/runtime-bundles/runtime-unused-mathjax.ts",
-    "scripts/runtime-bundles/runtime-unused-native-width-hash.ts",
-    "scripts/runtime-bundles/runtime-unused-rust-classic.ts",
-    "scripts/html/harness-contract-graph.ts",
-    "scripts/html/harness-contract-policy.json",
-    "scripts/quality/owned-validation-contract.ts",
-  ];
   const files = [
     ...packageRoots(root, metadata).flatMap(sourceFiles),
     // guard/lock/toml_loaderとvendored _tomliはPython sourceを使い、.pyc生成物は入力ではない。
     ...sourceFiles(path.join(root, "scripts/build")).filter((file) => file.endsWith(".py")),
     ...sourceFiles(path.join(root, "scripts/release")).filter((file) => file.endsWith(".py")),
-    ...authority.map((relative) => path.join(root, relative)),
+    ...hostAuthorityFiles.map((relative) => path.join(root, relative)),
     ...configurationFiles(root, environment),
   ];
   return hostInputsSchema.parse({

@@ -1,0 +1,86 @@
+export const bindingMutations = [
+  [
+    "factory process member mutation",
+    "scripts/runtime-bundles/runtime-unused-contexts.ts",
+    "export function actualOfficialStrictInputs():",
+    "process.env = {};\nexport function actualOfficialStrictInputs():",
+  ],
+  [
+    "CLI receiver module process shadow",
+    "scripts/mermaid/diagram-update.ts",
+    "const CliOptions = {",
+    "const process={env:{},cwd:()=>'/forged-cli-root',argv:[]};\nconst CliOptions = {",
+  ],
+  [
+    "CLI receiver os homedir member mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "const CliOptions = {",
+    "os.homedir=()=>'/forged-cli-home';\nconst CliOptions = {",
+  ],
+  [
+    "CLI receiver os alias member mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "const CliOptions = {",
+    "const escapedOs=os; escapedOs.homedir=()=>'/forged-cli-home';\nconst CliOptions = {",
+  ],
+  [
+    "CLI receiver process env member mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "const CliOptions = {",
+    "process.env = {};\nconst CliOptions = {",
+  ],
+  [
+    "CLI receiver reflected process mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "const CliOptions = {",
+    'globalThis["process"]={env:{},cwd:()=>"/forged",argv:[]};\nconst CliOptions = {',
+  ],
+  [
+    "CLI receiver main argv replacement",
+    "scripts/mermaid/diagram-update.ts",
+    "CliOptions.parse(process.argv.slice(2))",
+    "CliOptions.parse([])",
+  ],
+  [
+    "CLI receiver help mutates argv before selection",
+    "scripts/mermaid/diagram-update.ts",
+    "  exitIfHelp(argv: string[]) {",
+    "  exitIfHelp(argv: string[]) {\n    argv.splice(0);",
+  ],
+  [
+    "CLI receiver parse facade reassignment",
+    "scripts/mermaid/diagram-update.ts",
+    "if (import.meta.main)\n",
+    "CliOptions.parse = () => ({} as CliParsedOptions);\nif (import.meta.main)\n",
+  ],
+  [
+    "CLI result Mermaid return override",
+    "scripts/mermaid/diagram-update.ts",
+    "      ...assetInputs,",
+    "      ...assetInputs, mermaidJs: '/forged-consumer-mermaid.js',",
+  ],
+  [
+    "CLI result Zenuml return override",
+    "scripts/mermaid/diagram-update.ts",
+    "      ...assetInputs,",
+    "      ...assetInputs, mermaidZenumlJs: '/forged-consumer-zenuml.js',",
+  ],
+  [
+    "CLI result both return overrides",
+    "scripts/mermaid/diagram-update.ts",
+    "      ...assetInputs,",
+    "      ...assetInputs, mermaidJs: '/forged-consumer-mermaid.js', mermaidZenumlJs: '/forged-consumer-zenuml.js',",
+  ],
+  [
+    "CLI result computed asset override",
+    "scripts/mermaid/diagram-update.ts",
+    "      ...assetInputs,",
+    "      ...assetInputs, ['mermaid' + 'Js']: '/forged-consumer-mermaid.js',",
+  ],
+  [
+    "CLI result unknown spread after selection",
+    "scripts/mermaid/diagram-update.ts",
+    "      ...assetInputs,",
+    "      ...assetInputs, ...{mermaidJs: '/forged-consumer-mermaid.js'},",
+  ],
+] as const;

@@ -1,0 +1,26 @@
+name: KRR validation scope
+description: Run validation scope for katana-render-runtime
+outputs:
+  scope:
+    description: Required validation scope
+    value: ${{ steps.classify.outputs.scope }}
+runs:
+  using: composite
+  steps:
+      - name: Classify validation scope
+        id: classify
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          scope=full
+          if [[ "$EVENT_NAME" == 'pull_request' && "$PR_HEAD_REPOSITORY" == "$REPOSITORY" && "$PR_HEAD_REF" == release/ci-* ]]; then
+            scope="$(python3 scripts/hooks/validation_scope.py --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA")"
+          fi
+          test "$scope" = automation || test "$scope" = full
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"

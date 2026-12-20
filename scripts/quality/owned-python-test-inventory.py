@@ -7,7 +7,10 @@ import ast
 import json
 import sys
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
+
+from owned_python_bindings import mutates_unittest_attribute, statement_bound_names
+from owned_python_suite import test_owners
 
 Kind = Literal["unittest", "none", "unknown"]
 
@@ -15,6 +18,7 @@ Kind = Literal["unittest", "none", "unknown"]
 class InventoryRecord(TypedDict):
     path: str
     kind: Kind
+    entry: NotRequired[str]
 
 
 def _is_testcase_reference(node: ast.expr, unittest_names: set[str], testcase_names: set[str]) -> bool:
@@ -36,7 +40,7 @@ def _looks_like_unsupported_testcase(node: ast.expr) -> bool:
     return isinstance(node, (ast.Call, ast.Subscript))
 
 
-def classify_python_source(source: str) -> Kind:
+def classify_python_source(source: str, *, suite_classes: frozenset[str] = frozenset()) -> Kind:
     """Classify source from its AST; no source code is imported or executed."""
     tree = ast.parse(source)
     unittest_names: set[str] = set()
@@ -58,7 +62,7 @@ def classify_python_source(source: str) -> Kind:
     imported_names = unittest_names | testcase_names
     seen_import_bindings: set[str] = set()
     for statement in tree.body:
-        names = _statement_bound_names(statement)
+        names = statement_bound_names(statement)
         if isinstance(statement, (ast.Import, ast.ImportFrom)):
             for name in names & imported_names:
                 if name in seen_import_bindings:
@@ -66,7 +70,7 @@ def classify_python_source(source: str) -> Kind:
                 seen_import_bindings.add(name)
         else:
             shadowed_names.update(names & imported_names)
-        if _mutates_unittest_attribute(statement, unittest_names):
+        if mutates_unittest_attribute(statement, unittest_names):
             shadowed_names.update(unittest_names)
 
     if shadowed_names:
@@ -81,7 +85,7 @@ def classify_python_source(source: str) -> Kind:
         unknown_base = False
         for base in class_node.bases:
             local_base = isinstance(base, ast.Name) and base.id in known_local
-            if _is_testcase_reference(base, unittest_names, testcase_names) or local_base:
+            if _is_testcase_reference(base, unittest_names, testcase_names) or local_base or class_node.name in suite_classes:
                 recognized_base = True
             elif not (isinstance(base, ast.Name) and base.id == "object"):
                 unknown_base = True
@@ -94,69 +98,17 @@ def classify_python_source(source: str) -> Kind:
     rebound_local: set[str] = set()
     seen_classes: set[str] = set()
     for statement in tree.body:
-        names = _statement_bound_names(statement) & known_local
+        names = statement_bound_names(statement) & known_local
         if isinstance(statement, ast.ClassDef):
             rebound_local.update(names & seen_classes)
             seen_classes.update(names)
         else:
             rebound_local.update(names)
-        if _mutates_unittest_attribute(statement, known_local, {"__bases__", "__class__", "__mro_entries__"}):
+        if mutates_unittest_attribute(statement, known_local, {"__bases__", "__class__", "__mro_entries__"}):
             rebound_local.update(known_local)
     if unsupported or rebound_local:
         return "unknown"
     return "unittest" if recognized else "none"
-
-
-def _statement_bound_names(statement: ast.stmt) -> set[str]:
-    names: set[str] = set()
-    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        names.add(statement.name)
-    elif isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-        targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
-        for target in targets:
-            names.update(_bound_names(target))
-    elif isinstance(statement, (ast.For, ast.AsyncFor)):
-        names.update(_bound_names(statement.target))
-    elif isinstance(statement, (ast.With, ast.AsyncWith)):
-        for item in statement.items:
-            if item.optional_vars is not None:
-                names.update(_bound_names(item.optional_vars))
-    elif isinstance(statement, ast.Delete):
-        for target in statement.targets:
-            names.update(_bound_names(target))
-    elif isinstance(statement, ast.Import):
-        names.update(alias.asname or alias.name.split(".", 1)[0] for alias in statement.names)
-    elif isinstance(statement, ast.ImportFrom):
-        names.update(alias.asname or alias.name for alias in statement.names)
-    return names
-
-
-def _bound_names(node: ast.expr) -> set[str]:
-    if isinstance(node, ast.Name):
-        return {node.id}
-    if isinstance(node, (ast.Tuple, ast.List)):
-        names: set[str] = set()
-        for element in node.elts:
-            names.update(_bound_names(element))
-        return names
-    return set()
-
-
-def _mutates_unittest_attribute(
-    statement: ast.stmt, unittest_names: set[str], attributes: set[str] | None = None,
-) -> bool:
-    targets: list[ast.expr] = []
-    if isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-        targets.extend(statement.targets if isinstance(statement, ast.Assign) else [statement.target])
-    elif isinstance(statement, ast.Delete):
-        targets.extend(statement.targets)
-    return any(
-        isinstance(target, ast.Attribute)
-        and isinstance(target.value, ast.Name)
-        and target.value.id in unittest_names
-        and target.attr in (attributes if attributes is not None else {"TestCase"})
-        for target in targets
-    )
 
 
 def _validated_root(value: str) -> Path:
@@ -192,12 +144,23 @@ def inventory_paths(root: Path, paths: object) -> list[InventoryRecord]:
     if not isinstance(paths, list):
         raise ValueError("stdin must contain a JSON array of strings")
     records: list[InventoryRecord] = []
+    sources: dict[str, str] = {}
     for relative in paths:
         if not isinstance(relative, str):
             raise ValueError("stdin must contain a JSON array of strings")
         source = _validated_source(root, relative)
-        kind = classify_python_source(source.read_text(encoding="utf-8"))
-        records.append({"path": relative, "kind": kind})
+        sources[relative] = source.read_text(encoding="utf-8")
+    owners, broken = test_owners(sources)
+    for name in paths:
+        entry = owners.get(name)
+        kind = classify_python_source(sources[name], suite_classes=entry[1] if entry else frozenset())
+        record: InventoryRecord = {"path": name, "kind": kind}
+        if name in broken:
+            record["kind"] = "unknown"
+        elif entry and kind != "unknown":
+            record["kind"] = "unittest"
+            record["entry"] = entry[0]
+        records.append(record)
     return records
 
 

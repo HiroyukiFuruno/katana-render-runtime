@@ -2,15 +2,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DrawioWarExtractor } from "./drawio-war-extractor";
+import { publishedAssetChecksum, publishedAssetSources } from "./published-asset";
 import {
   isPatchedRuntimeAsset,
   RuntimeAssetCatalog,
-  RuntimeAssetCatalogSource,
   RuntimeAssetChecksum,
   type RuntimeAssetDefinition,
   RuntimeAssetPaths,
 } from "./runtime-asset-common";
 import { RuntimePackageAssetCompressor } from "./runtime-package-asset-compressor";
+import { RuntimeSourceUpdater } from "./runtime-source-updater";
+
+export { RuntimeSourceUpdater };
 
 export const drawioLicenseUrl = (version: string): string =>
   `https://raw.githubusercontent.com/jgraph/drawio/v${version}/LICENSE`;
@@ -38,15 +41,29 @@ export async function downloadOfficialDrawioLicense(
 }
 
 class RuntimeAssetDownloader {
-  async download(definition: RuntimeAssetDefinition, version: string): Promise<void> {
+  async download(
+    definition: RuntimeAssetDefinition,
+    version: string,
+    expected: string,
+  ): Promise<void> {
     const target = RuntimeAssetPaths.assetFile(definition, version);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    if (definition.kind === "drawio") {
-      await this.downloadDrawio(definition.downloadUrl(version), target);
-      await this.downloadDrawioLicense(version);
-      return;
+    const directory = path.dirname(target);
+    fs.mkdirSync(directory, { recursive: true });
+    const staging = fs.mkdtempSync(path.join(directory, ".download-"));
+    try {
+      const file = path.join(staging, definition.fileName);
+      if (definition.kind === "drawio") {
+        await this.downloadDrawio(definition.downloadUrl(version), file);
+      } else {
+        await this.downloadFile(definition.downloadUrl(version), file);
+      }
+      if (RuntimeAssetChecksum.digestFile(file) !== expected)
+        throw new Error(`Downloaded asset differs from published owner: ${definition.kind}`);
+      if (definition.kind === "drawio") await this.downloadDrawioLicense(version);
+      fs.renameSync(file, target);
+    } finally {
+      fs.rmSync(staging, { recursive: true, force: true });
     }
-    await this.downloadFile(definition.downloadUrl(version), target);
   }
 
   private async downloadFile(url: string, target: string) {
@@ -73,180 +90,6 @@ class RuntimeAssetDownloader {
   }
 }
 
-export class RuntimeSourceUpdater {
-  update(definition: RuntimeAssetDefinition, version: string, checksum: string) {
-    const documentationPath = "docs/runtime-assets.md";
-    const documentation = fs.readFileSync(documentationPath, "utf8");
-    const updatedDocumentation = this.replaceRuntimeAssetDocumentation(
-      documentation,
-      definition,
-      version,
-      checksum,
-    );
-
-    this.updateRust(definition, version, checksum);
-    this.updateMermaidZenumlReferences(definition, version);
-    if (definition.kind !== "mathjax") {
-      this.updatePackageInclude(definition, version);
-    }
-    this.updateJustfile(definition, version, checksum);
-    this.updateScriptCatalog(definition, version, checksum);
-    fs.writeFileSync(documentationPath, updatedDocumentation, "utf8");
-  }
-
-  replaceRuntimeAssetDocumentation(
-    source: string,
-    definition: RuntimeAssetDefinition,
-    version: string,
-    checksum: string,
-  ): string {
-    const displayName = definition.kind === "plantuml" ? "PlantUML" : definition.displayName;
-    const assetPath =
-      definition.kind === "plantuml"
-        ? RuntimeAssetPaths.checksumFile(definition, version)
-        : RuntimeAssetPaths.assetFile(definition, version);
-    const portableAssetPath = assetPath.replaceAll("\\", "/");
-    const lines = source.split("\n");
-    const rowIndexes = lines.flatMap((line, index) => {
-      const columns = line.split("|");
-      return columns[1]?.trim() === displayName ? [index] : [];
-    });
-    const rowIndex = rowIndexes[0];
-    if (rowIndexes.length !== 1 || rowIndex === undefined) {
-      throw new Error(`Runtime asset documentation row must be unique: ${displayName}`);
-    }
-
-    lines[rowIndex] =
-      `| ${displayName} | ${version} | \`${portableAssetPath}\` | \`${checksum}\` |`;
-    return lines.join("\n");
-  }
-
-  private updateRust(definition: RuntimeAssetDefinition, version: string, checksum: string) {
-    const sourcePath =
-      definition.kind === "plantuml"
-        ? RuntimeAssetPaths.plantumlAssetRust()
-        : RuntimeAssetPaths.runtimeAssetsRust();
-    let source = fs.readFileSync(sourcePath, "utf8");
-    source = this.replaceConst(source, definition.rustVersionConst, version);
-    source = this.replaceConst(source, definition.rustChecksumConst, checksum);
-    source = this.replaceConst(
-      source,
-      definition.rustDownloadConst,
-      definition.releasePageUrl(version),
-    );
-    if (
-      definition.kind !== "mermaid-zenuml" &&
-      definition.kind !== "zenuml-core" &&
-      definition.kind !== "drawio" &&
-      definition.kind !== "plantuml" &&
-      definition.kind !== "mathjax"
-    ) {
-      source = this.replaceVendorAssetVersion(source, definition, version);
-    }
-    fs.writeFileSync(sourcePath, source, "utf8");
-  }
-
-  private updateMermaidZenumlReferences(definition: RuntimeAssetDefinition, version: string) {
-    if (definition.kind !== "mermaid-zenuml") {
-      return;
-    }
-    this.updateVendorReference(RuntimeAssetPaths.mermaidDiagramUpdateScript(), definition, version);
-  }
-
-  private updateVendorReference(
-    sourcePath: string,
-    definition: RuntimeAssetDefinition,
-    version: string,
-  ) {
-    const source = fs.readFileSync(sourcePath, "utf8");
-    const updated = this.replaceVendorAssetVersion(source, definition, version);
-    fs.writeFileSync(sourcePath, updated, "utf8");
-  }
-
-  private updatePackageInclude(definition: RuntimeAssetDefinition, version: string) {
-    const cargoToml = RuntimeAssetPaths.rendererCargoToml();
-    const source = fs.readFileSync(cargoToml, "utf8");
-    fs.writeFileSync(cargoToml, this.replacePackageIncludeVersion(source, definition, version));
-  }
-
-  private updateJustfile(definition: RuntimeAssetDefinition, version: string, checksum: string) {
-    const justfile = RuntimeAssetPaths.justfile();
-    const constName = RuntimeAssetPaths.justVersionVariable(definition);
-    const pattern = new RegExp(`${constName} := "[^"]+"`);
-    let source = fs.readFileSync(justfile, "utf8").replace(pattern, `${constName} := "${version}"`);
-    if (definition.kind === "plantuml") {
-      source = source.replace(
-        /PLANTUML_JAR_CHECKSUM := "[^"]+"/,
-        `PLANTUML_JAR_CHECKSUM := "${checksum}"`,
-      );
-    }
-    fs.writeFileSync(justfile, source, "utf8");
-  }
-
-  private updateScriptCatalog(
-    definition: RuntimeAssetDefinition,
-    version: string,
-    checksum: string,
-  ) {
-    const catalogPath = RuntimeAssetPaths.runtimeAssetCommon();
-    const source = fs.readFileSync(catalogPath, "utf8");
-    const updated = RuntimeAssetCatalogSource.updatePinnedAsset(
-      source,
-      definition.kind,
-      version,
-      checksum,
-    );
-    fs.writeFileSync(catalogPath, updated, "utf8");
-  }
-
-  replaceConst(source: string, constName: string, value: string): string {
-    const replacement = `pub const ${constName}: &str = "${value}";`;
-    const pattern = new RegExp(`pub const ${constName}: &str =\\s*"[^"]+";`);
-    return source.replace(pattern, replacement);
-  }
-
-  replaceVendorAssetVersion(
-    source: string,
-    definition: RuntimeAssetDefinition,
-    version: string,
-  ): string {
-    if (definition.kind === "drawio") {
-      return source;
-    }
-    const kind = this.escapePattern(definition.kind);
-    const fileName = this.escapePattern(definition.fileName);
-    const pattern = new RegExp(`(vendor/${kind}/)[^/]+(/${fileName}(?:\\.br)?)`);
-    if (!pattern.test(source)) {
-      throw new Error(`Runtime asset include path not found: ${definition.kind}`);
-    }
-    return source.replace(pattern, `$1${version}$2`);
-  }
-
-  replacePackageIncludeVersion(
-    source: string,
-    definition: RuntimeAssetDefinition,
-    version: string,
-  ): string {
-    const kind = this.escapePattern(definition.kind);
-    if (definition.kind === "plantuml") {
-      const pattern = new RegExp(`("vendor/${kind}/)[^/]+(/plantuml\\.jar\\.sha256",)`);
-      if (!pattern.test(source)) {
-        throw new Error(`Runtime asset package include not found: ${definition.kind}`);
-      }
-      return source.replace(pattern, `$1${version}$2`);
-    }
-    const pattern = new RegExp(`("vendor/${kind}/)[^/]+(/[^"]+",)`, "g");
-    if (!pattern.test(source)) {
-      throw new Error(`Runtime asset package include not found: ${definition.kind}`);
-    }
-    return source.replace(pattern, `$1${version}$2`);
-  }
-
-  private escapePattern(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-}
-
 class UpdateCommand {
   constructor(
     private definition: RuntimeAssetDefinition,
@@ -259,7 +102,8 @@ class UpdateCommand {
         `Patched runtime asset ${this.definition.version} requires explicit patched adoption; ordinary CDN updates are refused`,
       );
     }
-    await new RuntimeAssetDownloader().download(this.definition, this.version);
+    const expected = publishedAssetChecksum(this.definition, this.version, publishedAssetSources());
+    await new RuntimeAssetDownloader().download(this.definition, this.version, expected);
     const checksum = RuntimeAssetChecksum.writeChecksumFile(this.definition, this.version);
     if (RuntimePackageAssetCompressor.supports(this.definition)) {
       new RuntimePackageAssetCompressor().write(this.definition, this.version);

@@ -1,37 +1,12 @@
-//! katana-render-runtime: versioned render runtime.
+//! KatanAの描画機能を従来の公開経路で提供する。
 //!
-//! This crate owns Mermaid / Draw.io / ZenUML / PlantUML / MathJax / HTML rendering
-//! responsibilities extracted from KatanA. KatanA consumes this crate as a
-//! library through the renderer runtime interface defined here.
-//!
-//! The crate deliberately excludes document export and viewer ownership.
-//! It receives already-classified input strings and does not parse Markdown ASTs.
-//! Static HTML document parsing and CSS resolution remain export-only renderer
-//! internals. Interactive viewers use the in-process Rust/V8 browser-session API.
+//! 各描画機能と共通契約は公開済みの所有crateから取り込む。
+//! Markdownの解析、文書のエクスポート、ビューアは呼び出し側が担当する。
 
-extern crate self as markup5ever_rcdom;
-/* WHY: 既存の内部SVG参照を維持し、別crateの公開を配布条件にしない。 */
-extern crate self as resvg;
-
-#[cfg(test)]
-pub(crate) use svg_engine::resvg::tiny_skia;
-pub(crate) use svg_engine::{
-    resvg::{render, render_node},
-    usvg,
-};
-
-mod css_parser_shared;
-mod html_dom;
 pub mod markdown;
 pub mod renderer;
-mod resource_bytes;
-mod svg_engine;
-mod system;
-#[cfg(test)]
-mod test_verdict;
-mod v8_script;
 
-pub use html_dom::{Handle, Node, NodeData, RcDom, SerializableHandle, WeakHandle};
+pub use katana_render_html::{Handle, Node, NodeData, RcDom, SerializableHandle, WeakHandle};
 pub use markdown::plantuml_renderer::{
     PLANTUML_DOWNLOAD_URL, PLANTUML_JAR_CHECKSUM, PLANTUML_JAR_VERSION, PlantUmlThemeCatalog,
 };
@@ -47,9 +22,3 @@ pub use renderer::{
     RenderOutput, RenderPolicy, RenderThemeMode, RenderThemeSnapshot, Renderer, RendererProfile,
     RuntimePathResolver, RuntimeVersion,
 };
-
-extern crate temporal_capi;
-
-#[rustfmt::skip]
-#[path = "../vendor/private-v8/src/mod.rs"]
-mod private_v8;

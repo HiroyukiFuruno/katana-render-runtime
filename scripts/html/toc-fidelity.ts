@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { JsonValue } from "./dynamic-state";
+
+export {
+  tocBinaryFromBuildReport,
+  tocBinaryPathFromBuildReport,
+} from "./diagnostic-build-report";
+
 import {
   assertExpectedInputSha,
   compareImages,
@@ -159,48 +165,4 @@ export function runTocProbe(
   }
   if (report.entries === undefined) throw new Error("Missing TOC entries");
   return validateTocEntries(report.entries);
-}
-
-function runtimeTestExecutable(value: JsonValue): string | undefined {
-  if (typeof value !== "object" || value === null) return undefined;
-  const report = value as Record<string, JsonValue>;
-  if (report.reason !== "compiler-artifact" || typeof report.executable !== "string")
-    return undefined;
-  if (typeof report.target !== "object" || report.target === null) return undefined;
-  if (typeof report.profile !== "object" || report.profile === null) return undefined;
-  const target = report.target as Record<string, JsonValue>;
-  const profile = report.profile as Record<string, JsonValue>;
-  if (target.name !== "katana_render_runtime" || profile.test !== true) return undefined;
-  if (!Array.isArray(target.kind) || !target.kind.includes("lib")) return undefined;
-  return report.executable;
-}
-
-function buildReportExecutables(reportPath: string): string[] {
-  return fs
-    .readFileSync(reportPath, "utf8")
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => runtimeTestExecutable(JSON.parse(line) as JsonValue))
-    .filter((candidate): candidate is string => candidate !== undefined);
-}
-
-function onlyBuildExecutable(candidates: string[]): string {
-  if (candidates.length !== 1 || !candidates[0])
-    throw new Error("Expected one KRR runtime test executable");
-  return candidates[0];
-}
-
-export function tocBinaryPathFromBuildReport(reportPath: string): string {
-  const executable = onlyBuildExecutable(buildReportExecutables(reportPath));
-  if (!path.posix.isAbsolute(executable) && !path.win32.isAbsolute(executable))
-    throw new Error("Expected an absolute KRR runtime test executable");
-  return executable;
-}
-
-export function tocBinaryFromBuildReport(reportPath: string): string {
-  return onlyBuildExecutable(
-    buildReportExecutables(reportPath)
-      .map((candidate) => path.resolve(candidate))
-      .filter((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile()),
-  );
 }

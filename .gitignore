@@ -1,4 +1,6 @@
 /target
+/krr-modules/
+/.codex-attachments/
 # crate単体実行で作られるCargo出力も管理外に保持する。
 /crates/*/target/
 # 単発のrustc出力とLLVM計測データはソースではなく生成物。

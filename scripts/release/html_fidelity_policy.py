@@ -12,9 +12,30 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = Path("scripts/release/html-fidelity-policy.json")
+ACTION_PATHS = tuple(
+    Path(".github/actions") / name / "action.yml" for name in (
+        "asset-tests",
+        "automation-contracts",
+        "automation-source",
+        "html-owner",
+        "linux-contracts",
+        "native-checks",
+        "native-tools",
+        "preflight-tools",
+        "quality-evidence",
+        "runtime-assets",
+        "source-quality",
+        "validation-scope",
+    )
+)
 SOURCE_PATHS = (
+    *ACTION_PATHS,
     Path(".github/workflows/test-and-build.yml"), Path("scripts/release/verify_ci_quality_evidence.py"),
     POLICY_PATH, Path("scripts/release/html_fidelity_policy.py"), Path("Justfile"),
+    *(Path("scripts/just") / (name + ".just") for name in (
+        "rust-quality", "runtime-bundles", "runtime-audit", "html-fidelity", "automation",
+        "release", "html-performance", "plantuml", "mermaid", "drawio",
+    )),
     Path("scripts/html/fidelity-suite.ts"), Path("scripts/html/interim-feature-results.ts"),
     Path("scripts/html/fidelity-acceptance-cli.ts"),
     Path("scripts/html/feature-catalog.ts"), Path("scripts/html/fidelity-phase.ts"),
@@ -37,6 +58,7 @@ def select_html_policy(version: str, source_ref: str, root: Path = ROOT) -> dict
     }
     release95_continuations = {
         "0.4.26": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/138",
+        "0.4.27": "https://github.com/HiroyukiFuruno/katana-render-runtime/issues/149",
     }
     required = {
         "schema": 1, "defaultPhase": "final", "interimRelease": interim_release,
@@ -115,13 +137,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", default=os.environ.get("GITHUB_HEAD_REF") or os.environ.get("GITHUB_REF"))
     parser.add_argument("--head-sha", default=os.environ.get("PR_HEAD_SHA") or os.environ.get("GITHUB_SHA"))
-    parser.add_argument("--format", choices=("json", "recipe"), default="json")
+    parser.add_argument("--format", choices=("json", "recipe", "phase"), default="json")
     args = parser.parse_args()
     source_ref = args.ref or subprocess.check_output(["git", "symbolic-ref", "--short", "HEAD"], cwd=ROOT, text=True).strip()
     if args.head_sha:
         assert_head_source_binding(args.head_sha)
     selection = select_html_policy(workspace_version(), source_ref)
-    if args.format == "recipe":
+    if args.format == "phase":
+        print(selection["phase"])
+    elif args.format == "recipe":
         print(fidelity_recipe_for_phase(selection["phase"]))
     else:
         print(json.dumps(selection, sort_keys=True))

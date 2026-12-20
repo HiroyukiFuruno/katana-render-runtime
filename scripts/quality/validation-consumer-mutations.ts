@@ -1,0 +1,80 @@
+export const consumerMutations = [
+  [
+    "CLI result unknown spread before selection",
+    "scripts/mermaid/diagram-update.ts",
+    "      ...assetInputs,",
+    "      ...{mermaidJs: '/forged-consumer-mermaid.js'}, ...assetInputs,",
+  ],
+  [
+    "CLI result selected object alias mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "    const fixturesDir = path.resolve(",
+    "    const escapedAssets = assetInputs; escapedAssets.mermaidJs = '/forged-consumer-mermaid.js';\n    const fixturesDir = path.resolve(",
+  ],
+  [
+    "CLI result renderer asset mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "    const renderer = new OfficialMermaidRenderer(this.options);",
+    "    this.options.mermaidJs = '/forged-consumer-mermaid.js';\n    const renderer = new OfficialMermaidRenderer(this.options);",
+  ],
+  [
+    "CLI result validation asset mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "    assertReferenceScope(this.options.referenceMode, this.options.referenceScope);",
+    "    this.options.mermaidJs = '/forged-consumer-mermaid.js';\n    assertReferenceScope(this.options.referenceMode, this.options.referenceScope);",
+  ],
+  [
+    "CLI result escaped options mutation",
+    "scripts/mermaid/diagram-update.ts",
+    "    assertReferenceScope(this.options.referenceMode, this.options.referenceScope);",
+    "    const escapedOptions = this.options; escapedOptions.mermaidJs = '/forged-consumer-mermaid.js';\n    assertReferenceScope(this.options.referenceMode, this.options.referenceScope);",
+  ],
+  [
+    "CLI result shadow renderer",
+    "scripts/mermaid/diagram-update.ts",
+    "    const renderer = new OfficialMermaidRenderer(this.options);",
+    "    const OfficialMermaidRenderer = class { constructor(_options: RendererOptions) {} };\n    const renderer = new OfficialMermaidRenderer(this.options);",
+  ],
+  [
+    "CLI result unreachable final return",
+    "scripts/mermaid/diagram-update.ts",
+    "    assertReferenceScope(mode, referenceScope);",
+    "    assertReferenceScope(mode, referenceScope);\n    throw new Error('dead selected return');",
+  ],
+  [
+    "CLI pre-render options ForOf write",
+    "scripts/mermaid/diagram-update.ts",
+    "  private validate() {",
+    "  private validate() {\n    for (this.options.mermaidJs of ['/forged-consumer-mermaid.js']) {}",
+  ],
+  [
+    "CLI pre-render this valueOf alias write",
+    "scripts/mermaid/diagram-update.ts",
+    "  private validate() {",
+    "  private validate() {\n    const receiver = this.valueOf() as this; receiver.options.mermaidJs = '/forged-consumer-mermaid.js';",
+  ],
+  [
+    "CLI pre-render ForIn target in later class method",
+    "scripts/mermaid/diagram-update.ts",
+    "    await renderer.render(fixture);",
+    "    for (this.options.mermaidJs in {'/forged-consumer-mermaid.js': true}) {}\n    await renderer.render(fixture);",
+  ],
+  [
+    "CLI pre-render ForOf destructured target in later class method",
+    "scripts/mermaid/diagram-update.ts",
+    "    await renderer.render(fixture);",
+    "    for ({mermaidJs: this.options.mermaidJs} of [{mermaidJs: '/forged-consumer-mermaid.js'}]) {}\n    await renderer.render(fixture);",
+  ],
+  [
+    "CLI pre-render unknown this call in later class method",
+    "scripts/mermaid/diagram-update.ts",
+    "    await renderer.render(fixture);",
+    "    const receiver = this.valueOf() as this; receiver.options.mermaidJs = '/forged-consumer-mermaid.js';\n    await renderer.render(fixture);",
+  ],
+  [
+    "CLI pre-render unknown options call in later class method",
+    "scripts/mermaid/diagram-update.ts",
+    "    await renderer.render(fixture);",
+    "    const receiver = this.options.valueOf() as CliParsedOptions; receiver.mermaidJs = '/forged-consumer-mermaid.js';\n    await renderer.render(fixture);",
+  ],
+] as const;

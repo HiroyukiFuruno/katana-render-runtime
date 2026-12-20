@@ -1,0 +1,1138 @@
+{
+  "source": {
+    "tag": "v0.4.26",
+    "commit": "e48463b05508d2562193407d2147633b5e546f5c"
+  },
+  "scope": "公開宣言、Cargoマニフェストの選択項目、ソースの固定値。コンパイル、公開動作、実効feature、配布物、利用側の互換性は別途照合する。",
+  "manifests": {
+    "Cargo.toml": {
+      "gitBlob": "b021c1dc3a73e02813059ff6dfe036f9c54139b5",
+      "sha256": "2cff83eda3ba298c3c2c6b1234b19839cbb8567b3fcc00d7ec283c0998ca541a",
+      "workspace": {
+        "members": [
+          "crates/kdr-linter",
+          "crates/katana-render-runtime",
+          "crates/katana-render-runtime-assets",
+          "crates/katana-render-runtime-cli"
+        ],
+        "resolver": "2",
+        "package": {
+          "version": "0.4.26",
+          "edition": "2024",
+          "license": "MIT",
+          "repository": "https://github.com/HiroyukiFuruno/katana-render-runtime",
+          "rust-version": "1.96.0",
+          "authors": [
+            "Hiroyuki Furuno"
+          ],
+          "description": "Versioned render runtime for KatanA diagrams and math (Mermaid, Draw.io, ZenUML, PlantUML, MathJax)."
+        }
+      },
+      "profile": {
+        "dev": {
+          "debug": 1,
+          "package": {
+            "harfrust": {
+              "opt-level": 2
+            },
+            "read-fonts": {
+              "opt-level": 2
+            },
+            "font-types": {
+              "opt-level": 2
+            }
+          }
+        },
+        "krr-coverage": {
+          "inherits": "dev",
+          "debug": 0,
+          "incremental": false
+        }
+      }
+    },
+    "crates/katana-render-runtime/Cargo.toml": {
+      "gitBlob": "428cbdb9f3aa46e45c511b85eb95648a832c5b17",
+      "sha256": "4e5c12db950b1aafdc5773b46dc08807e7cab40bd1820c100fbf66713122589e",
+      "package": {
+        "name": "katana-render-runtime",
+        "autotests": false,
+        "version": {
+          "workspace": true
+        },
+        "edition": {
+          "workspace": true
+        },
+        "rust-version": {
+          "workspace": true
+        },
+        "include": [
+          "Cargo.toml",
+          "build.rs",
+          "assets/fonts/**",
+          "assets/test-fixtures/font-probes/**",
+          "src/**/*.rs",
+          "vendor/svg-engine/**",
+          "vendor/private-v8/**",
+          "src/renderer/backends/html_runtime/*.js",
+          "src/markdown/diagram_runtime/generated/*.js",
+          "src/markdown/diagram_runtime/generated/*.sha256",
+          "src/markdown/mermaid_renderer/js_runtime_native_width_trace.js",
+          "src/markdown/mermaid_renderer/js_runtime_native_width_bbox_trace.js",
+          "tests/fixtures/svg/baseline-mixed-fallback.svg",
+          "tests/fixtures/svg/baseline-pixel-snap.svg",
+          "vendor/drawio/32.8.0/drawio.min.js.sha256",
+          "vendor/drawio/32.8.0/LICENSE",
+          "vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.br",
+          "vendor/mermaid/12.3.0-krr.pr6823.1/mermaid.min.js.sha256",
+          "vendor/mermaid/12.3.0-krr.pr6823.1/LICENSE",
+          "vendor/mermaid-zenuml/1.0.1/mermaid-zenuml.min.js.sha256",
+          "vendor/plantuml/1.2026.10/plantuml.jar.sha256",
+          "vendor/zenuml-core/4.15.2/zenuml.js.sha256",
+          "src/markdown/generated/zenuml-runtime-assets.bin.br",
+          "src/markdown/drawio_renderer/generated/drawio-resources.bin.br"
+        ]
+      },
+      "lib": {
+        "path": "src/lib.rs"
+      },
+      "test": [
+        {
+          "name": "drawio_katana_transfer",
+          "path": "tests/drawio_katana_transfer.rs"
+        },
+        {
+          "name": "drawio_official_transfer",
+          "path": "tests/drawio_official_transfer.rs"
+        },
+        {
+          "name": "mermaid_katana_transfer",
+          "path": "tests/mermaid_katana_transfer.rs"
+        },
+        {
+          "name": "plantuml_renderer",
+          "path": "tests/plantuml_renderer.rs"
+        },
+        {
+          "name": "non_env_integration",
+          "path": "tests/non_env_integration.rs"
+        }
+      ],
+      "dependencies": {
+        "moka": {
+          "workspace": true
+        },
+        "katana-render-runtime-assets": {
+          "workspace": true
+        },
+        "anyhow": {
+          "workspace": true
+        },
+        "base64": {
+          "workspace": true
+        },
+        "brotli-decompressor": {
+          "workspace": true
+        },
+        "include_dir": {
+          "workspace": true
+        },
+        "image": {
+          "version": "0.25",
+          "default-features": false,
+          "features": [
+            "gif",
+            "jpeg",
+            "png",
+            "webp"
+          ]
+        },
+        "jni": {
+          "workspace": true
+        },
+        "html5ever": {
+          "workspace": true
+        },
+        "markup5ever": {
+          "workspace": true
+        },
+        "tendril": {
+          "workspace": true
+        },
+        "xml5ever": {
+          "workspace": true
+        },
+        "bytemuck": "1.25",
+        "data-url": "0.3",
+        "flate2": {
+          "version": "1.1",
+          "default-features": false,
+          "features": [
+            "rust_backend"
+          ]
+        },
+        "fontdb": {
+          "version": "0.24",
+          "default-features": false,
+          "features": [
+            "fs",
+            "fontconfig",
+            "memmap"
+          ]
+        },
+        "gif": "0.14.2",
+        "image-webp": "0.2.4",
+        "imagesize": "0.15",
+        "rgb": "0.8",
+        "roxmltree": "0.21.2",
+        "siphasher": "1",
+        "strict-num": "0.2.0",
+        "svg_harfrust": {
+          "package": "harfrust",
+          "version": "0.12.0"
+        },
+        "tiny-skia-path": "0.12",
+        "unicode-bidi": "0.3",
+        "unicode-script": "0.5",
+        "unicode-vo": "0.1",
+        "xmlwriter": "0.1",
+        "zune-jpeg": "0.5.15",
+        "skrifa": "^0.50",
+        "log": "0.4",
+        "rustybuzz": {
+          "workspace": true
+        },
+        "harfrust": {
+          "workspace": true
+        },
+        "read-fonts": {
+          "version": "=0.47.0",
+          "default-features": false
+        },
+        "icu_properties": {
+          "workspace": true
+        },
+        "icu_segmenter": {
+          "workspace": true
+        },
+        "serde": {
+          "workspace": true
+        },
+        "serde_json": {
+          "workspace": true
+        },
+        "sha2": {
+          "workspace": true
+        },
+        "thiserror": {
+          "workspace": true
+        },
+        "tiny-skia": {
+          "workspace": true
+        },
+        "tracing": {
+          "workspace": true
+        },
+        "ureq": {
+          "workspace": true
+        },
+        "url": {
+          "version": "2.5",
+          "features": [
+            "serde"
+          ]
+        },
+        "paste": "1.0",
+        "temporal_capi": {
+          "version": "0.2.6",
+          "features": [
+            "zoneinfo64"
+          ]
+        },
+        "xmltree": {
+          "workspace": true
+        },
+        "percent-encoding": {
+          "workspace": true
+        },
+        "taffy": {
+          "workspace": true
+        },
+        "cssparser": {
+          "workspace": true
+        },
+        "cssparser-color": {
+          "workspace": true
+        },
+        "kurbo": "=0.13.1",
+        "simplecss": "=0.2.2",
+        "svgtypes": "=0.16.2",
+        "unicode-linebreak": {
+          "workspace": true
+        },
+        "unicode-width": {
+          "workspace": true
+        }
+      },
+      "target": {
+        "cfg(any(target_os = \"macos\", target_os = \"linux\"))": {
+          "dependencies": {
+            "nix": {
+              "version": "0.32.0",
+              "default-features": false,
+              "features": [
+                "fs",
+                "mount"
+              ]
+            }
+          },
+          "dev-dependencies": {
+            "nix": {
+              "version": "0.32.0",
+              "default-features": false,
+              "features": [
+                "resource"
+              ]
+            }
+          }
+        },
+        "cfg(any(target_os = \"macos\", target_os = \"linux\", target_os = \"windows\"))": {
+          "dependencies": {
+            "skia-safe": {
+              "version": "=0.158.0",
+              "default-features": false,
+              "features": [
+                "binary-cache",
+                "pdf"
+              ]
+            }
+          }
+        },
+        "cfg(windows)": {
+          "dependencies": {
+            "fontique": {
+              "version": "=0.14.0",
+              "default-features": false,
+              "features": [
+                "system"
+              ]
+            },
+            "same-file": "=1.0.6"
+          }
+        },
+        "cfg(target_os = \"macos\")": {
+          "dependencies": {
+            "fontique": {
+              "version": "=0.14.0",
+              "default-features": false,
+              "features": [
+                "std"
+              ]
+            },
+            "objc2": {
+              "version": "=0.6.5",
+              "default-features": false,
+              "features": [
+                "std"
+              ]
+            },
+            "objc2-core-foundation": {
+              "version": "=0.3.2",
+              "default-features": false,
+              "features": [
+                "std",
+                "CFString",
+                "CFURL"
+              ]
+            },
+            "objc2-core-graphics": {
+              "version": "=0.3.2",
+              "default-features": false,
+              "features": [
+                "CGPath"
+              ]
+            },
+            "objc2-core-text": {
+              "version": "=0.3.2",
+              "default-features": false,
+              "features": [
+                "CTFont",
+                "CTFontDescriptor",
+                "CTFontManager",
+                "CTFontTraits",
+                "objc2-core-graphics"
+              ]
+            },
+            "reflink-copy": "=0.1.34",
+            "tempfile": {
+              "workspace": true
+            },
+            "write-fonts": {
+              "version": "0.56",
+              "default-features": false,
+              "features": [
+                "read"
+              ]
+            }
+          },
+          "dev-dependencies": {
+            "core-graphics": "=0.25.0",
+            "core-foundation": "=0.10.1",
+            "core-text": "=22.0.0"
+          }
+        }
+      }
+    },
+    "crates/katana-render-runtime-assets/Cargo.toml": {
+      "gitBlob": "4c69a1dba985a97d718e134a7ebf168ac169c8b7",
+      "sha256": "793e9a70ea5246298c833565f7bb22a44f01f0d6616dd0ee7129bc2cb8586f3d",
+      "package": {
+        "name": "katana-render-runtime-assets",
+        "version": {
+          "workspace": true
+        },
+        "edition": {
+          "workspace": true
+        },
+        "rust-version": {
+          "workspace": true
+        },
+        "include": [
+          "Cargo.toml",
+          "src/**/*.rs",
+          "assets/drawio.min.js.br",
+          "assets/drawio-arista-resources.bin.br",
+          "assets/licenses/drawio/LICENSE"
+        ]
+      },
+      "lib": {
+        "path": "src/lib.rs"
+      }
+    },
+    "crates/katana-render-runtime-cli/Cargo.toml": {
+      "gitBlob": "7430f31dd3f2b3b28ef1238d2e63afb71112c952",
+      "sha256": "8e079259e160878b27246af0bf950b139569c5eff842ea1c7b252633e6c9996d",
+      "package": {
+        "name": "katana-render-runtime-cli",
+        "version": {
+          "workspace": true
+        },
+        "edition": {
+          "workspace": true
+        },
+        "rust-version": {
+          "workspace": true
+        },
+        "autotests": false
+      },
+      "bin": [
+        {
+          "name": "krr",
+          "path": "src/main.rs"
+        }
+      ],
+      "test": [
+        {
+          "name": "cli_integration",
+          "path": "tests/cli_integration.rs"
+        }
+      ],
+      "dependencies": {
+        "katana-render-runtime": {
+          "workspace": true
+        },
+        "clap": {
+          "workspace": true
+        },
+        "anyhow": {
+          "workspace": true
+        },
+        "serde_json": {
+          "workspace": true
+        },
+        "sha2": {
+          "workspace": true
+        },
+        "tracing": {
+          "workspace": true
+        },
+        "tiny-skia": {
+          "workspace": true
+        }
+      }
+    },
+    "crates/kdr-linter/Cargo.toml": {
+      "gitBlob": "780ed9ed6e68d2305f186091d2ec4e2436a8d723",
+      "sha256": "dae81b877822e94f8244c1e846bf62284ca13977eb0c377e598439cc6343dbad",
+      "package": {
+        "name": "kdr-linter",
+        "version": {
+          "workspace": true
+        },
+        "edition": {
+          "workspace": true
+        },
+        "rust-version": {
+          "workspace": true
+        },
+        "publish": false
+      },
+      "lib": {
+        "path": "src/lib.rs"
+      },
+      "dependencies": {
+        "ignore": {
+          "workspace": true
+        },
+        "katana-ast-lint": {
+          "workspace": true
+        },
+        "object": {
+          "workspace": true
+        },
+        "proc-macro2": {
+          "workspace": true
+        },
+        "serde_json": {
+          "workspace": true
+        },
+        "sha2": {
+          "workspace": true
+        },
+        "syn": {
+          "workspace": true
+        },
+        "thiserror": {
+          "workspace": true
+        },
+        "toml": {
+          "workspace": true
+        }
+      }
+    },
+    "scripts/html/performance-harness/Cargo.toml": {
+      "gitBlob": "4d1e5abde631a0dfb1b8e2502bdf47f1aa6f0a8e",
+      "sha256": "f48872b19a3c41c529ce0d0ed701ffb0dad29c579152ca077cc8681acce898de",
+      "workspace": {},
+      "package": {
+        "name": "krr-html-performance-harness",
+        "version": "0.1.0",
+        "edition": "2021",
+        "publish": false
+      },
+      "features": {
+        "baseline": [
+          "dep:baseline"
+        ],
+        "candidate": [
+          "dep:candidate",
+          "dep:image",
+          "dep:url"
+        ]
+      },
+      "bin": [
+        {
+          "name": "diagram_resource_probe",
+          "path": "src/bin/diagram_resource_probe.rs"
+        }
+      ],
+      "profile": {
+        "dev": {
+          "debug": 1
+        },
+        "krr-coverage": {
+          "inherits": "dev",
+          "debug": 0,
+          "incremental": false
+        }
+      },
+      "dependencies": {
+        "baseline": {
+          "package": "katana-render-runtime",
+          "version": "=0.4.23",
+          "registry": "crates-io",
+          "optional": true
+        },
+        "candidate": {
+          "package": "katana-render-runtime",
+          "path": "../../../crates/katana-render-runtime",
+          "optional": true
+        },
+        "sha2": "0.11",
+        "nix": {
+          "version": "0.31.3",
+          "default-features": false,
+          "features": [
+            "resource"
+          ]
+        },
+        "serde_json": "1",
+        "serde": {
+          "version": "1",
+          "features": [
+            "derive"
+          ]
+        },
+        "image": {
+          "version": "0.25.10",
+          "default-features": false,
+          "features": [
+            "png"
+          ],
+          "optional": true
+        },
+        "url": {
+          "version": "2.5.8",
+          "optional": true
+        }
+      }
+    }
+  },
+  "lockfiles": {
+    "Cargo.lock": {
+      "gitBlob": "6ffec1700d885d8beb5e310dc66a383b3bf5329d",
+      "sha256": "56b566e8c7dd374e9178e2017986b93da32469a6153052d6d038f1935c364b1d",
+      "version": 4,
+      "packageCount": 381,
+      "sources": {
+        "registry+https://github.com/rust-lang/crates.io-index": 377,
+        "workspace": 4
+      }
+    },
+    "scripts/html/performance-harness/Cargo.lock": {
+      "gitBlob": "ac31e959d23b881bb99e31342752fd0ab8b215d8",
+      "sha256": "b84ea897d4445d1760a53fe96bb267d183d34f0d0aa96aa183f049a69a28e64f",
+      "version": 4,
+      "packageCount": 337,
+      "sources": {
+        "registry+https://github.com/rust-lang/crates.io-index": 334,
+        "workspace": 3
+      }
+    }
+  },
+  "rustPublicDeclarations": {
+    "crates/katana-render-runtime/src/lib.rs": {
+      "gitBlob": "cb367c7abe9f8f83a6193a281101b61970f49558",
+      "sha256": "3921e85271222319c37ddb0e11f5d5387c1a2a2bca3bd1e7347997987c65c198",
+      "declarations": [
+        "pub mod markdown;",
+        "pub mod renderer;",
+        "pub use html_dom::{Handle, Node, NodeData, RcDom, SerializableHandle, WeakHandle};",
+        "pub use markdown::plantuml_renderer::{ PLANTUML_DOWNLOAD_URL, PLANTUML_JAR_CHECKSUM, PLANTUML_JAR_VERSION, PlantUmlThemeCatalog, };",
+        "pub use renderer::{ DiagramKind, DrawioRenderer, HTML_BROWSER_MAX_SOURCE_BYTES, HtmlArtifactError, HtmlArtifactProvenance, HtmlArtifactStore, HtmlBrowserError, HtmlBrowserFrame, HtmlBrowserInput, HtmlBrowserNavigation, HtmlBrowserNavigationEvent, HtmlBrowserOrigin, HtmlBrowserOverflowPolicy, HtmlBrowserPixelFormat, HtmlBrowserScrollMetrics, HtmlBrowserSession, HtmlBrowserSessionState, HtmlBrowserSource, HtmlBrowserViewport, HtmlFrameArtifact, HtmlRenderInput, HtmlRenderOutput, HtmlRenderer, HtmlRuntime, HtmlRuntimeError, HtmlRuntimeSession, MathJaxRenderer, MermaidRenderer, PlantUmlRenderer, RenderConfig, RenderContext, RenderDiagnostics, RenderError, RenderInput, RenderKind, RenderOutput, RenderPolicy, RenderThemeMode, RenderThemeSnapshot, Renderer, RendererProfile, RuntimePathResolver, RuntimeVersion, };"
+      ]
+    },
+    "crates/katana-render-runtime/src/renderer/mod.rs": {
+      "gitBlob": "f9b626c00b6da0ec65f71be250323a8ba086cf67",
+      "sha256": "5d25808612984c488bbd188f8275c7fe8c87d40e700bb4f2ca3e7eb4a1cabeed",
+      "declarations": [
+        "pub use api::{ DiagramKind, RenderConfig, RenderContext, RenderDiagnostics, RenderError, RenderInput, RenderKind, RenderOutput, RenderPolicy, RenderThemeMode, RenderThemeSnapshot, Renderer, RendererProfile, RuntimeVersion, };",
+        "pub use backends::{ DrawioRenderer, HTML_BROWSER_MAX_SOURCE_BYTES, HtmlArtifactError, HtmlArtifactProvenance, HtmlArtifactStore, HtmlBrowserError, HtmlBrowserFrame, HtmlBrowserInput, HtmlBrowserNavigation, HtmlBrowserNavigationEvent, HtmlBrowserOrigin, HtmlBrowserOverflowPolicy, HtmlBrowserPixelFormat, HtmlBrowserScrollMetrics, HtmlBrowserSession, HtmlBrowserSessionState, HtmlBrowserSource, HtmlBrowserViewport, HtmlFrameArtifact, HtmlRenderInput, HtmlRenderOutput, HtmlRenderer, HtmlRuntime, HtmlRuntimeError, HtmlRuntimeSession, MathJaxRenderer, MermaidRenderer, PlantUmlRenderer, };",
+        "pub use runtime_path::RuntimePathResolver;"
+      ]
+    },
+    "crates/katana-render-runtime/src/renderer/api.rs": {
+      "gitBlob": "9154e7f4f0bd045c90cbbb0ec1cc92df477d277b",
+      "sha256": "77051cc74d154a603f3dfeee59b54e1d7635c386d0ffcfbd2c416c500b4bf5da",
+      "declarations": [
+        "pub enum RenderKind",
+        "pub type DiagramKind",
+        "pub struct RuntimeVersion",
+        "pub struct RendererProfile",
+        "pub struct RenderConfig",
+        "pub struct RenderPolicy",
+        "pub enum RenderThemeMode",
+        "pub struct RenderThemeSnapshot",
+        "pub struct RenderContext",
+        "pub struct RenderInput",
+        "pub struct RenderDiagnostics",
+        "pub struct RenderOutput",
+        "pub enum RenderError",
+        "pub trait Renderer"
+      ]
+    },
+    "crates/katana-render-runtime/src/markdown/mod.rs": {
+      "gitBlob": "af12fe3b96d718b1536e04ec954b64847fc74f02",
+      "sha256": "67b6efa63131c1400a37a4f916db8077f5ee4963238ad89cdb45f4551719685c",
+      "declarations": [
+        "pub mod color_preset;",
+        "pub mod drawio_renderer;",
+        "pub mod mathjax_renderer;",
+        "pub mod mermaid_renderer;",
+        "pub mod plantuml_renderer;",
+        "pub mod runtime_assets;",
+        "pub mod svg_rasterize;",
+        "pub mod types;",
+        "pub use types::{ DiagramBlock, DiagramKind, DiagramResult, DiagramValidationError, KatanaRenderer, MarkdownError, MarkdownRenderOps, NoOpRenderer, RasterizeOps, RenderOptions, };"
+      ]
+    },
+    "crates/katana-render-runtime/src/markdown/types.rs": {
+      "gitBlob": "811cb03e90d0b41f1b6a61a4e0bf509fcfaddcf7",
+      "sha256": "f87360ee7091d219e1d7b2acd9732f1465cff367eb8840d5de2e1ddaeb75d8c9",
+      "declarations": [
+        "pub enum DiagramKind",
+        "pub struct DiagramBlock",
+        "pub enum DiagramValidationError",
+        "pub enum DiagramResult",
+        "pub struct NoOpRenderer",
+        "pub struct RenderOptions",
+        "pub enum MarkdownError",
+        "pub struct RenderOutput",
+        "pub struct RasterizeOps",
+        "pub struct MarkdownRenderOps",
+        "pub trait DiagramRenderer",
+        "pub struct KatanaRenderer"
+      ]
+    },
+    "crates/katana-render-runtime-assets/src/lib.rs": {
+      "gitBlob": "000ae592ae037e4597e571429364a6c065aa1468",
+      "sha256": "a2006741fb0d74fb19b4d8115afe426209f1cd38400205ad695db0f8b19cacbc",
+      "declarations": [
+        "pub static DRAWIO_RUNTIME_BROTLI",
+        "pub static DRAWIO_ARISTA_RESOURCES_BROTLI",
+        "pub use drawio_arista_resources_index::{ DRAWIO_ARISTA_RESOURCES_INDEX, DRAWIO_ARISTA_RESOURCES_UNCOMPRESSED_LENGTH, };"
+      ]
+    }
+  },
+  "assetAndCliSourcePins": {
+    "crates/katana-render-runtime/build.rs": {
+      "gitBlob": "7e7a1405bed0db852e525d3230659581dda3a480",
+      "sha256": "d0bb4450525d67e04e4ad004ef32f5204bda9f9f0c944983967a91c9dbe1e281"
+    },
+    "crates/katana-render-runtime-cli/src/main.rs": {
+      "gitBlob": "22767acde0638aede6ec9e7104427c134f78eff6",
+      "sha256": "2912ee3ce781f3f562d10c3a8988741b0d10c57fa259aee8bb7eae3e9e0c5a17"
+    },
+    "crates/katana-render-runtime-cli/src/commands.rs": {
+      "gitBlob": "b9401101f109cae3db1736dbfcfff936bf6ee6b0",
+      "sha256": "2054566b4433e50fa2a3fd0c99918d973302f7dccd4f05639e0e8ecf4906cc1f"
+    },
+    "crates/katana-render-runtime-cli/src/diagram_cmd.rs": {
+      "gitBlob": "96df06c7f2d9f776cc746942848964c98981f496",
+      "sha256": "7ae6af316a170f7a58b1b59f22155e1463d00c6d88b21f5d7b2a461be8ae3caa"
+    },
+    "crates/katana-render-runtime-cli/src/reference_cmd.rs": {
+      "gitBlob": "ca98281e142c99d22daf07f1917fd320d95bac22",
+      "sha256": "70bea08854008380aa116abbf2b38129c056efbd7485678bbef077c5572fc445"
+    },
+    "crates/katana-render-runtime-assets/assets/drawio.min.js.br": {
+      "gitBlob": "3dbfd07b14b706c94289fcf00f5997190f115ac9",
+      "sha256": "f8aa234be8e1e6d3af32dfaa8661215fd7a80badb88c1d5c68166d34de95fe02"
+    },
+    "crates/katana-render-runtime-assets/assets/drawio-arista-resources.bin.br": {
+      "gitBlob": "b056d328fb4aec13d20c97aa096e3e1c89dcd665",
+      "sha256": "4ba896cc41760f62c595338354d7fc7ad6540d89e288f1678d4ca98f761289e5"
+    },
+    "crates/katana-render-runtime/vendor/plantuml/1.2026.10/plantuml.jar.sha256": {
+      "gitBlob": "26be4b88e4a543b44c40acb1bfd0a2df5b3502b7",
+      "sha256": "69f3f9bd9e171f1fa2d6ae39c9e354f87a36b836d9aee161b4b29a14ff495eb3"
+    }
+  },
+  "firstParentBoundaryHistory": {
+    "summary": {
+      "base": "082641cb959bab4e2e3637da17419727d7223d2b",
+      "head": "e48463b05508d2562193407d2147633b5e546f5c",
+      "changes": 40,
+      "classifiedChanges": 30,
+      "unmatchedUniquePaths": 611,
+      "occurrences": {
+        "mermaid": 9,
+        "plantuml": 3,
+        "html": 26,
+        "drawio": 10,
+        "mathjax": 2,
+        "contract": 0,
+        "js-runtime": 1,
+        "render-support": 3,
+        "svg-font": 14,
+        "diagram-bridge": 8,
+        "shared-validation": 4,
+        "krr-cli": 4
+      },
+      "selected": {
+        "html + drawio": 8,
+        "html + svg-font": 12,
+        "drawio + diagram-bridge": 7,
+        "mermaid + diagram-bridge": 6,
+        "mathjax + diagram-bridge": 2,
+        "plantuml + js-runtime": 1,
+        "plantuml + svg-font": 2,
+        "plantuml + html": 3
+      }
+    },
+    "gitEnumeration": [
+      "git",
+      "rev-list",
+      "--first-parent",
+      "--reverse",
+      "082641cb959bab4e2e3637da17419727d7223d2b..e48463b05508d2562193407d2147633b5e546f5c"
+    ],
+    "pathCommand": [
+      "git",
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "<first-parent>",
+      "<commit>",
+      "--"
+    ],
+    "pathRules": {
+      "mermaid": "^(?:(?:crates/katana-render-runtime/)?(?:src/markdown/mermaid_renderer(?:/|\\.rs$)|src/renderer/backends/mermaid(?:[/_.])|vendor/(?:mermaid(?:-zenuml)?|zenuml-core)(?:/|$))|(?:crates/katana-render-runtime/)?tests/fixtures/mermaid(?:/|$)|scripts/mermaid/|vendor/(?:mermaid(?:-zenuml)?|zenuml-core)(?:/|$))|^(?:(?:crates/katana-render-runtime/)?tests/(?:support/)?mermaid(?:[/_.])|scripts/runtime-assets/mermaid[-_])",
+      "plantuml": "^(?:(?:crates/katana-render-runtime/)?(?:src/markdown/plantuml_renderer(?:/|\\.rs$)|src/renderer/backends/plantuml(?:[/_.])|vendor/plantuml(?:/|$))|(?:crates/katana-render-runtime/)?tests/fixtures/plantuml(?:/|$)|scripts/plantuml/|vendor/plantuml(?:/|$))|^(?:(?:crates/katana-render-runtime/)?tests/(?:support/)?plantuml(?:[/_.])|scripts/runtime-assets/plantuml[-_])",
+      "html": "^(?:(?:crates/katana-render-runtime/)?(?:src/html_dom(?:/|\\.rs$)|src/renderer/backends/html(?:[/_.])|vendor/html(?:/|$))|(?:crates/katana-render-runtime/)?tests/fixtures/html(?:/|$)|scripts/html/|vendor/html(?:/|$))|^(?:(?:crates/katana-render-runtime/)?tests/(?:support/)?html(?:[/_.])|scripts/runtime-assets/html[-_]|(?:crates/katana-render-runtime/)?tests/fixtures/html_(?:browser|harness)/|scripts/release/(?:produce_|verify_)?html_)",
+      "drawio": "^(?:(?:crates/katana-render-runtime/)?(?:src/markdown/drawio_renderer(?:/|\\.rs$)|src/renderer/backends/drawio(?:[/_.])|vendor/drawio(?:/|$))|(?:crates/katana-render-runtime/)?tests/fixtures/drawio(?:/|$)|scripts/drawio/|vendor/drawio(?:/|$)|crates/katana-render-runtime-assets/assets/drawio[^/]*)|^(?:(?:crates/katana-render-runtime/)?tests/(?:support/)?drawio(?:[/_.])|scripts/runtime-assets/drawio[-_])",
+      "mathjax": "^(?:(?:crates/katana-render-runtime/)?(?:src/markdown/mathjax_renderer(?:/|\\.rs$)|src/renderer/backends/mathjax(?:[/_.])|vendor/mathjax(?:/|$))|(?:crates/katana-render-runtime/)?tests/fixtures/mathjax(?:/|$)|scripts/mathjax/|vendor/mathjax(?:/|$))|^(?:(?:crates/katana-render-runtime/)?tests/(?:support/)?mathjax(?:[/_.])|scripts/runtime-assets/mathjax[-_]|scripts/runtime-bundles/runtime-(?:mathjax-|unused-mathjax))",
+      "contract": "^(?:crates/katana-render-runtime/)?src/renderer/api\\.rs$",
+      "js-runtime": "^(?:crates/katana-render-runtime/)?(?:src/v8_script(?:/|\\.rs$)|vendor/private-v8(?:/|$))",
+      "render-support": "^(?:crates/katana-render-runtime/)?src/(?:resource_bytes(?:[/_.])|renderer/(?:fingerprint|output|metadata)(?:[/_.]))",
+      "svg-font": "^(?:(?:crates/katana-render-runtime/)?(?:src/(?:svg_engine(?:[/_.])|markdown/svg_rasterize(?:[/_.]))|assets/fonts/|vendor/svg-engine(?:/|$))|(?:crates/katana-render-runtime/)?tests/fixtures/(?:fonts|svg-engine)/)|^(?:crates/katana-render-runtime/)?tests/fixtures/svg/",
+      "diagram-bridge": "^(?:crates/katana-render-runtime/)?src/markdown/(?:diagram_(?:bridge|canvas|color|font|geometry|js_runtime|runtime|svg)(?:[/_.])|color_preset(?:/|\\.rs$))",
+      "shared-validation": "^scripts/(?:shared|quality|validation-timing)/",
+      "krr-cli": "^crates/katana-render-runtime-cli/"
+    },
+    "pairs": {
+      "contract + diagram-bridge": 0,
+      "contract + drawio": 0,
+      "contract + html": 0,
+      "contract + js-runtime": 0,
+      "contract + krr-cli": 0,
+      "contract + mathjax": 0,
+      "contract + mermaid": 0,
+      "contract + plantuml": 0,
+      "contract + render-support": 0,
+      "contract + shared-validation": 0,
+      "contract + svg-font": 0,
+      "diagram-bridge + drawio": 7,
+      "diagram-bridge + html": 7,
+      "diagram-bridge + js-runtime": 1,
+      "diagram-bridge + krr-cli": 3,
+      "diagram-bridge + mathjax": 2,
+      "diagram-bridge + mermaid": 6,
+      "diagram-bridge + plantuml": 3,
+      "diagram-bridge + render-support": 3,
+      "diagram-bridge + shared-validation": 4,
+      "diagram-bridge + svg-font": 7,
+      "drawio + html": 8,
+      "drawio + js-runtime": 1,
+      "drawio + krr-cli": 4,
+      "drawio + mathjax": 1,
+      "drawio + mermaid": 8,
+      "drawio + plantuml": 3,
+      "drawio + render-support": 3,
+      "drawio + shared-validation": 4,
+      "drawio + svg-font": 8,
+      "html + js-runtime": 1,
+      "html + krr-cli": 4,
+      "html + mathjax": 2,
+      "html + mermaid": 6,
+      "html + plantuml": 3,
+      "html + render-support": 3,
+      "html + shared-validation": 4,
+      "html + svg-font": 12,
+      "js-runtime + krr-cli": 1,
+      "js-runtime + mathjax": 1,
+      "js-runtime + mermaid": 1,
+      "js-runtime + plantuml": 1,
+      "js-runtime + render-support": 1,
+      "js-runtime + shared-validation": 1,
+      "js-runtime + svg-font": 1,
+      "krr-cli + mathjax": 1,
+      "krr-cli + mermaid": 3,
+      "krr-cli + plantuml": 2,
+      "krr-cli + render-support": 2,
+      "krr-cli + shared-validation": 2,
+      "krr-cli + svg-font": 3,
+      "mathjax + mermaid": 1,
+      "mathjax + plantuml": 1,
+      "mathjax + render-support": 1,
+      "mathjax + shared-validation": 1,
+      "mathjax + svg-font": 2,
+      "mermaid + plantuml": 3,
+      "mermaid + render-support": 3,
+      "mermaid + shared-validation": 3,
+      "mermaid + svg-font": 6,
+      "plantuml + render-support": 1,
+      "plantuml + shared-validation": 1,
+      "plantuml + svg-font": 2,
+      "render-support + shared-validation": 3,
+      "render-support + svg-font": 3,
+      "shared-validation + svg-font": 4
+    },
+    "changesByBoundary": [
+      {
+        "commit": "4c5c448cf5afa74d71aea8585c83c5d5045da73f",
+        "classes": [
+          "svg-font"
+        ]
+      },
+      {
+        "commit": "b10828025e582029b8189aa8fd5cfd843db66e03",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "52f4c9e54fcb9319f6e58771ea66fead8a5f38e0",
+        "classes": [
+          "html",
+          "svg-font"
+        ]
+      },
+      {
+        "commit": "ad17894076ba039e4d1c1ddaf0c8965ac9b91dca",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "5d4faf54259bc1067a7250017876e650b837f4e0",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "01b414bb9c1ab15806e2ca384d69eb8ae0591134",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "d2a1aa1d6a26af5c41c4c02f10b642fc796bb107",
+        "classes": [
+          "html",
+          "svg-font"
+        ]
+      },
+      {
+        "commit": "13654c6439d52b8a9602f5f516d8bdde58c7df7f",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "137ec2396a73acfd84e645a66d07a30f4b93fce8",
+        "classes": [
+          "html",
+          "svg-font"
+        ]
+      },
+      {
+        "commit": "eb7d713db11408a42b615d73ee9c5e63d6b3bd7f",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "ca50f52b9abb1f30b2e23dd223a5a6f2613f615c",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "0151abab12cf23d8a0fd3c2f5d34f8c94773ed1e",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "e0c74df6944f5e70c19cacc82facb1e96cefc376",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "b2d284513c66b08b34f93d7966ef653210f4e7f6",
+        "classes": [
+          "html",
+          "svg-font"
+        ]
+      },
+      {
+        "commit": "b901e6e7950cf9f96da806fdd1a6d4b3e38d0090",
+        "classes": [
+          "mermaid"
+        ]
+      },
+      {
+        "commit": "7b9eebf17b47a13188a3479d2ea1e4b8596cdc61",
+        "classes": [
+          "html",
+          "mathjax",
+          "svg-font",
+          "diagram-bridge"
+        ]
+      },
+      {
+        "commit": "be3edbe903e9216265e1aaf37bbad5c976c61fcc",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "ad59359ac5f32267ac5d2d8887f2df7fdac3d572",
+        "classes": []
+      },
+      {
+        "commit": "c292fad7128b3cf67273ceea6d984df8048d200e",
+        "classes": []
+      },
+      {
+        "commit": "4a78135a6d7120a4465de178107fe839547eff25",
+        "classes": []
+      },
+      {
+        "commit": "eb44d1524dabde351e729308ae21f632b71c4cd6",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "db1ada0c2149039d8b50c702424aed5011f6d517",
+        "classes": [
+          "mermaid",
+          "plantuml",
+          "html",
+          "drawio",
+          "diagram-bridge",
+          "krr-cli"
+        ]
+      },
+      {
+        "commit": "68136d5b17c59b110af84944857ca69b21a90a1f",
+        "classes": []
+      },
+      {
+        "commit": "ce9776993d0a5638dbf2ad1e8bf057d132b144b5",
+        "classes": []
+      },
+      {
+        "commit": "0fbf6ee965b3a5f43f609034a59d0c9042353027",
+        "classes": []
+      },
+      {
+        "commit": "fc340a40598e1d14fec9182064da3e7f78a2a5a8",
+        "classes": [
+          "mermaid",
+          "plantuml",
+          "html",
+          "drawio",
+          "svg-font",
+          "diagram-bridge"
+        ]
+      },
+      {
+        "commit": "903bdb84f4a347c3fb54c495df282ea69c0aa258",
+        "classes": []
+      },
+      {
+        "commit": "719698d129a25f6feb8b787f469f92ea10c12695",
+        "classes": []
+      },
+      {
+        "commit": "574b9405a6087ecb94d321cb610b65500c270b29",
+        "classes": [
+          "mermaid",
+          "drawio"
+        ]
+      },
+      {
+        "commit": "459eef383cf953f4c97ae5b063f4b72931e4a5ee",
+        "classes": [
+          "html",
+          "drawio",
+          "svg-font",
+          "diagram-bridge",
+          "shared-validation"
+        ]
+      },
+      {
+        "commit": "7f984d16400fe3e097a3380dd7641d78c5852352",
+        "classes": [
+          "html",
+          "drawio",
+          "svg-font",
+          "krr-cli"
+        ]
+      },
+      {
+        "commit": "9ad18a07358cf28b742cc00c12c0c9f85956d20a",
+        "classes": []
+      },
+      {
+        "commit": "a239f4d3a271f75a6c922a233f60960d4f5d33d6",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "40177575d59903444e603d961efb5413bec764f4",
+        "classes": []
+      },
+      {
+        "commit": "185d056de67282a4056729296e57c164a6a343d6",
+        "classes": [
+          "mermaid",
+          "html",
+          "drawio",
+          "svg-font"
+        ]
+      },
+      {
+        "commit": "8654789f69d24401b8ae67036db1cdb3e7f4294e",
+        "classes": [
+          "mermaid",
+          "drawio",
+          "svg-font",
+          "diagram-bridge"
+        ]
+      },
+      {
+        "commit": "8869e4d4b194368ff1224fb70874f577fc455e0d",
+        "classes": [
+          "mermaid",
+          "plantuml",
+          "html",
+          "drawio",
+          "mathjax",
+          "js-runtime",
+          "render-support",
+          "svg-font",
+          "diagram-bridge",
+          "shared-validation",
+          "krr-cli"
+        ]
+      },
+      {
+        "commit": "2698be0ff319e688eb389c4c1f33d068d161193d",
+        "classes": [
+          "html"
+        ]
+      },
+      {
+        "commit": "23146392c72e320737b30f964e438f828f0ef203",
+        "classes": [
+          "mermaid",
+          "html",
+          "drawio",
+          "render-support",
+          "svg-font",
+          "diagram-bridge",
+          "shared-validation"
+        ]
+      },
+      {
+        "commit": "e48463b05508d2562193407d2147633b5e546f5c",
+        "classes": [
+          "mermaid",
+          "html",
+          "drawio",
+          "render-support",
+          "svg-font",
+          "diagram-bridge",
+          "shared-validation",
+          "krr-cli"
+        ]
+      }
+    ]
+  }
+}

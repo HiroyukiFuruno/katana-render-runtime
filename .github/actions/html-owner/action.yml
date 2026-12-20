@@ -1,0 +1,12 @@
+name: Verify published HTML source and CI
+description: Check the published crate and its visual and paired performance jobs
+runs:
+  using: composite
+  steps:
+      - name: Verify published HTML package, visual and paired performance checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 -B scripts/release/module_packages.py html
+          python3 -B scripts/release/html_owner_proof.py

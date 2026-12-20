@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { RustFactsHostInputs } from "./runtime-rust-facts-host-inputs";
-import { hostFileRecord } from "./runtime-rust-facts-host-inputs";
+import { hostAuthorityFiles, hostFileRecord } from "./runtime-rust-facts-host-inputs";
+
+export const hostFixtureSources = Object.freeze([
+  ...hostAuthorityFiles,
+  "crates/kdr-linter/Cargo.toml",
+  "crates/kdr-linter/src/bin/mathjax_consumer_facts.rs",
+  "dependency/Cargo.toml",
+  "dependency/src/lib.rs",
+] as const);
 
 export function hostFixtureInputs(root: string, environment: NodeJS.ProcessEnv = process.env) {
   const metadata = {

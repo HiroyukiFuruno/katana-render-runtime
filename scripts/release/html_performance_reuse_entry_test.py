@@ -9,6 +9,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import html_evidence_cli
+import html_evidence_reuse_entry
+from performance_test_bindings import patch_evidence
 import html_performance_source_reuse as reuse
 import verify_html_performance_evidence as gate
 
@@ -36,7 +39,7 @@ def build_facts() -> dict[str, str]:
 
 class ReuseEntryTest(unittest.TestCase):
     def setUp(self) -> None:
-        guard = patch.object(gate, "require_no_git_replacements")
+        guard = patch.object(html_evidence_reuse_entry, "require_no_git_replacements")
         guard.start()
         self.addCleanup(guard.stop)
 
@@ -48,7 +51,7 @@ class ReuseEntryTest(unittest.TestCase):
             request.write_text("{}", encoding="utf-8")
             with (patch("sys.argv", ["verify-html-performance", "--repo", str(root),
                                      "--require-current-memory-policy"]),
-                  patch.object(gate, "_verify_reuse_request_with_policy", return_value={}) as verify):
+                  patch.object(html_evidence_cli, "_verify_reuse_request_with_policy", return_value={}) as verify):
                 self.assertEqual(gate.main(), 0)
             verify.assert_called_once_with(request, root, require_memory_policy_v2=False,
                                            require_memory_policy_v3=False, require_memory_policy_v4=False,
@@ -76,13 +79,13 @@ class ReuseEntryTest(unittest.TestCase):
                     return {"toolContext": tool}
                 def relative_reference(self, _path: str, _sha: str) -> dict[str, object]:
                     return {}
-            with (patch.object(gate, "Bundle", FakeBundle),
-                  patch.object(gate, "git", return_value=new_head),
-                  patch.object(gate, "_verified_v3_reuse_context", return_value=context) as source,
-                  patch.object(gate, "_verify", return_value={"conditions": 84}),
-                  patch.object(gate, "_require_formal_release_result"),
-                  patch.object(gate, "_v3_origin_and_endpoints", return_value=(context, facts)),
-                  patch.object(gate, "_validate_build_proof", return_value=current)):
+            with (patch_evidence(gate, "Bundle", FakeBundle),
+                  patch_evidence(gate, "git", return_value=new_head),
+                  patch_evidence(gate, "_verified_v3_reuse_context", return_value=context) as source,
+                  patch_evidence(gate, "_verify", return_value={"conditions": 84}),
+                  patch_evidence(gate, "_require_formal_release_result"),
+                  patch_evidence(gate, "_v3_origin_and_endpoints", return_value=(context, facts)),
+                  patch_evidence(gate, "_validate_build_proof", return_value=current)):
                 args = (old, root, checksum, new, checksum, "artifact", checksum)
                 result = gate.verify_source_reuse(*args)
                 self.assertEqual(result["reuseKind"], "binary-bound-product-source-equivalence-v1")
@@ -119,17 +122,17 @@ class ReuseEntryTest(unittest.TestCase):
                 def relative_reference(self, _path: str, _sha: str) -> dict[str, object]:
                     return {}
 
-            with (patch.object(gate, "Bundle", FakeBundle),
-                  patch.object(gate, "git", return_value=eligible_head),
-                  patch.object(gate, "committed_records", return_value={}),
+            with (patch_evidence(gate, "Bundle", FakeBundle),
+                  patch_evidence(gate, "git", return_value=eligible_head),
+                  patch_evidence(gate, "committed_records", return_value={}),
                   patch.object(reuse, "validate_reuse_source", return_value=context),
-                  patch.object(gate, "_verify", return_value={}),
-                  patch.object(gate, "validate_expected_builds", return_value={"candidate": old_build}),
-                  patch.object(gate, "_validate_build_proof", return_value=new_build)):
+                  patch_evidence(gate, "_verify", return_value={}),
+                  patch_evidence(gate, "validate_expected_builds", return_value={"candidate": old_build}),
+                  patch_evidence(gate, "_validate_build_proof", return_value=new_build)):
                 arguments = (old, root, checksum, new, checksum, "artifact", checksum)
                 with self.assertRaisesRegex(ValueError, "HTML84 stage90 result must be an object"):
                     gate.verify_source_reuse(*arguments)
-                with patch.object(gate, "_require_formal_release_result"):
+                with patch_evidence(gate, "_require_formal_release_result"):
                     with self.assertRaisesRegex(ValueError, "binarySha256"):
                         gate.verify_source_reuse(*arguments)
 
@@ -151,13 +154,13 @@ class ReuseEntryTest(unittest.TestCase):
                     return {"endpointRefs": {"before": "before"}} if ref == "expected" else {"toolContext": tool}
                 def relative_reference(self, _path: str, _sha: str) -> dict[str, object]:
                     return {}
-            with (patch.object(gate, "Bundle", FakeBundle),
-                  patch.object(gate, "git", return_value=new_head),
-                  patch.object(gate, "_verified_reuse_context", return_value=context),
-                  patch.object(gate, "_verify", return_value={"conditions": 84}) as formal,
-                  patch.object(gate, "_require_formal_release_result"),
-                  patch.object(gate, "validate_expected_builds", return_value={"candidate": facts}),
-                  patch.object(gate, "_validate_build_proof", return_value=current)):
+            with (patch_evidence(gate, "Bundle", FakeBundle),
+                  patch_evidence(gate, "git", return_value=new_head),
+                  patch_evidence(gate, "_verified_reuse_context", return_value=context),
+                  patch_evidence(gate, "_verify", return_value={"conditions": 84}) as formal,
+                  patch_evidence(gate, "_require_formal_release_result"),
+                  patch_evidence(gate, "validate_expected_builds", return_value={"candidate": facts}),
+                  patch_evidence(gate, "_validate_build_proof", return_value=current)):
                 args = (old, root, checksum, new, checksum, "artifact", checksum)
                 result = gate.verify_source_reuse(*args)
                 self.assertEqual(result["reuseKind"], "test-source-artifact-equivalence-v1")

@@ -10,51 +10,15 @@ import {
   type RuntimeBundleToolFingerprint,
 } from "./runtime-bundle-tool-fingerprint";
 
-const repositoryRoot = path.resolve(import.meta.dir, "../..");
-const secretName = "KRR_TOOL_FINGERPRINT_TEST_SECRET";
-const secretValue = "test-only-secret-value-must-not-appear";
-const hash = /^[a-f0-9]{64}$/;
-const allowedEnvironmentNames = [
-  "BUN_CONFIG_NO_CLEAR_TERMINAL",
-  "LANG",
-  "LC_ALL",
-  "LC_CTYPE",
-  "NODE_ENV",
-  "PATH",
-  "SOURCE_DATE_EPOCH",
-  "TZ",
-  "npm_config_user_agent",
-].sort();
-type CliResult = { exitCode: number; stdout: string; stderr: string };
-type FingerprintRuns = {
-  baseline: CliResult;
-  repeated: CliResult;
-  changedTimezone: CliResult;
-  changedSecret: CliResult;
-  missingTools: CliResult;
-  unsupportedOverride: CliResult;
-  baseEnvironment: NodeJS.ProcessEnv;
-};
-
-function fingerprintCli(env: NodeJS.ProcessEnv): {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-} {
-  const fingerprintScript = path.join(import.meta.dir, "runtime-bundle-tool-fingerprint.ts");
-  const result = Bun.spawnSync([process.execPath, fingerprintScript], {
-    cwd: repositoryRoot,
-    env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  return {
-    exitCode: result.exitCode,
-    stdout: new TextDecoder().decode(result.stdout),
-    stderr: new TextDecoder().decode(result.stderr),
-  };
-}
+import {
+  allowedEnvironmentNames,
+  type FingerprintRuns,
+  fingerprintCli,
+  hash,
+  repositoryRoot,
+  secretName,
+  secretValue,
+} from "./tool-fingerprint-fixture";
 
 describe("runtime bundle tool fingerprint CLI", () => {
   let runs: FingerprintRuns | undefined;

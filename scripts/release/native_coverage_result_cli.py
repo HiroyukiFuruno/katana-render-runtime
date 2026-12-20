@@ -15,7 +15,7 @@ from hashlib import sha256
 
 import native_coverage_linux_context as linux_context
 import native_coverage_local_context as local_context
-import native_coverage_local_anchor as local_anchor
+import native_coverage_preparation as preparation
 import native_coverage_local_result as local_result
 import native_coverage_result as coverage_result
 
@@ -121,22 +121,6 @@ def _font_environment() -> dict[str, object]:
     }
 
 
-def _local_diagnose(repo: Path, producer: str) -> dict[str, object]:
-    context = local_result._local_context(repo)
-    directory = local_anchor._anchor_directory(repo, create=False)
-    anchor = local_anchor._read(directory, producer) if directory is not None else None
-    return {
-        "schema": "krr-native-local-coverage-diagnosis-v1",
-        "producer": producer,
-        "contextCacheable": context["cacheable"],
-        "missReasons": context["missReasons"],
-        "gitEnvironmentNames": sorted(name for name in os.environ if name.startswith("GIT_")),
-        "gitDirectoryAvailable": local_anchor._git_directory(repo) is not None,
-        "anchorDirectoryAvailable": directory is not None,
-        "anchorReadable": anchor is not None,
-    }
-
-
 def _run(args: argparse.Namespace) -> dict[str, object]:
     repo = args.repo.resolve(strict=True)
     if args.command == "local-key":
@@ -152,7 +136,7 @@ def _run(args: argparse.Namespace) -> dict[str, object]:
     if args.command == "local-collection-validate":
         return local_result.local_collection_validate(repo, args.producer)
     if args.command == "local-diagnose":
-        return _local_diagnose(repo, args.producer)
+        return preparation.local_diagnose(repo, args.producer)
     if args.command == "collect-context":
         try:
             return linux_context.collect_context(repo)
@@ -196,6 +180,8 @@ def _run(args: argparse.Namespace) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.command in {"local-key", "local-begin"}:
+            preparation.prepare_cargo_inputs(args.repo.resolve(strict=True))
         result = _run(args)
     except coverage_result.CoveragePolicyError as error:
         print(json.dumps({"valid": False, "failure": "coverage-policy"}, sort_keys=True))
