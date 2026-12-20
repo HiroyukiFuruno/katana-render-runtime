@@ -156,6 +156,7 @@ SVGが同一なのにPNGの文字が変わる場合は、参照側のfont読み�
 2. そのコミットにタグを付け、GitHub Releaseを下書きとして用意する。
 3. `katana-render-runtime-assets`、`katana-render-runtime`、`katana-render-runtime-cli` を順に配布し、各バージョンがレジストリに反映されてから次に進む。
 4. GitHub Releaseを公開し、統合済みで作業中の差分やロックがないローカルのリリースブランチとworktreeを整理する。
+5. Linux x64、Windows x64、macOS arm64 の各環境で、空のCargoホームとビルド先を使ってcrates.ioから指定版のCLIを導入する。`krr --version` と、Mermaidの入力にある両方のラベルがSVGに出力されることを確認する。公開の再試行にも同じ検査を適用する。
 
 cleanup は `scripts/release/cleanup_release_state.py` が担当する。
 GitHub Release が未公開、対象 branch が未統合、worktree が dirty または locked、対象が default branch のいずれかなら削除せず失敗する。

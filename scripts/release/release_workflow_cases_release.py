@@ -116,7 +116,10 @@ class ReleaseWorkflowReleaseTest(ReleaseWorkflowContractBase):
         self.assertLess(publish, public)
         self.assertLess(public, cleanup)
         conditional = "if: github.event_name == 'pull_request' || inputs.publish_crates == true"
-        self.assertEqual(self.release.count(conditional), 3)
+        publication, verification = self.release.split("\n  verify-installation:\n")
+        self.assertEqual(publication.count(conditional), 3)
+        self.assertEqual(verification.count(conditional), 1)
+        self.assertLess(cleanup, len(publication))
         self.assertIn("while IFS= read -r package; do", self.publisher)
         self.assertIn(
             'publish_if_needed "${package}"\n  wait_for_crate "${package}"',

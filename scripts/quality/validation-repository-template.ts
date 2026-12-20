@@ -19,6 +19,16 @@ import {
 import { writeParserBindingFixture } from "./validation-parser-bindings";
 
 export function buildFixture(): string {
+  const redirects = [
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  ];
+  if (redirects.some((key) => process.env[key] !== undefined))
+    throw new Error("fixture Git paths must be isolated");
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "krr-owned-contract-")));
   fixtures.push(root);
   execFileSync("git", ["init", "-q", root]);
@@ -111,5 +121,7 @@ export function buildFixture(): string {
   );
   writeParserBindingFixture(root);
   track(root);
+  // 各ケースの作業ファイルとindexは独立させ、複製前にテンプレートのGitオブジェクトだけをまとめる。
+  execFileSync("git", ["--git-dir=.git", "repack", "-adq"], { cwd: root });
   return root;
 }

@@ -22,11 +22,12 @@ def _root_lock(path: Path) -> Iterator[None]:
     try:
         from local_review_lock import review_lock
         from local_review_state import ReviewError
+        from coverage_registry_lock import registry_read_lock
     finally:
         sys.path.remove(hooks)
 
     try:
-        with review_lock(path):
+        with review_lock(path), registry_read_lock():
             yield
     except ReviewError as error:
         raise ValueError(str(error)) from error

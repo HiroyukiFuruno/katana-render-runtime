@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { RUNTIME_QUALITY_LEAVES } from "../html/harness-contract-graph";
@@ -22,6 +23,21 @@ export function codes(root: string): Set<string> {
 }
 
 export function validationInventoryIssues(): void {
+  test("fixture clones can read packed objects after the sibling index changes", () => {
+    const first = fixture();
+    const second = fixture();
+    const packs = fs.readdirSync(path.join(first, ".git/objects/pack"));
+    expect(packs.some((name) => name.endsWith(".pack"))).toBe(true);
+    const indexed = (cwd: string) =>
+      execFileSync("git", ["show", ":scripts/tool.ts"], { cwd, encoding: "utf8" });
+    const original = fs.readFileSync(path.join(second, "scripts/tool.ts"), "utf8");
+    const edited = "export const packed = 1;\n";
+    write(first, "scripts/tool.ts", edited);
+    track(first);
+    expect(indexed(first)).toBe(edited);
+    expect(indexed(second)).toBe(original);
+  });
+
   test("fixture clones keep source bytes and Git indexes independent", () => {
     const first = fixture();
     const original = fs.readFileSync(path.join(first, "scripts/tool.ts"), "utf8");

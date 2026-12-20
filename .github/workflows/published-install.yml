@@ -1,0 +1,83 @@
+name: Published KRR installation
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, arch: X64, python: python3}
+          - {os: macos-latest, arch: ARM64, python: python3}
+          - {os: windows-latest, arch: X64, python: python}
+    runs-on: ${{ matrix.os }}
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - name: Verify native runner architecture
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: test "$RUNNER_ARCH" = "$EXPECTED_ARCH"
+
+      - name: Install Linux rendering prerequisites
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-ipafont-gothic fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
+
+      # リポジトリや既存のCargoキャッシュがない利用環境で公開版を確認する。
+      - name: Install the exact published CLI and render a diagram
+        shell: bash
+        env:
+          PYTHON: ${{ matrix.python }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          "$PYTHON" - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import tempfile
+
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+              raise ValueError("Expected a stable release tag")
+          version = tag[1:]
+          with tempfile.TemporaryDirectory() as tmp:
+              root = Path(tmp)
+              install = root / "install"
+              subprocess.run([
+                  "cargo", "install", "katana-render-runtime-cli",
+                  "--version", "=" + version, "--locked", "--debug",
+                  "--root", install, "--target-dir", root / "target",
+              ], check=True, cwd=root, env={**os.environ, "CARGO_HOME": str(root / "cargo")})
+              exe = install / "bin" / ("krr.exe" if os.name == "nt" else "krr")
+              actual = subprocess.check_output([exe, "--version"], cwd=root, text=True).strip()
+              if actual != f"krr {version}":
+                  raise RuntimeError(f"Unexpected CLI version: {actual}")
+              source = root / "diagram.mmd"
+              source.write_text("graph TD; ConnectionA-->ConnectionB\n", encoding="utf-8")
+              output = root / "diagram.svg"
+              subprocess.run([exe, "mermaid", "render", "--input", source, "--output", output],
+                             check=True, cwd=root)
+              svg = output.read_text(encoding="utf-8")
+              if not all(value in svg for value in ("<svg", "ConnectionA", "ConnectionB", "</svg>")):
+                  raise RuntimeError("Missing rendered SVG or input labels")
+              print(f"{actual} rendered {output.stat().st_size} bytes from the published CLI")
+          PY

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock
 from unittest.mock import patch
@@ -116,3 +118,45 @@ class NativeCoveragePreparationTests(unittest.TestCase):
             with self.assertRaises(local_result.LocalCoverageError):
                 root_coverage.run_root(REPO)
         begin.assert_not_called()
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX flock is unavailable on Windows")
+    def test_coverage_guards_prevent_sweeps_and_release_on_error(self) -> None:
+        import fcntl
+
+        with patch.object(sys, "path", [str(REPO / "scripts/hooks"), *sys.path]):
+            import run_locked_command as runner
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            producer = home / "producer.lock"
+            registry = home / ".cargo/.package-cache-mutate"
+
+            def reject_sweep(*_: object) -> int:
+                with registry.open("r+b") as exclusive:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(exclusive, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                raise RuntimeError("body failure")
+
+            for mode in ("root", "performance"):
+                with (
+                    self.subTest(mode=mode),
+                    patch.object(Path, "home", return_value=home),
+                    patch.dict(os.environ, {"CARGO_HOME": ""}),
+                    patch.object(sys, "platform", "darwin"),
+                    patch.object(runner, "_run_child", side_effect=reject_sweep),
+                ):
+                    with self.assertRaisesRegex(RuntimeError, "body failure"):
+                        if mode == "root":
+                            with producer_state._root_lock(producer):
+                                reject_sweep()
+                        else:
+                            runner.run_locked_command(["--performance-coverage"], root_producer_lock_path=producer)
+                    with registry.open("r+b") as released:
+                        fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_non_macos_collection_does_not_create_local_registry_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            with patch.object(sys, "platform", "linux"), patch.dict(os.environ, {"CARGO_HOME": temporary}):
+                with producer_state._root_lock(home / "producer.lock"):
+                    self.assertFalse((home / ".package-cache-mutate").exists())

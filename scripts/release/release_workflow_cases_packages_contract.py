@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import ast
 import subprocess
 import tempfile
+import textwrap
 from pathlib import Path
 from release_workflow_cases_base import ReleaseWorkflowContractBase
 
@@ -131,3 +133,30 @@ katana-render-runtime = { workspace = true }
         release_recipe = self.justfile[release_start:release_end]
         self.assertIn('"assets/licenses/drawio/LICENSE"', release_recipe)
         self.assertIn('"vendor/drawio/{{DRAWIO_JS_VERSION}}/LICENSE"', release_recipe)
+
+    def test_installation_verifies_published_cli_on_clean_native_runners(self) -> None:
+        workflow = Path(__file__).parents[2] / ".github/workflows/published-install.yml"
+        install = workflow.read_text(encoding="utf-8")
+        for owner, needs, tag in (
+            (self.release, "[release-context, release]", "needs.release-context.outputs.version"),
+            (self.retry, "publish", "inputs.version"),
+        ):
+            with self.subTest(route=needs):
+                job = owner.split("\n  verify-installation:\n", 1)[1]
+                self.assertIn(f"needs: {needs}\n", job)
+                self.assertIn("uses: ./.github/workflows/published-install.yml", job)
+                self.assertIn("tag: ${{ " + tag + " }}", job)
+                self.assertIn("permissions: {}", job)
+        self.assertIn("fail-fast: false", install)
+        for os_name, cpu in (("ubuntu", "X64"), ("windows", "X64"), ("macos", "ARM64")):
+            self.assertIn(f"os: {os_name}-latest, arch: {cpu}", install)
+        self.assertNotIn("actions/checkout", install)
+        self.assertNotIn("rust-cache", install)
+        self.assertNotIn("secrets.", install)
+        self.assertNotIn("continue-on-error", install)
+        body = textwrap.dedent(install.rsplit("run: |\n", 1)[1])
+        ast.parse(body.split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0])
+        for check in ('"cargo", "install", "katana-render-runtime-cli"', '"=" + version, "--locked"',
+                      '"CARGO_HOME": str(root / "cargo")', 'exe, "--version"', 'exe, "mermaid", "render"',
+                      'output.read_text(encoding="utf-8")'):
+            self.assertIn(check, body)
