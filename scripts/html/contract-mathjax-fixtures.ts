@@ -10,7 +10,18 @@ export const mathjaxFactsSource = fs.readFileSync(
   "utf8",
 );
 
-export const mathjaxFactsReferences = (source = mathjaxFactsSource, justfile = classicJustfile) =>
+export const mathjaxInputs = new Map(
+  ["mathjax-source-files", "mathjax-owned-diagnostics"].map((file) => [
+    `scripts/runtime-bundles/${file}.ts`,
+    fs.readFileSync(path.join(import.meta.dir, "../runtime-bundles", `${file}.ts`), "utf8"),
+  ]),
+);
+
+export const mathjaxFactsReferences = (
+  source = mathjaxFactsSource,
+  justfile = classicJustfile,
+  inputs = mathjaxInputs,
+) =>
   sourceCode(source, {
     name: mathjaxFactsCaller,
     read: (name) =>
@@ -18,5 +29,5 @@ export const mathjaxFactsReferences = (source = mathjaxFactsSource, justfile = c
         ? justfile
         : name === "scripts/build/cargo_capacity_guard.py"
           ? factsGuardSource
-          : undefined,
+          : inputs.get(name),
   });

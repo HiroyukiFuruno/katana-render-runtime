@@ -1,9 +1,41 @@
 import { expect, test } from "bun:test";
 import { classicJustfile } from "./contract-classic-fixtures";
-import { mathjaxFactsReferences, mathjaxFactsSource } from "./contract-mathjax-fixtures";
+import {
+  mathjaxFactsReferences,
+  mathjaxFactsSource,
+  mathjaxInputs,
+} from "./contract-mathjax-fixtures";
 import { guardedFactsRecipeVerified } from "./harness-contract-graph";
 
 export function contractMetadataReaders(): void {
+  test.each([
+    [
+      "mathjax-source-files",
+      "function safeRelative",
+      "fs.readFileSync = replacement; function safeRelative",
+    ],
+    [
+      "mathjax-source-files",
+      "function safeRelative",
+      "globalThis.fs = replacement; function safeRelative",
+    ],
+    ["mathjax-source-files", "fs.lstatSync(current).isSymbolicLink()", "false"],
+    ["mathjax-source-files", "fs.readFileSync(safeRelative(root, name))", "fs.readFileSync(name)"],
+    ["mathjax-owned-diagnostics", "pin.sha256 === source.sourceSha256", "true"],
+  ])("split MathJax input rejects drift in %s at %s", (file, before, after) => {
+    const name = `scripts/runtime-bundles/${file}.ts`;
+    const inputs = new Map(mathjaxInputs);
+    const source = inputs.get(name);
+    if (!source?.includes(before)) throw new Error(`missing mutation: ${before}`);
+    inputs.set(name, source.replace(before, after));
+    expect(mathjaxFactsReferences(undefined, undefined, inputs)).toContain(
+      "!unresolved-executable",
+    );
+    inputs.delete(name);
+    expect(mathjaxFactsReferences(undefined, undefined, inputs)).toContain(
+      "!unresolved-executable",
+    );
+  });
   test.each([
     [
       "global Bun replacement",
@@ -71,6 +103,8 @@ export function contractMetadataReaders(): void {
       "readSource(root, name).sha256 !== facts.inputSha256[name]",
       "false",
     ],
+    ["unbound legacy reader", "preSplitRust(name)", "name"],
+    ["wrong physical reader", 'from "./mathjax-source-files"', 'from "./other-reader"'],
     ["range guard skipped", "if (end <= start)", "if (false)"],
     ["input path inventory truncated", '  "crates/katana-render-runtime/src/lib.rs",', ""],
     ["wrong physical source helper", '"./runtime-unused-origin"', '"./unreviewed-origin"'],

@@ -5,7 +5,7 @@ export const nativeWidthHashHeader =
   "native-width-hash-facts root=REPO_ROOT source_root=REPO_ROOT:";
 
 export const mathJaxFactsRecipe =
-  '@CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/runtime-rust-facts-host.ts")}} run {{quote(root)}} mathjax {{quote(root)}} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}';
+  '@CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/pre-split-mathjax-facts.ts")}} run {{quote(root)}} mathjax {{quote(root)}} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}';
 
 export function actualRuntimeAssetTestInvocations(): string[][] {
   return [

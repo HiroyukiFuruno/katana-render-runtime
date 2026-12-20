@@ -66,7 +66,7 @@ macos-browser-contract-test:
 
 # Verify the finite MathJax Rust consumer route with the pinned syn AST parser.
 mathjax-consumer-facts root=REPO_ROOT:
-    @CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/runtime-rust-facts-host.ts")}} run {{quote(root)}} mathjax {{quote(root)}} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}
+    @CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/pre-split-mathjax-facts.ts")}} run {{quote(root)}} mathjax {{quote(root)}} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}
 
 # Verify the finite NativeWidth hash route with the pinned syn AST parser.
 native-width-hash-facts root=REPO_ROOT source_root=REPO_ROOT:

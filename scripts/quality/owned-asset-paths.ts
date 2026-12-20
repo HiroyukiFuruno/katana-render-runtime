@@ -31,10 +31,17 @@ export const CLASSIC_GENERATION_EVIDENCE_TEST_COMMAND =
 export const CLASSIC_GENERATION_EVIDENCE_CONSUMER = `KRR_CLASSIC_GENERATION_EVIDENCE_PATH=${CLASSIC_GENERATION_EVIDENCE_OUTPUT} bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-unused-classic-capture_test.ts ./scripts/runtime-bundles/runtime-unused-classic-binding_test.ts ./scripts/runtime-bundles/runtime-classic-generation_test.ts ./scripts/runtime-bundles/runtime-unused-semantic-adapter_test.ts`;
 export const MATHJAX_UNUSED_FACT_RECIPE = "mathjax-consumer-facts";
 export const HOST_EVIDENCE_INPUTS = [
+  "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts",
+  "scripts/runtime-bundles/pre-split-mathjax-facts.ts",
   "scripts/runtime-bundles/runtime-rust-facts-host.ts",
   "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts",
   "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts",
   "scripts/runtime-bundles/runtime-rust-facts-host_test.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-input_test.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-receipt_test.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-startup_test.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-artifact_test.ts",
+  "scripts/runtime-bundles/runtime-rust-facts-host-execution_test.ts",
   "scripts/runtime-bundles/runtime-rust-facts-host-freshness_test.ts",
   "scripts/runtime-bundles/runtime-mathjax-audit-evidence.ts",
   "scripts/runtime-bundles/runtime-mathjax-audit-evidence-inputs.ts",
@@ -46,7 +53,7 @@ export const HOST_EVIDENCE_PRECONDITIONS = [
   "NODE_ENV=test bun scripts/runtime-bundles/runtime-mathjax-audit-evidence.ts verify",
 ] as const;
 export const HOST_EVIDENCE_TEST_COMMAND =
-  "bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-rust-facts-host_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-freshness_test.ts ./scripts/runtime-bundles/runtime-mathjax-audit-evidence_test.ts";
+  "bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-rust-facts-host_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-input_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-receipt_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-startup_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-artifact_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-execution_test.ts ./scripts/runtime-bundles/runtime-rust-facts-host-freshness_test.ts ./scripts/runtime-bundles/runtime-mathjax-audit-evidence_test.ts";
 export const RUNTIME_ASSET_TEST_MARKER = "./scripts/runtime-assets/runtime-asset-common_test.ts";
 export const OWNED_VALIDATION_COMMAND =
   "bun test --path-ignore-patterns 'tmp/**' ./scripts/quality/owned-source-inventory_test.ts ./scripts/quality/owned-validation-contract_test.ts";

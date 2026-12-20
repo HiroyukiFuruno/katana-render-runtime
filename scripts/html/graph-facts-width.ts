@@ -36,6 +36,8 @@ export function guardedFactsRecipeVerified(
     .map((line) => line.trim())
     .filter(Boolean);
   const mode = FACTS_RECIPE_MODES[recipe];
+  const entry =
+    recipe === "mathjax-consumer-facts" ? "pre-split-mathjax-facts" : "runtime-rust-facts-host";
   const host = justRecipes(source);
   const hostCommands = (host.get("rust-facts-host-build") ?? "")
     .split("\n")
@@ -62,7 +64,7 @@ export function guardedFactsRecipeVerified(
       '@CARGO_TARGET_DIR={{quote(root + "/target")}} {{CARGO}} metadata --locked --format-version 1' &&
     commands.length === 1 &&
     commands[0] ===
-      `@CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/runtime-rust-facts-host.ts")}} run {{quote(root)}} ${mode} ${recipe === "mathjax-consumer-facts" ? "{{quote(root)}}" : "{{quote(source_root)}}"} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}`
+      `@CARGO_TARGET_DIR={{quote(root + "/target")}} bun {{quote(root + "/scripts/runtime-bundles/${entry}.ts")}} run {{quote(root)}} ${mode} ${recipe === "mathjax-consumer-facts" ? "{{quote(root)}}" : "{{quote(source_root)}}"} {{quote(root + "/tmp/quality/rust-facts-host/current/receipt.json")}}`
   );
 }
 

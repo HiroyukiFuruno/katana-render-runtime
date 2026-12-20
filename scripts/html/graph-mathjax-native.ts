@@ -1,3 +1,4 @@
+import { parseSync } from "@swc/core";
 import { astNodes } from "./graph-ast-nodes";
 import { functionNamed } from "./graph-ast-syntax";
 import { importKey } from "./graph-ast-syntax-helpers";
@@ -58,16 +59,23 @@ export function factsPathBindingVerified(module: Record<string, unknown>): boole
   );
 }
 
-export function mathjaxFactsCall(
-  module: Record<string, unknown>,
-  context: SourceCodeContext | undefined,
-): Record<string, unknown> | undefined {
-  if (
-    context?.name !== MATHJAX_FACTS_CALLER ||
-    !factsDeclarationsVerified(module, MATHJAX_FACTS_AST) ||
-    !factsPathBindingVerified(module)
-  )
-    return undefined;
+function safeFsUses(module: Record<string, unknown>): boolean {
+  const fs = defaultImportBinding(module, "node:fs");
+  if (!fs) return false;
+  const fsCalls = astNodes(module)
+    .flatMap((node) => {
+      const callee = object(node.callee);
+      return ["realpathSync", "lstatSync", "readFileSync"].some((method) =>
+        memberCallArguments(node, fs.key, method),
+      )
+        ? [object(callee?.object)]
+        : [];
+    })
+    .filter((node): node is Record<string, unknown> => node !== undefined);
+  return identifierUsesAre(module, fs.key, [fs.local, ...fsCalls]);
+}
+
+function noGlobalMutation(module: Record<string, unknown>): boolean {
   if (
     astNodes(module).some(
       (node) =>
@@ -75,6 +83,56 @@ export function mathjaxFactsCall(
         identifierKey(node) === `${String(node.value)}:1` &&
         ["Reflect", "globalThis", "global", "window", "self"].includes(String(node.value)),
     )
+  )
+    return false;
+  return true;
+}
+
+const sourceFiles = "scripts/runtime-bundles/mathjax-source-files.ts";
+const auditFile = "scripts/runtime-bundles/mathjax-owned-diagnostics.ts";
+
+// 既存の13宣言を移動先まで照合する。回帰用の読み取り口だけを別途固定する。
+function mathjaxDeclarationsVerified(
+  module: Record<string, unknown>,
+  context: SourceCodeContext,
+): boolean {
+  const { safeRelative, readSource, readMathJaxOwnedAuditEvidence, ...consumer } =
+    MATHJAX_FACTS_AST;
+  const source = context.read(sourceFiles);
+  const diagnostics = context.read(auditFile);
+  if (!source || !diagnostics) return false;
+  const files = parseSync(source, { syntax: "typescript" }) as unknown as Record<string, unknown>;
+  const audit = parseSync(diagnostics, { syntax: "typescript" }) as unknown as Record<
+    string,
+    unknown
+  >;
+  return (
+    factsDeclarationsVerified(module, {
+      ...consumer,
+      readSource: "eeeee72486a75ac2c1d7b4448fd7e01e54eb7432afe6256e9750dee70fba2de5",
+    }) &&
+    factsDeclarationsVerified(files, { safeRelative, readSource }) &&
+    factsDeclarationsVerified(audit, { readMathJaxOwnedAuditEvidence }) &&
+    factsPathBindingVerified(files) &&
+    factsPathBindingVerified(audit) &&
+    safeFsUses(files) &&
+    [module, files, audit].every(noGlobalMutation) &&
+    [files, audit].every((part) => identifierUsesAre(part, "Bun:1", [])) &&
+    !!importKey(files, "./runtime-unused-origin", "physicalUnusedSource") &&
+    importKey(module, "./mathjax-source-files", "readSource") === "readPhysicalSource:2" &&
+    importKey(module, "./pre-split-rust", "preSplitRust") === "preSplitRust:2" &&
+    importKey(audit, "./mathjax-source-files", "readSource") === "readSource:2"
+  );
+}
+
+export function mathjaxFactsCall(
+  module: Record<string, unknown>,
+  context: SourceCodeContext | undefined,
+): Record<string, unknown> | undefined {
+  if (
+    context?.name !== MATHJAX_FACTS_CALLER ||
+    !mathjaxDeclarationsVerified(module, context) ||
+    !factsPathBindingVerified(module)
   )
     return undefined;
   const justfile = context.read("Justfile");
@@ -101,18 +159,8 @@ export function mathjaxFactsCall(
     !identifierUsesAre(module, "Bun:1", [child.memberObject])
   )
     return undefined;
-  const fsCalls = astNodes(module)
-    .flatMap((node) => {
-      const callee = object(node.callee);
-      return ["realpathSync", "lstatSync", "readFileSync"].some((method) =>
-        memberCallArguments(node, fs.key, method),
-      )
-        ? [object(callee?.object)]
-        : [];
-    })
-    .filter((node): node is Record<string, unknown> => node !== undefined);
   if (
-    !identifierUsesAre(module, fs.key, [fs.local, ...fsCalls]) ||
+    !safeFsUses(module) ||
     !importKey(module, "./runtime-unused-origin", "physicalUnusedSource") ||
     !importKey(module, "./runtime-unused-source-map", "Lines") ||
     !importKey(module, "zod", "z")

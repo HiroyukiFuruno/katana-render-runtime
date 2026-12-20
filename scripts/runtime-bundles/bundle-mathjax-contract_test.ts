@@ -13,6 +13,7 @@ import {
 } from "../quality/mathjax-declaration-contract";
 import { compileStrictProject, root } from "./bundle-compiler-fixture";
 import { mathJaxHost, mathJaxOriginalBody, mathJaxRuntime } from "./bundle-mathjax-fixture";
+import { sourceMapInputSchema } from "./mathjax-module-schema";
 import { terserReservedRuntimeEntryNames } from "./runtime-entry-names";
 
 test("MathJax reviewed annotations preserve original runtime operations and actual minified fragment bytes", async () => {
@@ -143,4 +144,28 @@ test("MathJax actual source rejects owned ABI, library, unknown and DOM misuse u
     fs.rmSync(directory, { recursive: true });
   }
   expect(fs.readFileSync(mathJaxRuntime)).toEqual(before);
+});
+
+test("MathJax binds one Rollup output range and a scope entry per source", () => {
+  const map: z.input<typeof sourceMapInputSchema> = {
+    version: 3,
+    file: "mathjax.js",
+    mappings: "AAAA",
+    names: [],
+    sources: ["a.js", "b.js"],
+    sourcesContent: ["a()", "b()"],
+    ranges: ["A"],
+    scopes: ["A", null],
+  };
+  expect(sourceMapInputSchema.parse(map)).toEqual(map);
+  for (const patch of [
+    { ranges: [] },
+    { ranges: ["A", "B"] },
+    { ranges: [false] },
+    { scopes: [null] },
+    { scopes: ["A", 1] },
+    { scopes: undefined },
+    { unknown: true },
+  ])
+    expect(sourceMapInputSchema.safeParse({ ...map, ...patch }).success).toBe(false);
 });

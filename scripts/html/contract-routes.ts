@@ -34,6 +34,24 @@ export function contractRoutes(): void {
 
   test.each([
     [
+      "Cargo package identity",
+      "runtime-rust-facts-host-metadata.ts",
+      'metadata.target_directory !== path.join(root, "target")',
+      "false",
+    ],
+    [
+      "MathJax fixture root",
+      "pre-split-mathjax-facts.ts",
+      "runRustFactsHost(root, mode, fixture, receipt)",
+      "runRustFactsHost(root, mode, root, receipt)",
+    ],
+    [
+      "MathJax source authority",
+      "runtime-rust-facts-host-inputs.ts",
+      '"scripts/runtime-bundles/pre-split-mathjax-facts.ts"',
+      '"scripts/runtime-bundles/unregistered.ts"',
+    ],
+    [
       "fixed Just evaluation",
       "runtime-rust-facts-host-inputs.ts",
       '["--evaluate", "NATIVE_JUST_EXECUTABLE"]',

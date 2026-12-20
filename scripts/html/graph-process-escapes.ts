@@ -125,10 +125,12 @@ export const HOST_EVIDENCE_SOURCE_AST_SHA256: Record<string, string | readonly s
     "2061efe1c89dbba078fba37fbebfd8cb90bfb562b9b312933b02c0e16343f21a",
     "44853e4e8df1cfa6078c1024b409d599f8c0c2e390f563b066cb820c82175988",
   ],
-  "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts": [
-    "40df14dfcb4405647185a8816425a6fbd1eb7898d6729e28cc2af72e4ebb85ad",
-    "4ae163123adbbd0181db59242638d6d449e71f8b2180a900d3f4e2e8779fae50",
-  ],
+  "scripts/runtime-bundles/runtime-rust-facts-host-inputs.ts":
+    "964e316680a8031c76f35bcc575acaa251b5b8dfb5de3446fcf5deea337221d5",
+  "scripts/runtime-bundles/runtime-rust-facts-host-metadata.ts":
+    "487d4cedf7cf10a522f10a4a1a5935dbf29b749b0cb8d13e0488565d7e001d4c",
+  "scripts/runtime-bundles/pre-split-mathjax-facts.ts":
+    "1dba40f1679abf5cf5b210b665471e360feec8b50b36166343e64741b7af62fa",
   "scripts/runtime-bundles/runtime-rust-facts-host-protocol.ts": [
     "344dcff1107ae20df8a5a7aa75403b76980b2975e55eb22d26150ad44a87d238",
     "bbcf3d61a04e5ccebaf7ec759d0e2a78d20e8ee8d097e885f3896083546a4ad6",

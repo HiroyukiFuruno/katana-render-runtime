@@ -165,11 +165,16 @@ v0.4.26 の契約を release-contract-baseline.json、移管前の検査を vali
 
 ### 分離前の構文検査と公開クレートの照合
 
-- [ ] f1a4bef7でep44oaamのホスト構築成功後、05ob7j7xで `just mathjax-consumer-facts` と `bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-unused-rust-classic_test.ts` がともに終了1。両方が旧lib.rsにあった非公開v8_scriptモジュールの登録を要求していた。構文変異テストには分離直前のソースと現行の構文解析器を渡し、現在の描画経路は公開物と接続の検証で確認する。変異テストの成功を現行の配布検証に流用しない。
+- [x] f1a4bef7でep44oaamのホスト構築成功後、05ob7j7xで `just mathjax-consumer-facts` と `bun test --path-ignore-patterns 'tmp/**' ./scripts/runtime-bundles/runtime-unused-rust-classic_test.ts` がともに終了1。両方が旧lib.rsにあった非公開v8_scriptモジュールの登録を要求していた。構文変異テストには分離直前のソースと現行の構文解析器を渡し、現在の描画経路は公開物と接続の検証で確認する。変異テストの成功を現行の配布検証に流用しない。
 
 - [x] njczrv6eで旧構成の13入力を専用領域に作成し、実パーサーで4件の変異・シンボリックリンク拒否を含む6/6と型検査に合格。9ksvkdz5で公開MathJax 0.4.28の9資材をCargo配布原本と照合。render_mathjax.jsと生成JSの両方がKRRと同一。差異・symlink拒否を含む3件、配布元3件、Python lintと型検査が成功。
 
 - [x] 4gwdmemeで配布検証Python追加後の古いホスト証明を想定通り拒否。型・登録・呼出経路・変更784件の行数・1,772件の重複検査は成功。2mvc8weaで正式なホストを更新し、23rm82ppで危険な入力・重複・中断時の後片付けを含む7/7成功。
+
+- [x] 408wfafiと1zhqm3fvでMathJax検査の58宣言と13の固定値を構文比較。元の宣言はすべて一致した。ホスト入力の10宣言も新たに必須化した7パスを除いて一致。n7q5fbifの登録漏れ6件、型検査2件、負例の置換箇所の誤りを修正。1zhqm3fvで未使用import整理後に変わったホスト入力の検査箇所を比較し、vu1jt93bで改変拒否を含む43件成功。ng0vk1w8でmathjax-consumer-factsの20入力・13事実を確認、呼出経路・登録検査も成功。
+- [x] ng0vk1w8で `just mathjax-owned-evidence` が未知のrangesとscopesを拒否し終了1。これを参照する31件が失敗。76mt7zirで固定したRollupの実出力を確認。単一の生成chunkとmapファイルの双方に範囲1件、入力219件分のスコープが存在。両側の完全一致検査と未知キー拒否を維持し、型と件数を検査する。
+
+- [x] yekueefaで正式な再生成に成功。追加したテストの型推論を修正しp9rbhwqpで型検査、MathJax 19/19、JS生成契約3/3、実際のホストと監査証跡116/116に合格。元の58宣言を分離した後にRollupの形式変更に合わせたのはsourceMapInputSchemaのみ。読取と診断の分離先にも固定値、fs・グローバル参照と実行経路の検査を適用し、z3my_e_hで改変を拒否する45件、型検査、変更804件の行数、1,789件の重複、登録と呼出経路の検査が成功した。
 
 ## 統合公開後のHTML精度改善
 
