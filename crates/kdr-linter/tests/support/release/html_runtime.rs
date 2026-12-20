@@ -1,13 +1,14 @@
 use super::workspace_root;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
+#[path = "../owner_package.rs"]
+mod owner_package;
 
 #[test]
 fn interactive_runtime_has_no_external_browser_or_helper_path()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let owner = html_package_root(root)?;
+    let owner = owner_package::directory("html-root")?;
     for path in interactive_runtime_surfaces(root, &owner)? {
         assert_surface_has_no_external_browser_path(&path)?;
     }
@@ -16,21 +17,6 @@ fn interactive_runtime_has_no_external_browser_or_helper_path()
     assert!(session.contains("HtmlInteractiveSession"));
     assert!(static_renderer.contains("HtmlRenderer"));
     Ok(())
-}
-
-fn html_package_root(root: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let output = Command::new("python3")
-        .args(["-B", "scripts/release/module_packages.py", "html-root"])
-        .current_dir(root)
-        .output()?;
-    if !output.status.success() {
-        return Err(String::from_utf8(output.stderr)?.into());
-    }
-    let directory = PathBuf::from(String::from_utf8(output.stdout)?.trim());
-    if !directory.is_absolute() || !directory.is_dir() {
-        return Err("HTML package path must be an absolute directory".into());
-    }
-    Ok(directory)
 }
 
 const HTML_BROWSER_SESSION_PATH: &str = "src/renderer/backends/html_browser/session.rs";

@@ -8,9 +8,11 @@ from pathlib import Path
 from freshness_metadata import cargo_metadata
 from module_asset_provenance import owner_directory
 from module_package_contract import BUNDLES, verify_owner, verify_runtime
+from module_svg_provenance import ENGINE
 
 ROOT = Path(__file__).resolve().parents[2]
 HTML = "katana-render-html"
+SOURCE_ROOTS = {"html-root": HTML, "svg-root": ENGINE}
 GROUPS = {
     "html": [HTML],
     "bundles": list(BUNDLES),
@@ -39,11 +41,11 @@ def verify_installed(name: str, directory: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=[*GROUPS, "all", "html-root"])
+    parser.add_argument("group", choices=[*GROUPS, "all", *SOURCE_ROOTS])
     group = parser.parse_args().group
     metadata = cargo_metadata(ROOT)
-    if group == "html-root":
-        print(owner_directory(ROOT, metadata, HTML))
+    if group in SOURCE_ROOTS:
+        print(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))
         return
     verify_runtime(runtime_files())
     selected = [group] if group != "all" else list(GROUPS)

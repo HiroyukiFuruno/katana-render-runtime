@@ -1,5 +1,22 @@
 use super::{Path, violations};
 
+#[path = "../../tests/support/owner_package.rs"]
+mod owner_package;
+
+#[test]
+fn ast_linter_checks_published_svg_font_sources() -> Result<(), Box<dyn std::error::Error>> {
+    let markdown = owner_package::directory("svg-root")?.join("src/markdown");
+    for name in super::SHARED_FONT_FILES {
+        let path = markdown.join(name);
+        let source = std::fs::read_to_string(&path)?;
+        let syntax = syn::parse_file(&source)?;
+        assert!(!syntax.items.is_empty(), "empty font module: {name}");
+        let found = violations(&path, &syntax);
+        assert!(found.is_empty(), "{name}: {found:?}");
+    }
+    Ok(())
+}
+
 #[test]
 fn font_platform_boundary_checks_only_shared_font_sources() -> Result<(), Box<dyn std::error::Error>>
 {

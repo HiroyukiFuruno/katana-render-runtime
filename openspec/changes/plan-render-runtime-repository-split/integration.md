@@ -107,3 +107,6 @@ v0.4.26 の契約を release-contract-baseline.json、移管前の検査を vali
 
 - [x] integration-tests-ck4d3tw4で旧PlantUMLと旧バックエンドの20ファイルを805d1992に照合。13ファイルは移管先と同一、7ファイルは接続・可視性・配置の差分を確認。テスト関数61件の移管先を確認した。機能間をまたぐ混在描画と入力種別の拒否はKRRで維持する。資産更新が読む2ファイルは参照先を切り替えるまで保持する。
 - [x] 削除後のintegration-tests-i5tp3jvgで重複検査3,131ファイルの未承認重複0組、ast-lint 114件、検証登録と変更646ファイルの200行検査に合格。integration-tests-j8do2133でruntime 124/124件、CLI 120/120件が成功。別途Liveの入力を指定する診断専用1件は未実行。子プロセスの再実行分は二重計上していない。
+- [x] KRRの共有フォント3ファイルを探していたAST規則は、移管元がなくなると0件で通る。HTMLで利用していた公開元の照合処理をSVGと共通化し、Cargo.lockと採用版の証跡に一致する実体で同じ検査を実行する。ファイル欠落・空・OS分岐を拒否する。integration-tests-yl1rrnpfでast-lint 115件、fmt-check、strict mypy 509件、Ruff、変更648ファイルの行数検査が成功。hcps3d5xでフォント規則の回帰5件成功。
+- [x] 旧SVGラスタライズ621ファイルを805d1992と照合。照合処理のバイト列型の修正後、SVGとHTMLに限るとZenUMLの移管先を検出できなかった。公開元全体を対象にしたintegration-tests-t4ng5d3aで1,514テスト宣言の名前が一致。451ファイルがバイト一致、170ファイルは差分あり。テスト名の一致だけでは逐語移植の確認を完了としない。
+- [x] 同名関数のない4件について、フレーム記録とラスタライズ記録はHTMLのsession_render_font_work_observerとrecord_raster_phase、Arialと汎用書体の選択検査はSVGのsvg_rasterize_html_font_admission_test_supportで確認。ZenUMLはMermaidのrender_tests、マスクとCSSのテストはHTMLのcomposite_mask_boundary_testsとfont_frame_css_equivalence_testsにある。
