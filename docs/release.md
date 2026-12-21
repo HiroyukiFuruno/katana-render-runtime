@@ -1,5 +1,22 @@
 # リリース手順
 
+## ローカルで使い捨ての Rust 検証をする場合
+
+次のコマンドは実行ごとに新しい出力先を取り、終了後に回収します。記録を残す場合は出力先の外へ保存してください。
+
+```sh
+python3 scripts/hooks/managed_validation_output.py --family scratch --scratch-cargo \
+  --output "tmp/validation-scratch/check-$(uuidgen)" -- \
+  rtk proxy just --command cargo build --locked --lib -p kdr-linter
+```
+
+`bun install --frozen-lockfile` で共通検証ツールを導入し、`sccache` が使える場合に、通常のローカルの
+`--locked` 付き check、test、clippy、build で互換性のある registry ライブラリを共有します。
+OS・CPU 別の `~/.cache/katana/sccache-<os>-<arch>/objects` を上限 4 GiB で使い、作業中の crate と
+path 依存は毎回コンパイルします。未導入時と `WORKSPACE_RUST_CACHE=0` 指定時は通常の Cargo を使います。
+独自の wrapper 設定を優先します。出力先を指定済みの場合、CI、公開、正式な性能測定では既存の手順を使ってください。
+中断時は子孫の終了と未使用を確認できるまで出力を残し、次回の管理処理で再確認します。
+
 ## 方針
 
 `katana-render-runtime` は実装の本体として公開し、`katana-diagram-renderer` への互換ルートは公開対象に含めません。

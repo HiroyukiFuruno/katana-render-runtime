@@ -5,32 +5,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
+import managed_output_contract as contract
 import managed_validation_output as managed
+from managed_output_fixture import ManagedOutputFixture
 
 
-class ManagedValidationOutputTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.environment = patch.dict(os.environ, {"CARGO_CAPACITY_PROTECTED_REFS": "[]"})
-        self.environment.start()
-        self.addCleanup(self.environment.stop)
-        self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name).resolve()
-        (self.root / "tmp").mkdir()
-
-    def tearDown(self) -> None:
-        self.temp.cleanup()
-
-    def output(self, family: str, name: str) -> Path:
-        return self.root / "tmp" / ("html-fidelity-runs" if family == "html-fidelity" else "") / name
-
-    def execute(self, family: str, output: Path, code: str) -> int:
-        return managed.run_managed(family, output, [sys.executable, "-c", code], self.root)
-
+class ManagedValidationOutputTest(ManagedOutputFixture):
     def test_success_replaces_previous_managed_run(self) -> None:
         old = self.output("drawio-ci", "krr-drawio-ci.old")
         old.parent.mkdir(exist_ok=True)
@@ -62,9 +45,9 @@ class ManagedValidationOutputTest(unittest.TestCase):
 
     def test_path_safety(self) -> None:
         with self.assertRaises(ValueError):
-            managed.validate_output("drawio-full", str(self.root / "tmp" / "elsewhere"), self.root)
+            contract.validate_output("drawio-full", str(self.root / "tmp" / "elsewhere"), self.root)
         with self.assertRaises(ValueError):
-            managed.validate_output("drawio-full", str(self.root / "tmp" / "krr-drawio-full"), self.root)
+            contract.validate_output("drawio-full", str(self.root / "tmp" / "krr-drawio-full"), self.root)
 
     def test_stage90_retains_previous_on_diagnostic_or_resume(self) -> None:
         old = self.root / "tmp/html-performance-stage90/old"
@@ -88,18 +71,35 @@ class ManagedValidationOutputTest(unittest.TestCase):
         self.assertEqual(managed.run_managed("html-stage90", new, second, self.root), 0)
         self.assertTrue(old.is_dir())
 
+    def test_scratch_skips_retained_bundles_and_keeps_explicit_reservations(self) -> None:
+        bundle = self.root / "tmp/html-performance-retained/run-a/measurement/bundle/bundle.json"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_text("unfinished bundle")
+        output = self.root / "tmp/validation-scratch/reserved"
+        script = (
+            "import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); "
+            "from managed_validation_output import run_managed; "
+            "raise SystemExit(run_managed('scratch',Path(sys.argv[3]),sys.argv[4:],Path(sys.argv[2])))"
+        )
+        argv = [sys.executable, "-B", "-c", script, str(Path(managed.__file__).parent),
+                str(self.root), str(output), sys.executable, "-c",
+                "from pathlib import Path; Path('tmp/validation-scratch/reserved').mkdir()"]
+        with patch.dict(os.environ, {"CARGO_CAPACITY_PROTECTED_REFS": json.dumps([str(output)])}):
+            self.assertEqual(subprocess.run(argv, timeout=10, check=False).returncode, 0)
+        self.assertTrue(output.is_dir())
+        successor = output.with_name("successor")
+        self.assertEqual(self.execute("scratch", successor,
+            "from pathlib import Path; Path('tmp/validation-scratch/successor').mkdir()"), 0)
+        self.assertFalse(output.exists())
+        self.assertFalse(successor.exists())
+        self.assertEqual(bundle.read_text(), "unfinished bundle")
+
     def test_malformed_protection_fails_closed_before_execution(self) -> None:
         output = self.output("drawio-ci", "krr-drawio-ci.invalid")
         with patch.dict(os.environ, {"CARGO_CAPACITY_PROTECTED_REFS": "not-json"}):
             with self.assertRaises(ValueError):
                 self.execute("drawio-ci", output, "raise SystemExit(0)")
         self.assertFalse(output.exists())
-
-    def test_successful_scratch_is_removed_with_its_marker(self) -> None:
-        output = self.root / "tmp/validation-scratch/probe"
-        self.assertEqual(self.execute("scratch", output, "from pathlib import Path; Path('tmp/validation-scratch/probe').mkdir()"), 0)
-        self.assertFalse(output.exists())
-        self.assertFalse((output.parent / ".probe.managed.json").exists())
 
     def test_released_protection_does_not_keep_old_run_forever(self) -> None:
         old = self.output("drawio-ci", "krr-drawio-ci.first")
@@ -120,25 +120,6 @@ class ManagedValidationOutputTest(unittest.TestCase):
         new = old.with_name("new")
         self.assertEqual(self.execute("html-stage90", new, "from pathlib import Path; Path('tmp/html-performance-stage90/new').mkdir()"), 0)
         self.assertFalse(old.exists())
-
-    @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
-    def test_interruption_cleans_output(self) -> None:
-        output = self.output("html-fidelity", "run-1")
-        output.parent.mkdir()
-        child_code = "import pathlib,time; pathlib.Path('tmp/html-fidelity-runs/run-1').mkdir(); time.sleep(30)"
-        script = (
-            f"import sys; sys.path.insert(0, {str(Path(managed.__file__).parent)!r}); import managed_validation_output as m; "
-            f"from pathlib import Path; raise SystemExit(m.run_managed('html-fidelity', Path({str(output)!r}), "
-            f"[sys.executable, '-c', {child_code!r}], Path({str(self.root)!r})))"
-        )
-        process = subprocess.Popen([sys.executable, "-c", script], cwd=self.root)
-        marker = output.parent / ".run-1.managed.json"
-        deadline = time.monotonic() + 5
-        while (not marker.exists() or not output.exists()) and time.monotonic() < deadline:
-            time.sleep(0.01)
-        process.terminate()
-        self.assertEqual(process.wait(timeout=10), 143)
-        self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

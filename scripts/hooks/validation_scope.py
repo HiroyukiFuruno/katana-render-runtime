@@ -20,6 +20,15 @@ AUTOMATION_FILES = frozenset(
         "docs/release.md",
         "scripts/hooks/check_automation_changes.sh",
         "scripts/hooks/pre-push.sh",
+        "scripts/hooks/managed_output_cleanup.py",
+        "scripts/hooks/managed_output_contract.py",
+        "scripts/hooks/managed_output_fixture.py",
+        "scripts/hooks/managed_process_lifetime.py",
+        "scripts/hooks/managed_process_origin.py",
+        "scripts/hooks/managed_scratch_cargo.py",
+        "scripts/hooks/managed_scratch_cargo_test.py",
+        "scripts/hooks/managed_scratch_interruption_test.py",
+        "scripts/hooks/managed_scratch_survivor_test.py",
         "scripts/hooks/managed_validation_output.py",
         "scripts/hooks/managed_validation_output_test.py",
         "scripts/hooks/os_limited_fix_check.py",
@@ -77,6 +86,7 @@ def scope(repo: Path, base: str, head: str) -> str:
     rows = raw.removesuffix(b"\0").split(b"\0")
     if not raw:
         return "full"
+    sources: dict[str, bytes] = {}
     for meta, path in zip(rows[::2], rows[1::2], strict=True):
         old_mode, new_mode, old_blob, new_blob, status = meta[1:].split()
         filename = path.decode("utf-8", "surrogateescape")
@@ -87,6 +97,14 @@ def scope(repo: Path, base: str, head: str) -> str:
         reviewed_pair = REVIEWED_AUTOMATION_BLOBS.get(filename)
         if filename not in AUTOMATION_FILES and reviewed_pair != (old_blob.decode("ascii"), new_blob.decode("ascii")):
             return "full"
+        if filename.endswith((".py", ".sh", ".yml", ".yaml")):
+            sources[filename] = new_blob
+    # 依存導入前に判定する軽量CIでも、作業ツリーではなくPRの実装そのものを検査する。
+    for name, blob in sources.items():
+        content = subprocess.check_output([*git, "cat-file", "blob", blob.decode("ascii")])
+        count = len(content.decode("utf-8").splitlines())
+        if count > 200:
+            raise ValueError(f"{name}: {count} lines (limit 200)")
     return "automation"
 
 
