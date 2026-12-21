@@ -41,7 +41,16 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
     def test_sigterm_after_intermediary_exit_keeps_detached_grandchild(self) -> None:
         self.assert_survivor_recovery(detached=True, interrupt=True)
 
-    def assert_survivor_recovery(self, *, detached: bool, outside: bool = False, interrupt: bool = False) -> None:
+    @unittest.skipUnless(os.name == "posix", "POSIX process handoff semantics")
+    def test_normal_exit_keeps_forked_survivor_generation(self) -> None:
+        self.assert_survivor_recovery(detached=True, handoff=True)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process handoff semantics")
+    def test_sigterm_keeps_forked_survivor_generation(self) -> None:
+        self.assert_survivor_recovery(detached=True, interrupt=True, handoff=True)
+
+    def assert_survivor_recovery(self, *, detached: bool, outside: bool = False,
+                                 interrupt: bool = False, handoff: bool = False) -> None:
         output = self.root / "tmp/validation-scratch/survivor"
         ready = self.root / "survivor-ready"
         release = self.root / "survivor-release"
@@ -58,13 +67,31 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
             "target=Path(os.environ['CARGO_TARGET_DIR'])\n"
             "finished.write_text(str(release.exists() and target.is_dir()))\n"
         )
+        handoff_files = [self.root / name for name in ("a-ready", "handoff", "b-ready")]
+        if handoff:
+            ready = handoff_files[0]
+            survivor_code = (
+                "import os,sys,time\n"
+                "from pathlib import Path\n"
+                "ready,go,bready,release,finished=map(Path,sys.argv[1:])\n"
+                "ready.write_text(str(os.getpgrp()))\n"
+                "deadline=time.monotonic()+8\n"
+                "while not go.exists() and time.monotonic()<deadline: time.sleep(.01)\n"
+                "if not go.exists(): os._exit(2)\n"
+                "if os.fork(): os._exit(0)\n"
+                "os.setsid(); bready.write_text(str(os.getpgrp()))\n"
+                "deadline=time.monotonic()+8\n"
+                "while not release.exists() and time.monotonic()<deadline: time.sleep(.01)\n"
+                "target=Path(os.environ['CARGO_TARGET_DIR'])/'seed'; target.write_text(target.read_text()+'B')\n"
+                "finished.write_text(target.read_text())\n"
+            )
         done = self.root / "intermediary-done"
         parent_code = (
             "import subprocess,sys,time\n"
             "from pathlib import Path\n"
             "output,ready,release,finished=map(Path,sys.argv[1:5])\n"
             "output.mkdir()\n"
-            "subprocess.Popen([sys.executable,'-c',sys.argv[5],*sys.argv[2:5]], "
+            "subprocess.Popen([sys.executable,'-c',sys.argv[5],*(sys.argv[8:] or sys.argv[2:5])], "
             "cwd=sys.argv[7], close_fds=True, start_new_session=sys.argv[6]=='True', "
             "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
             "deadline=time.monotonic()+5\n"
@@ -73,8 +100,12 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
             "if not ready.exists(): raise RuntimeError('survivor did not become ready')\n"
         )
         # このfixtureは自作の一時出力だけを使い、既存の出力やCargo成果物に触れない。
+        survivor_args = [ready, release, finished]
+        if handoff:
+            survivor_args = [*handoff_files, release, finished]
         parent = [sys.executable, "-c", parent_code, *map(str, (output, ready, release, finished)),
-                  survivor_code, str(detached), str(self.root.parent if outside else self.root)]
+                  survivor_code, str(detached), str(self.root.parent if outside else self.root),
+                  *map(str, survivor_args if handoff else ())]
         if interrupt:
             # 中継の終了を確定してから割り込む。検証対象はリースを継承しない別セッション。
             bridge = (
@@ -100,6 +131,14 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
                 self.assertTrue(done.is_file())
                 process.send_signal(signal.SIGTERM)
             self.assertEqual(process.wait(timeout=10), 143 if interrupt else (0 if detached else 2))
+            if handoff:
+                (output / "seed").write_text("seed")
+                handoff_files[1].touch()
+                deadline = time.monotonic() + 5
+                while not handoff_files[2].exists() and time.monotonic() < deadline:
+                    time.sleep(.01)
+                self.assertTrue(handoff_files[2].is_file())
+                self.wait_for_group_exit(int(ready.read_text()))
 
             marker = contract._marker(output)
             lease = contract._lease(output)
@@ -116,8 +155,12 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
                 process.wait(timeout=10)
             if ready.is_file():
                 self.wait_for_group_exit(int(ready.read_text()))
-        self.assertEqual(finished.read_text(), "True")
+            if handoff and handoff_files[2].is_file():
+                self.wait_for_group_exit(int(handoff_files[2].read_text()))
+        self.assertEqual(finished.read_text(), "seedB" if handoff else "True")
         self.run_successor("after")
+        if handoff:
+            self.run_successor("again")
         self.assertFalse(output.exists())
         self.assertFalse(marker.exists())
         self.assertFalse(lease.exists())

@@ -7,7 +7,8 @@ import subprocess
 import sys
 
 import managed_output_contract as contract
-from managed_process_origin import detached_roots, orphan_parent
+from managed_linux_guardian import GuardedCargo
+from managed_process_origin import darwin_identity, detached_roots, orphan_parent
 
 
 ProcessTable = dict[int, tuple[int, int, str]]
@@ -29,7 +30,7 @@ def _process_table() -> ProcessTable:
 
 
 def _store_survivors(info: dict[str, object], prior: ProcessTable,
-                     owner: tuple[int, int] | None) -> None:
+                     owner: tuple[int, int] | None, watcher: int | None = None) -> None:
     # 親が既に終了すると、別セッションの子は元のPGIDにも親子関係にも現れない。
     # 起動前にはいなかった同一利用者の孤児の所属を照合する。シグナルは送らない。
     try:
@@ -43,8 +44,21 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable,
             roots.update(pid for pid, (_, _, started) in current.items() if previous.get(str(pid)) == started)
         roots.update(pid for pid, (_, group, _) in current.items() if group == info.get("child_pid"))
         tracked = _descendants(current, roots)
+        if watcher is not None:
+            # 監視役は子孫が終了するまでリースを保持する。監視役自身は出力を利用しない。
+            tracked.pop(str(watcher), None)
         if tracked:
             info["cargo_descendants"] = tracked
+            if sys.platform == "darwin":
+                # 次の清掃までに直接の利用者が終了しても、起動後に生まれた子孫を見落とさない。
+                identities = [darwin_identity(int(pid)) for pid in tracked]
+                known = [identity[0] for identity in identities if identity]
+                if owner or known:
+                    info["cargo_origin"] = owner[0] if owner else min(known)
+                    info["prior_orphans"] = {str(pid): started for pid, (parent, _, started) in prior.items()
+                                             if parent == 1}
+                else:
+                    info["cargo_descendants"] = "unverified"
         else:
             info.pop("cargo_descendants", None)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -74,13 +88,22 @@ def _scratch_processes_active(info: dict[str, object]) -> bool:
         return True
     try:
         table = _process_table()
-        return any(str(pid) in tracked and tracked[str(pid)] == started
-                   for pid, (_, _, started) in table.items())
+        if any(tracked.get(str(pid)) == started for pid, (_, _, started) in table.items()):
+            return True
+        origin = info.get("cargo_origin")
+        if sys.platform == "darwin" and type(origin) is int:
+            prior = info.get("prior_orphans")
+            if not isinstance(prior, dict):
+                return True
+            new = {pid for pid, (parent, _, started) in table.items()
+                   if parent == 1 and prior.get(str(pid)) != started}
+            return bool(detached_roots((origin, 0), new))
+        return False
     except (OSError, ValueError, subprocess.SubprocessError):
         return True
 
 
-def _child_group_alive(child: subprocess.Popen[bytes]) -> bool:
+def _child_group_alive(child: subprocess.Popen[bytes] | GuardedCargo) -> bool:
     if os.name == "nt":
         return child.poll() is None
     try:
@@ -92,7 +115,7 @@ def _child_group_alive(child: subprocess.Popen[bytes]) -> bool:
     return True
 
 
-def _record_scratch_descendants(child: subprocess.Popen[bytes], output: Path,
+def _record_scratch_descendants(child: subprocess.Popen[bytes] | GuardedCargo, output: Path,
                                 info: dict[str, object]) -> None:
     if info.get("cargo_descendants") == "unverified":
         # 通知または管理終了で親子関係が失われる前に、FDを閉じた子のPIDと開始時刻も保存する。
@@ -108,7 +131,7 @@ def _record_scratch_descendants(child: subprocess.Popen[bytes], output: Path,
             print(f"managed validation output cannot verify Cargo descendants: {error}", file=sys.stderr)
 
 
-def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
+def _signal_scratch_cargo(child: subprocess.Popen[bytes] | GuardedCargo, output: Path,
                           info: dict[str, object], signum: int) -> None:
     _record_scratch_descendants(child, output, info)
     try:
@@ -117,7 +140,7 @@ def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
         pass
 
 
-def _wait_for_scratch_cargo(child: subprocess.Popen[bytes], output: Path, info: dict[str, object],
+def _wait_for_scratch_cargo(child: subprocess.Popen[bytes] | GuardedCargo, output: Path, info: dict[str, object],
                             pending: list[int]) -> int:
     while True:
         if pending:

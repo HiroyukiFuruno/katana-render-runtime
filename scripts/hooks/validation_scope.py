@@ -23,6 +23,7 @@ AUTOMATION_FILES = frozenset(
         "scripts/hooks/managed_output_cleanup.py",
         "scripts/hooks/managed_output_contract.py",
         "scripts/hooks/managed_output_fixture.py",
+        "scripts/hooks/managed_linux_guardian.py",
         "scripts/hooks/managed_process_lifetime.py",
         "scripts/hooks/managed_process_origin.py",
         "scripts/hooks/managed_scratch_cargo.py",
