@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 import managed_output_contract as contract
-from managed_process_origin import detached_roots
+from managed_process_origin import detached_roots, orphan_parent
 
 
 ProcessTable = dict[int, tuple[int, int, str]]
@@ -28,15 +28,19 @@ def _process_table() -> ProcessTable:
     return table
 
 
-def _store_survivors(info: dict[str, object], prior: ProcessTable, root: Path,
+def _store_survivors(info: dict[str, object], prior: ProcessTable,
                      owner: tuple[int, int] | None) -> None:
     # 親が既に終了すると、別セッションの子は元のPGIDにも親子関係にも現れない。
     # 起動前にはいなかった同一利用者の孤児の所属を照合する。シグナルは送らない。
     try:
         current = _process_table()
+        adopter = orphan_parent()
         new = {pid for pid, (parent, _, started) in current.items()
-               if parent == 1 and (pid not in prior or prior[pid][2] != started)}
-        roots = detached_roots(root, owner, new)
+               if parent == adopter and (pid not in prior or prior[pid][2] != started)}
+        roots = detached_roots(owner, new)
+        previous = info.get("cargo_descendants")
+        if isinstance(previous, dict):
+            roots.update(pid for pid, (_, _, started) in current.items() if previous.get(str(pid)) == started)
         roots.update(pid for pid, (_, group, _) in current.items() if group == info.get("child_pid"))
         tracked = _descendants(current, roots)
         if tracked:
@@ -44,6 +48,7 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable, root: Path,
         else:
             info.pop("cargo_descendants", None)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
+        info["cargo_descendants"] = "unverified"
         print(f"managed validation output cannot verify Cargo survivors: {error}", file=sys.stderr)
 
 

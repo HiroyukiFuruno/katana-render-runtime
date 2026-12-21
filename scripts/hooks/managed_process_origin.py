@@ -1,10 +1,35 @@
-"""親が終了した後、別セッションに残った検証プロセスの由来を照合する。"""
+"""親が終了した後も、作業ディレクトリに依存せず検証の子孫を識別する。"""
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 import ctypes
-from pathlib import Path
-import subprocess
+import os
 import sys
+
+
+@contextmanager
+def adopt_scratch_orphans(enabled: bool) -> Iterator[None]:
+    if not enabled or sys.platform != "linux":
+        yield
+        return
+    # Linux の subreaper は別セッションへ移った孫も引き取る。呼び出し元の設定を復元する。
+    # https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html
+    get_subreaper, set_subreaper = 37, 36
+    prctl = ctypes.CDLL(None, use_errno=True).prctl
+    original = ctypes.c_int()
+    if prctl(get_subreaper, ctypes.byref(original), 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "cannot inspect Cargo subreaper")
+    if original.value:
+        yield
+        return
+    if prctl(set_subreaper, 1, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "cannot enable Cargo subreaper")
+    try:
+        yield
+    finally:
+        if prctl(set_subreaper, 0, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "cannot restore Cargo subreaper")
 
 
 def darwin_identity(pid: int) -> tuple[int, int] | None:
@@ -21,37 +46,18 @@ def darwin_identity(pid: int) -> tuple[int, int] | None:
     return int(data[2]), int(data[3])
 
 
-def _workspace_users(root: Path, candidates: set[int]) -> set[int]:
-    if not candidates:
-        return set()
-    # アプリの起動など、別の作業で生まれた孤児を検証の所有者にしない。
-    pids = ",".join(map(str, sorted(candidates)))
-    check = subprocess.run(
-        ["lsof", "-nP", "-a", "-d", "cwd", "-p", pids, "-F0pn"],
-        capture_output=True, timeout=5,
-    )
-    if check.returncode not in (0, 1) or check.stderr:
-        raise ValueError("cannot check working directories of new sessions")
-    pid = None
-    # 情報が欠けたPIDは、後続の開始時刻の照合で終了を確認するまで保持する。
-    found = candidates.copy()
-    for field in check.stdout.split(b"\0"):
-        field = field.lstrip(b"\n")
-        if field.startswith(b"p"):
-            pid = int(field[1:])
-        if field.startswith(b"n") and pid in candidates:
-            path = Path(field[1:].decode(errors="surrogateescape"))
-            if path.is_absolute() and path != root and root not in path.parents:
-                found.discard(pid)
-    return found
+def orphan_parent() -> int:
+    return os.getpid() if sys.platform == "linux" else 1
 
 
-def detached_roots(root: Path, owner: tuple[int, int] | None, candidates: set[int]) -> set[int]:
-    # 直接の親が終了した場合は、作業ディレクトリを変えた子も識別する。
-    result = set()
-    if owner is not None:
-        for pid in candidates:
-            identity = darwin_identity(pid)
-            if identity is not None and identity[1] == owner[0]:
-                result.add(pid)
-    return result | _workspace_users(root, candidates - result)
+def detached_roots(owner: tuple[int, int] | None, candidates: set[int]) -> set[int]:
+    if owner is None or sys.platform != "darwin":
+        return candidates
+    # XNU は fork 時に単調増加する識別子を割り当てる。起動前からいた親の子だけを除く。
+    # https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_fork.c
+    roots = set()
+    for pid in candidates:
+        identity = darwin_identity(pid)
+        if identity is None or not identity[1] or identity[1] >= owner[0]:
+            roots.add(pid)
+    return roots

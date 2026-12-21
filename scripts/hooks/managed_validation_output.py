@@ -18,7 +18,7 @@ from managed_process_lifetime import (
     _store_survivors, _wait_for_scratch_cargo,
 )
 from managed_scratch_cargo import scratch_environment
-from managed_process_origin import darwin_identity
+from managed_process_origin import adopt_scratch_orphans, darwin_identity
 
 
 def run_managed(family: str, output: Path, command: list[str], root: Path = contract.ROOT, *,
@@ -29,7 +29,7 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
     namespace = output.parent
     namespace.mkdir(parents=True, exist_ok=True)
     lock_path = root / "tmp" / f".managed-validation-output.{family}.lock"
-    with review_lock(lock_path):
+    with review_lock(lock_path), adopt_scratch_orphans(scratch_cargo):
         contract.validate_output(family, str(output), root)
         references = contract._references(root, family)
         _recover_abandoned(family, namespace, references)
@@ -42,6 +42,7 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
         with contract._marker(output).open("x", encoding="utf-8") as marker:
             json.dump(info, marker, sort_keys=True)
         child: subprocess.Popen[bytes] | None = None
+        owner: tuple[int, int] | None = None
         interrupted: int | None = None
         pending: list[int] = []
 
@@ -83,8 +84,6 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
                 if lease is not None:
                     owner = darwin_identity(child.pid)
                     status = _wait_for_scratch_cargo(child, output, info, pending)
-                    if interrupted is None:
-                        _store_survivors(info, prior, root, owner)
                 else:
                     if interrupted is not None:
                         stop(interrupted, None)
@@ -104,11 +103,14 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
                     except subprocess.TimeoutExpired:
                         pass
                 status = 127
+            if child is not None and info.get("scratch_lease"):
+                # 通常終了・中断・起動後の記録失敗のどれでも、最後に残った子孫を照合する。
+                _store_survivors(info, prior, owner)
         finally:
             for sig, handler in old.items():
                 signal.signal(sig, handler)
         if child is not None and (_child_group_alive(child) or (os.name == "nt" and interrupted is not None)):
-            if info.get("scratch_lease") and interrupted is None:
+            if info.get("scratch_lease"):
                 contract._write_marker(output, info)
             print("managed validation output: child process tree may still be active; preserving output", file=sys.stderr)
             # 子の終了が確認できない間は、次回の所有者確認まで物理出力を残す。
