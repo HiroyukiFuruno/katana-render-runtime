@@ -14,9 +14,11 @@ from local_review_lock import review_lock
 import managed_output_contract as contract
 from managed_output_cleanup import _dispose, _dispose_unless_resumable, _recover_abandoned, _retire_previous
 from managed_process_lifetime import (
-    _child_group_alive, _record_scratch_descendants, _signal_scratch_cargo, _wait_for_scratch_cargo,
+    _child_group_alive, _process_table, _signal_scratch_cargo,
+    _store_survivors, _wait_for_scratch_cargo,
 )
 from managed_scratch_cargo import scratch_environment
+from managed_process_origin import darwin_identity
 
 
 def run_managed(family: str, output: Path, command: list[str], root: Path = contract.ROOT, *,
@@ -31,6 +33,7 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
         contract.validate_output(family, str(output), root)
         references = contract._references(root, family)
         _recover_abandoned(family, namespace, references)
+        prior = _process_table() if scratch_cargo and os.name != "nt" else {}
         info: dict[str, object] = {"family": family, "output": str(output), "pid": os.getpid(), "status": "running"}
         if scratch_cargo and os.name != "nt":
             info["scratch_lease"] = True
@@ -41,7 +44,6 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
         child: subprocess.Popen[bytes] | None = None
         interrupted: int | None = None
         pending: list[int] = []
-        cargo_wait_completed = False
 
         def stop(signum: int, _frame: FrameType | None) -> None:
             nonlocal interrupted
@@ -79,8 +81,10 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
                 info["child_pid"] = child.pid
                 contract._write_marker(output, info)
                 if lease is not None:
+                    owner = darwin_identity(child.pid)
                     status = _wait_for_scratch_cargo(child, output, info, pending)
-                    cargo_wait_completed = True
+                    if interrupted is None:
+                        _store_survivors(info, prior, root, owner)
                 else:
                     if interrupted is not None:
                         stop(interrupted, None)
@@ -105,7 +109,7 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
                 signal.signal(sig, handler)
         if child is not None and (_child_group_alive(child) or (os.name == "nt" and interrupted is not None)):
             if info.get("scratch_lease") and interrupted is None:
-                _record_scratch_descendants(child, output, info)
+                contract._write_marker(output, info)
             print("managed validation output: child process tree may still be active; preserving output", file=sys.stderr)
             # 子の終了が確認できない間は、次回の所有者確認まで物理出力を残す。
             return 128 + interrupted if interrupted is not None else status or 2
@@ -113,8 +117,6 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
             info["status"] = "interrupted"
             _dispose_unless_resumable(family, output, info, references)
             return 128 + interrupted
-        if cargo_wait_completed:
-            info.pop("cargo_descendants", None)
         if status == 0 and (not output.is_dir() or output.is_symlink()):
             status = 2
             print("managed validation output: successful command did not create its output", file=sys.stderr)

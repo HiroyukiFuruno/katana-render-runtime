@@ -7,11 +7,15 @@ import subprocess
 import sys
 
 import managed_output_contract as contract
+from managed_process_origin import detached_roots
 
 
-def _process_table() -> dict[int, tuple[int, int, str]]:
+ProcessTable = dict[int, tuple[int, int, str]]
+
+
+def _process_table() -> ProcessTable:
     raw = subprocess.check_output(
-        ["ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,lstart="],
+        ["ps", "-U", str(os.getuid()), "-o", "pid=,ppid=,pgid=,stat=,lstart="],
         env={**os.environ, "LC_ALL": "C"}, text=True, timeout=5,
     )
     table = {}
@@ -22,6 +26,39 @@ def _process_table() -> dict[int, tuple[int, int, str]]:
     if os.getpid() not in table:
         raise ValueError("cannot verify current process identity")
     return table
+
+
+def _store_survivors(info: dict[str, object], prior: ProcessTable, root: Path,
+                     owner: tuple[int, int] | None) -> None:
+    # 親が既に終了すると、別セッションの子は元のPGIDにも親子関係にも現れない。
+    # 起動前にはいなかった同一利用者の孤児の所属を照合する。シグナルは送らない。
+    try:
+        current = _process_table()
+        new = {pid for pid, (parent, _, started) in current.items()
+               if parent == 1 and (pid not in prior or prior[pid][2] != started)}
+        roots = detached_roots(root, owner, new)
+        roots.update(pid for pid, (_, group, _) in current.items() if group == info.get("child_pid"))
+        tracked = _descendants(current, roots)
+        if tracked:
+            info["cargo_descendants"] = tracked
+        else:
+            info.pop("cargo_descendants", None)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"managed validation output cannot verify Cargo survivors: {error}", file=sys.stderr)
+
+
+def _descendants(table: ProcessTable, roots: set[int]) -> dict[str, str]:
+    parents: dict[int, list[int]] = {}
+    for pid, (parent, _, _) in table.items():
+        parents.setdefault(parent, []).append(pid)
+    descendants = list(roots)
+    tracked: dict[str, str] = {}
+    while descendants:
+        pid = descendants.pop()
+        if str(pid) not in tracked:
+            tracked[str(pid)] = table[pid][2]
+            descendants.extend(parents.get(pid, ()))
+    return tracked
 
 
 def _scratch_processes_active(info: dict[str, object]) -> bool:
@@ -56,19 +93,10 @@ def _record_scratch_descendants(child: subprocess.Popen[bytes], output: Path,
         # 通知または管理終了で親子関係が失われる前に、FDを閉じた子のPIDと開始時刻も保存する。
         try:
             table = _process_table()
-            parents: dict[int, list[int]] = {}
-            descendants = [pid for pid, (_, group, _) in table.items() if group == child.pid]
+            descendants = {pid for pid, (_, group, _) in table.items() if group == child.pid}
             if not descendants:
                 raise ValueError("Cargo process group exited before observation")
-            for pid, (parent, _, _) in table.items():
-                parents.setdefault(parent, []).append(pid)
-            tracked: dict[str, str] = {}
-            while descendants:
-                pid = descendants.pop()
-                if str(pid) not in tracked:
-                    tracked[str(pid)] = table[pid][2]
-                    descendants.extend(parents.get(pid, ()))
-            info["cargo_descendants"] = tracked
+            info["cargo_descendants"] = _descendants(table, descendants)
             contract._write_marker(output, info)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             info["cargo_descendants"] = "unverified"
