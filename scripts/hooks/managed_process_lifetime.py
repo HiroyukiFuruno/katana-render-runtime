@@ -50,10 +50,10 @@ def _child_group_alive(child: subprocess.Popen[bytes]) -> bool:
     return True
 
 
-def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
-                          info: dict[str, object], signum: int) -> None:
+def _record_scratch_descendants(child: subprocess.Popen[bytes], output: Path,
+                                info: dict[str, object]) -> None:
     if info.get("cargo_descendants") == "unverified":
-        # 通知で親子関係が失われる前に、継承FDを閉じた子のPIDと開始時刻を保存する。
+        # 通知または管理終了で親子関係が失われる前に、FDを閉じた子のPIDと開始時刻も保存する。
         try:
             table = _process_table()
             parents: dict[int, list[int]] = {}
@@ -73,6 +73,11 @@ def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             info["cargo_descendants"] = "unverified"
             print(f"managed validation output cannot verify Cargo descendants: {error}", file=sys.stderr)
+
+
+def _signal_scratch_cargo(child: subprocess.Popen[bytes], output: Path,
+                          info: dict[str, object], signum: int) -> None:
+    _record_scratch_descendants(child, output, info)
     try:
         os.killpg(child.pid, signum)
     except ProcessLookupError:
