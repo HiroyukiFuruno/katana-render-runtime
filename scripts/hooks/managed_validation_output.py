@@ -11,6 +11,7 @@ import sys
 from types import FrameType
 
 from local_review_lock import review_lock
+from managed_linux_guardian import GuardedCargo
 import managed_output_contract as contract
 from managed_output_cleanup import _dispose, _dispose_unless_resumable, _recover_abandoned, _retire_previous
 from managed_process_lifetime import (
@@ -41,7 +42,7 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
             info["cargo_descendants"] = "unverified"
         with contract._marker(output).open("x", encoding="utf-8") as marker:
             json.dump(info, marker, sort_keys=True)
-        child: subprocess.Popen[bytes] | None = None
+        child: subprocess.Popen[bytes] | GuardedCargo | None = None
         owner: tuple[int, int] | None = None
         interrupted: int | None = None
         pending: list[int] = []
@@ -73,9 +74,12 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
                 lease = contract._open_lease(output, create=True) if info.get("scratch_lease") else None
                 try:
                     # 子孫が別のプロセスグループへ移っても、継承したFDで出力を保護する。
-                    child = subprocess.Popen(command, cwd=root, env=environment,
-                                             start_new_session=(os.name != "nt"),
-                                             pass_fds=(lease,) if lease is not None else ())
+                    if lease is not None and sys.platform == "linux" and environment is not None:
+                        child = GuardedCargo(command, root, environment, lease)
+                    else:
+                        child = subprocess.Popen(command, cwd=root, env=environment,
+                                                 start_new_session=(os.name != "nt"),
+                                                 pass_fds=(lease,) if lease is not None else ())
                 finally:
                     if lease is not None:
                         os.close(lease)
@@ -105,7 +109,8 @@ def run_managed(family: str, output: Path, command: list[str], root: Path = cont
                 status = 127
             if child is not None and info.get("scratch_lease"):
                 # 通常終了・中断・起動後の記録失敗のどれでも、最後に残った子孫を照合する。
-                _store_survivors(info, prior, owner)
+                watcher = child.watcher_pid if isinstance(child, GuardedCargo) else None
+                _store_survivors(info, prior, owner, watcher)
         finally:
             for sig, handler in old.items():
                 signal.signal(sig, handler)

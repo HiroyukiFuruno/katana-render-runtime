@@ -61,3 +61,41 @@ def detached_roots(owner: tuple[int, int] | None, candidates: set[int]) -> set[i
         if identity is None or not identity[1] or identity[1] >= owner[0]:
             roots.add(pid)
     return roots
+
+
+def _inherited_target(pid: int, output: str) -> bool:
+    # 清掃間に複数世代が終了すると、残る元親IDだけでは所属を辿れない。
+    # 同一ユーザーの新しい孤児に限定し、管理対象の完全一致だけを見る。
+    # https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/sysctl.h
+    kernel, procargs2 = 1, 49
+    mib = (ctypes.c_int * 3)(kernel, procargs2, pid)
+    libc = ctypes.CDLL(None, use_errno=True)
+    size = ctypes.c_size_t(os.sysconf("SC_ARG_MAX"))
+    storage = ctypes.create_string_buffer(size.value)
+    needle = b"\x00CARGO_TARGET_DIR=" + os.fsencode(output) + b"\x00"
+    try:
+        if libc.sysctl(mib, 3, storage, ctypes.byref(size), None, 0) != 0 or size.value < 4:
+            raise OSError(ctypes.get_errno(), "cannot verify scratch target ownership")
+        # 引数や環境をPythonの文字列・ログ・マーカーに取り込まない。
+        libc.memmem.restype = ctypes.c_void_p
+        return bool(libc.memmem(storage, size, needle, ctypes.c_size_t(len(needle))))
+    finally:
+        ctypes.memset(storage, 0, ctypes.sizeof(storage))
+
+
+def darwin_successors(known: set[int], candidates: set[int], output: str) -> set[int]:
+    # PIDや開始順の一致だけでは、同時に起動した別の検証を区別できない。
+    # fork時の親IDは親の終了後も不変。親から子の順に今回確認できた系統をたどる。
+    identities: list[tuple[int, int, int]] = []
+    for pid in candidates:
+        identity = darwin_identity(pid)
+        if identity is None or not identity[1]:
+            raise ValueError("cannot verify orphan parent identity")
+        identities.append((*identity, pid))
+    related: set[int] = set()
+    for unique, parent, pid in sorted(identities):
+        related_by_origin = unique in known or parent in known
+        if related_by_origin or (parent >= min(known) and _inherited_target(pid, output)):
+            known.add(unique)
+            related.add(pid)
+    return related
