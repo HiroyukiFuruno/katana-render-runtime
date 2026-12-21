@@ -33,6 +33,12 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable,
                      owner: tuple[int, int] | None, watcher: int | None = None) -> None:
     # 親が既に終了すると、別セッションの子は元のPGIDにも親子関係にも現れない。
     # 起動前にはいなかった同一利用者の孤児の所属を照合する。シグナルは送らない。
+    # 一覧取得の直後に孤児が終了しても、次の清掃で起動元から所属を再照合できるようにする。
+    if sys.platform == "darwin" and owner:
+        info["cargo_origin"] = owner[0]
+        info["cargo_lineage"] = [owner[0]]
+        info["prior_orphans"] = {str(pid): started for pid, (parent, _, started) in prior.items()
+                                 if parent == 1}
     try:
         current = _process_table()
         adopter = orphan_parent()
@@ -57,10 +63,11 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable,
                 # 次の清掃までに直接の利用者が終了しても、起動後に生まれた子孫を見落とさない。
                 identities = [darwin_identity(int(pid)) for pid in tracked]
                 known = [identity[0] for identity in identities if identity]
-                if len(known) == len(tracked):
-                    origin = owner[0] if owner else min(known)
-                    info["cargo_lineage"] = sorted({origin, *known})
-                    info["cargo_origin"] = origin
+                if owner:
+                    info["cargo_lineage"] = sorted({owner[0], *known})
+                elif len(known) == len(tracked):
+                    info["cargo_lineage"] = sorted(known)
+                    info["cargo_origin"] = min(known)
                     info["prior_orphans"] = {str(pid): started for pid, (parent, _, started) in prior.items()
                                              if parent == 1}
                 else:
@@ -68,7 +75,11 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable,
         else:
             info.pop("cargo_descendants", None)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        info["cargo_descendants"] = "unverified"
+        if sys.platform == "darwin" and owner:
+            if not isinstance(info.get("cargo_descendants"), dict):
+                info["cargo_descendants"] = {}
+        else:
+            info["cargo_descendants"] = "unverified"
         print(f"managed validation output cannot verify Cargo survivors: {error}", file=sys.stderr)
 
 
