@@ -8,7 +8,7 @@ import sys
 
 import managed_output_contract as contract
 from managed_linux_guardian import GuardedCargo
-from managed_process_origin import darwin_identity, detached_roots, orphan_parent
+from managed_process_origin import darwin_identity, darwin_successors, detached_roots, orphan_parent
 
 
 ProcessTable = dict[int, tuple[int, int, str]]
@@ -38,7 +38,11 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable,
         adopter = orphan_parent()
         new = {pid for pid, (parent, _, started) in current.items()
                if parent == adopter and (pid not in prior or prior[pid][2] != started)}
-        roots = detached_roots(owner, new)
+        output = info.get("output")
+        if sys.platform == "darwin" and owner and isinstance(output, str):
+            roots = darwin_successors({owner[0]}, new, output)
+        else:
+            roots = detached_roots(owner, new)
         previous = info.get("cargo_descendants")
         if isinstance(previous, dict):
             roots.update(pid for pid, (_, _, started) in current.items() if previous.get(str(pid)) == started)
@@ -53,8 +57,10 @@ def _store_survivors(info: dict[str, object], prior: ProcessTable,
                 # 次の清掃までに直接の利用者が終了しても、起動後に生まれた子孫を見落とさない。
                 identities = [darwin_identity(int(pid)) for pid in tracked]
                 known = [identity[0] for identity in identities if identity]
-                if owner or known:
-                    info["cargo_origin"] = owner[0] if owner else min(known)
+                if len(known) == len(tracked):
+                    origin = owner[0] if owner else min(known)
+                    info["cargo_lineage"] = sorted({origin, *known})
+                    info["cargo_origin"] = origin
                     info["prior_orphans"] = {str(pid): started for pid, (parent, _, started) in prior.items()
                                              if parent == 1}
                 else:
@@ -88,8 +94,7 @@ def _scratch_processes_active(info: dict[str, object]) -> bool:
         return True
     try:
         table = _process_table()
-        if any(tracked.get(str(pid)) == started for pid, (_, _, started) in table.items()):
-            return True
+        alive = {pid for pid, (_, _, started) in table.items() if tracked.get(str(pid)) == started}
         origin = info.get("cargo_origin")
         if sys.platform == "darwin" and type(origin) is int:
             prior = info.get("prior_orphans")
@@ -97,8 +102,27 @@ def _scratch_processes_active(info: dict[str, object]) -> bool:
                 return True
             new = {pid for pid, (parent, _, started) in table.items()
                    if parent == 1 and prior.get(str(pid)) != started}
-            return bool(detached_roots((origin, 0), new))
-        return False
+            saved = info.get("cargo_lineage")
+            if saved is None:
+                # 旧マーカーには識別子がないため、元の保護条件を維持する。
+                return bool(alive or detached_roots((origin, 0), new))
+            if not isinstance(saved, list) or not saved or any(type(n) is not int or n <= 0 for n in saved):
+                return True
+            known = set(saved)
+            output = info.get("output")
+            if not isinstance(output, str) or not output:
+                return True
+            roots = darwin_successors(known, new, output)
+            # 直系の親がまだ生存している間にも、次の世代を記録しておく。
+            current = _descendants(table, roots | alive)
+            for key in current:
+                identity = darwin_identity(int(key))
+                if identity is None:
+                    return True
+                known.add(identity[0])
+            info["cargo_lineage"] = sorted(known)
+            return bool(current)
+        return bool(alive)
     except (OSError, ValueError, subprocess.SubprocessError):
         return True
 

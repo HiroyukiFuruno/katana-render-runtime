@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import signal
@@ -7,24 +8,14 @@ import subprocess
 import sys
 import time
 import unittest
-from unittest.mock import patch
 
 import managed_output_contract as contract
-import managed_process_origin as origin
 import managed_validation_output as managed
 from managed_output_fixture import ManagedOutputFixture
+from managed_scratch_orphan_fixture import unrelated_orphan, wait_for_group_exit
 
 
 class ManagedScratchSurvivorTest(ManagedOutputFixture):
-    def test_only_proven_unrelated_orphans_are_excluded(self) -> None:
-        identities = {10: (101, 50), 11: (102, 100), 12: (103, 102), 13: None}
-        with patch.object(sys, "platform", "darwin"), patch.object(
-            origin, "darwin_identity", side_effect=identities.get
-        ):
-            candidates = set(identities)
-            self.assertEqual(origin.detached_roots(None, candidates), candidates)
-            self.assertEqual(origin.detached_roots((100, 42), candidates), {11, 12, 13})
-
     @unittest.skipUnless(os.name == "posix", "POSIX process-group and lease semantics")
     def test_normal_child_exit_preserves_then_recovers_surviving_process_group(self) -> None:
         self.assert_survivor_recovery(detached=False)
@@ -49,8 +40,23 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
     def test_sigterm_keeps_forked_survivor_generation(self) -> None:
         self.assert_survivor_recovery(detached=True, interrupt=True, handoff=True)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX double fork between cleanups")
+    def test_intermediate_generation_exits_before_cleanup(self) -> None:
+        self.assert_survivor_recovery(detached=True, handoff=True, double=True)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS original parent identity")
+    def test_unrelated_orphan_does_not_prevent_final_cleanup_after_handoff(self) -> None:
+        with ExitStack() as concurrent:
+            self.assert_survivor_recovery(detached=True, handoff=True, concurrent=concurrent)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS original parent identity")
+    def test_unrelated_orphan_does_not_block_cleanup_if_started_before_interrupt(self) -> None:
+        with ExitStack() as concurrent:
+            self.assert_survivor_recovery(detached=True, handoff=True, concurrent=concurrent, interrupt=True)
+
     def assert_survivor_recovery(self, *, detached: bool, outside: bool = False,
-                                 interrupt: bool = False, handoff: bool = False) -> None:
+                                 interrupt: bool = False, handoff: bool = False,
+                                 concurrent: ExitStack | None = None, double: bool = False) -> None:
         output = self.root / "tmp/validation-scratch/survivor"
         ready = self.root / "survivor-ready"
         release = self.root / "survivor-release"
@@ -79,6 +85,7 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
                 "while not go.exists() and time.monotonic()<deadline: time.sleep(.01)\n"
                 "if not go.exists(): os._exit(2)\n"
                 "if os.fork(): os._exit(0)\n"
+                f"if {double} and os.fork(): os._exit(0)\n"
                 "os.setsid(); bready.write_text(str(os.getpgrp()))\n"
                 "deadline=time.monotonic()+8\n"
                 "while not release.exists() and time.monotonic()<deadline: time.sleep(.01)\n"
@@ -129,8 +136,12 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
             self.assertTrue(ready.is_file())
             if interrupt:
                 self.assertTrue(done.is_file())
+                if concurrent:
+                    foreign_group = concurrent.enter_context(unrelated_orphan(self.root))
                 process.send_signal(signal.SIGTERM)
             self.assertEqual(process.wait(timeout=10), 143 if interrupt else (0 if detached else 2))
+            if concurrent and not interrupt:
+                foreign_group = concurrent.enter_context(unrelated_orphan(self.root))
             if handoff:
                 (output / "seed").write_text("seed")
                 handoff_files[1].touch()
@@ -138,7 +149,7 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
                 while not handoff_files[2].exists() and time.monotonic() < deadline:
                     time.sleep(.01)
                 self.assertTrue(handoff_files[2].is_file())
-                self.wait_for_group_exit(int(ready.read_text()))
+                wait_for_group_exit(int(ready.read_text()))
 
             marker = contract._marker(output)
             lease = contract._lease(output)
@@ -154,29 +165,18 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
                 process.terminate()
                 process.wait(timeout=10)
             if ready.is_file():
-                self.wait_for_group_exit(int(ready.read_text()))
+                wait_for_group_exit(int(ready.read_text()))
             if handoff and handoff_files[2].is_file():
-                self.wait_for_group_exit(int(handoff_files[2].read_text()))
+                wait_for_group_exit(int(handoff_files[2].read_text()))
         self.assertEqual(finished.read_text(), "seedB" if handoff else "True")
         self.run_successor("after")
         if handoff:
             self.run_successor("again")
+        if concurrent:
+            os.killpg(foreign_group, 0)
         self.assertFalse(output.exists())
         self.assertFalse(marker.exists())
         self.assertFalse(lease.exists())
-
-    def wait_for_group_exit(self, group: int) -> None:
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
-            try:
-                os.killpg(group, 0)
-            except ProcessLookupError:
-                return
-            except PermissionError:
-                # macOSでは終了処理中のグループへの照会が一時的に拒否される。
-                pass
-            time.sleep(.01)
-        self.fail("survivor process group still running")
 
     def run_successor(self, name: str) -> None:
         successor = self.root / "tmp/validation-scratch" / name

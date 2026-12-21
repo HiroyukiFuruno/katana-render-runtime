@@ -66,7 +66,8 @@ class ValidationScopeTest(unittest.TestCase):
 
     def test_scratch_lifecycle_uses_automation_until_product_files_change(self) -> None:
         for module in ("output_contract", "output_fixture", "output_cleanup", "process_lifetime",
-                       "linux_guardian", "process_origin", "scratch_survivor_test",
+                       "linux_guardian", "process_origin", "process_origin_test",
+                       "scratch_orphan_fixture", "scratch_survivor_test",
                        "scratch_cargo", "scratch_cargo_test", "scratch_interruption_test"):
             self.write(f"scripts/hooks/managed_{module}.py", "pass\n")
         self.assertEqual(scope(self.repo, self.base, self.commit()), "automation")
