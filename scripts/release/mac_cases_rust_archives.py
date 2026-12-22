@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import patch
+from urllib import request
 import io
 import macos_rust_manifest
 import macos_rust_proof
@@ -16,6 +17,24 @@ from mac_fixture_rust import fixture_rust_archives, fixture_rust_files
 
 
 class RustArchivesEvidenceTest(EvidenceCase):
+    def test_rustup_checksum_must_be_for_the_stable_native_installer(self) -> None:
+        digest = b"8" * 64
+        url = "https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init.sha256"
+        with patch.object(request, "urlopen") as fetch:
+            response = fetch.return_value.__enter__.return_value
+            response.geturl.return_value = url
+            response.read.return_value = digest + b" *./rustup-init\n"
+            self.assertEqual(macos_rust_proof.rustup_digest(), digest.decode())
+            fetch.assert_called_once_with(url, timeout=15)
+            for value in (digest, digest + b" *./another-file", digest + b"  rustup-init\nextra"):
+                response.read.return_value = value
+                with self.subTest(value=value), self.assertRaises(EVIDENCE.EvidenceError):
+                    macos_rust_proof.rustup_digest()
+            response.read.return_value = digest + b"  rustup-init\n"
+            response.geturl.return_value = url.replace("aarch64", "x86_64")
+            with self.assertRaisesRegex(EVIDENCE.EvidenceError, "redirect"):
+                macos_rust_proof.rustup_digest()
+
     def test_official_rust_archives_bind_installed_tool_bytes_and_component_tree(self) -> None:
         components, archives = fixture_rust_archives()
         proof = EVIDENCE.derive_rust_component_proof(components, archives)

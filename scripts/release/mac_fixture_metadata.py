@@ -25,6 +25,7 @@ RUST_COMPONENT_DIGESTS = {
 RUST_EXECUTABLE_DIGESTS = {
     name: f"{index + 1:x}" * 64 for index, name in enumerate(EVIDENCE.RUST_EXECUTABLE_PATHS)
 }
+RUST_EXECUTABLE_DIGESTS["rustup"] = "f" * 64
 
 
 def fixture_host_tool_proof() -> HostToolProof:

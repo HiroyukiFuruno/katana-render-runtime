@@ -21,6 +21,8 @@ def fixture_installed_rust_proof(rust_root: Path) -> object:
         identity = (stat.S_IMODE(path.stat().st_mode) & 0o111, EVIDENCE.sha256_bytes(path.read_bytes()))
         files[relative] = identity
         executables[name] = identity[1]
+    rustup = rust_root.parents[2] / ".cargo/bin/rustup"
+    executables["rustup"] = EVIDENCE.sha256_bytes(rustup.read_bytes())
     standard_library = rust_root / "lib/rustlib/aarch64-apple-darwin/lib/libstd.rlib"
     files[standard_library.relative_to(rust_root).as_posix()] = (
         stat.S_IMODE(standard_library.stat().st_mode) & 0o111,

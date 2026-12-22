@@ -37,7 +37,7 @@ class WorkflowEvidenceTest(EvidenceCase):
     def test_formatter_and_cargo_dispatcher_are_independently_required(self) -> None:
         tools = json.loads(comment_body(valid_comment()).split("\n", 1)[1])["tools"]
         EVIDENCE.validate_pinned_tools(tools)
-        for executable in ("cargo-fmt", "rustfmt"):
+        for executable in ("cargo-fmt", "rustfmt", "rustup"):
             with self.subTest(executable=executable):
                 binding = json.loads(tools["command_binding"])
                 del binding["executables"][executable]

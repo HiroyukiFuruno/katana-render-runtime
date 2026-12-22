@@ -18,6 +18,25 @@ from macos_policy import RUST_EXECUTABLE_PATHS, RUST_HOST, SUPPORTED_RUST_RELEAS
 from macos_rust_proof import verify_installed_rust_components
 
 
+def rustup_binding(
+    home: Path, environment: dict[str, str], drivers: dict[str, Path], proof: RustComponentProof,
+) -> tuple[str, str]:
+    # 容量検査が問い合わせる3つの実体も、隔離環境に公開した実体と一致させる。
+    directory = home / ".cargo/bin"
+    rustup = macos_host.trusted_executable(directory / "rustup", (directory,))
+    digest = sha256_bytes(rustup.read_bytes())
+    if digest != proof.executables.get("rustup"):
+        raise EvidenceError("installed Rustup differs from the official stable release")
+    for name in ("rustc", "clippy-driver", "cargo-clippy"):
+        result = subprocess.run(
+            (str(rustup), "which", name), cwd=macos_policy.ROOT, env=environment,
+            text=True, capture_output=True, check=True,
+        )
+        if result.stdout.strip() != str(drivers[name]):
+            raise EvidenceError(f"Rustup selects a different executable: {name}")
+    return str(rustup), digest
+
+
 def command_binding(
     environment: dict[str, str], just_binding: JustBinding,
     bun_binary_sha256: str, rust_proof: RustComponentProof,
@@ -91,6 +110,7 @@ def command_binding(
     executables = {
         "just": (str(just_binding.path.resolve(strict=True)), just_binding.binary_sha256),
         **{name: (str(path), sha256_bytes(path.read_bytes())) for name, path in rust_paths.items()},
+        "rustup": rustup_binding(home, bootstrap_env, rust_paths, rust_proof),
         "cargo-nextest": (str(nextest_path), macos_policy.NEXTEST_BINARY_SHA256),
         "bun": (str(bun_bin), bun_binary_sha256),
         "dot": (str(dot_bin), sha256_bytes(dot_bin.read_bytes())),

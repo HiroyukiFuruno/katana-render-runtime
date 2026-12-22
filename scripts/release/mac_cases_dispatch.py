@@ -58,6 +58,13 @@ class DispatcherTest(unittest.TestCase):
                 dot_path.write_bytes(official_dot)
                 dot_path.chmod(0o755)
                 binding = EVIDENCE.command_binding(parent_environment, just, BUN_BINARY_SHA256, rust_proof, host_proof, nextest_path)
+                rustup_path = account / ".cargo/bin/rustup"
+                self.assertEqual(binding.executables["rustup"][0], str(rustup_path))
+                rustup_bytes = rustup_path.read_bytes()
+                rustup_path.write_bytes(b"#!/bin/sh\n# forged rustup\n")
+                with self.assertRaises(EVIDENCE.EvidenceError):
+                    EVIDENCE.assert_command_binding(binding, just)
+                rustup_path.write_bytes(rustup_bytes)
                 graphviz_library.write_bytes(b"tampered-graphviz-library")
                 with self.assertRaisesRegex(EVIDENCE.EvidenceError, "authenticated artifact"):
                     EVIDENCE.assert_command_binding(binding, just)
