@@ -64,6 +64,12 @@ def install_host(root: Path) -> InstalledHost:
         encoding="utf-8",
     )
     brew_tool.chmod(0o755)
+    for name, formula in (("node", "node"), ("magick", "imagemagick")):
+        binary = homebrew / "Cellar" / formula / "1.0/bin" / name
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"browser fixture")
+        binary.chmod(0o755)
+        (brew_bin / name).symlink_to(binary)
     for name in ("bun",):
         tool = brew_bin / name
         tool.write_bytes(BUN_BINARY)

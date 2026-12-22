@@ -80,7 +80,7 @@ def validate_pinned_tools(versions: Any) -> None:
         command = None
     required_executables = {
         "just", "cargo", "cargo-nextest", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun",
-        "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
+        "node", "magick", "chrome", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
     }
     if (not isinstance(command, dict) or set(command) != {
             "path", "path_policy", "executables", "rust_components", "host_tool_provenance",
@@ -154,6 +154,14 @@ def validate_pinned_tools(versions: Any) -> None:
         if (not isinstance(entry, list) or len(entry) != 2 or not isinstance(entry[0], str)
                 or not Path(entry[0]).is_absolute() or not is_sha256(entry[1])):
             raise EvidenceError(f"shared command executable identity is invalid: {name}")
+    if command["executables"]["chrome"][0] != str(macos_policy.CHROME):
+        raise EvidenceError("browser test must use the Google Chrome installation")
+    for name, formula in (("node", "node"), ("magick", "imagemagick")):
+        binary = Path(command["executables"][name][0])
+        if (len(binary.parents) < 3 or binary.parent.name != "bin"
+                or binary.parents[2] != macos_policy.HOMEBREW_ROOT / "Cellar" / formula
+                or binary.name != name or ".." in binary.parts):
+            raise EvidenceError("browser test helper path does not match the selected Homebrew tool")
     if command["executables"]["just"][0] != just_path:
         raise EvidenceError("shared command binding does not identify the authenticated just executable")
     if command["executables"]["cargo-nextest"][1] != macos_policy.NEXTEST_BINARY_SHA256:

@@ -96,7 +96,7 @@ class WorkflowEvidenceTest(EvidenceCase):
             path.write_bytes(old)
             self.assertFalse(EVIDENCE.workflow_scope_supported(path))
 
-    def test_macos_chrome_lane_is_always_run_by_ci(self) -> None:
+    def test_macos_chrome_lane_requires_the_browser_result_for_reuse(self) -> None:
         workflow = expanded_ci()
         steps = {
             "Install Chrome for the macOS official producer browser test":
@@ -108,13 +108,14 @@ class WorkflowEvidenceTest(EvidenceCase):
             for name, command in steps.items():
                 matches = [step for step in parsed if step.get("name") == name]
                 self.assertEqual(len(matches), 1)
-                self.assertEqual(matches[0].get("if"), "matrix.platform == 'mac-arm64'")
+                self.assertEqual(matches[0].get("if"), "matrix.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')")
                 self.assertEqual(matches[0].get("run"), command)
-                self.assertEqual(EVIDENCE.MAC_WORKFLOW_STEP_COMMANDS[name], ())
+                commands = ("macos-browser",) if name.startswith("Run ") else ()
+                self.assertEqual(EVIDENCE.MAC_WORKFLOW_STEP_COMMANDS[name], commands)
 
         assert_chrome_lane(workflow)
         guarded = workflow.replace(
-            "if: matrix.platform == 'mac-arm64'\n        shell: bash\n        run: just macos-browser-contract-test",
+            "if: matrix.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')\n        shell: bash\n        run: just macos-browser-contract-test",
             "if: matrix.platform == 'mac-arm64' && steps.mac_proof.outputs.reuse != 'true'\n"
             "        shell: bash\n        run: just macos-browser-contract-test",
             1,

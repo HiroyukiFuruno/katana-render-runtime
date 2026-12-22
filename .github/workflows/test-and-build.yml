@@ -1,11 +1,9 @@
 name: CI
-
 on:
   pull_request:
     branches: [master]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -31,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       scope: ${{ steps.classify.outputs.scope }}
+      mac_reuse: ${{ steps.classify.outputs.mac_reuse }}
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +60,7 @@ jobs:
           - {os: ubuntu-latest, platform: linux64, python: python3, check_name: 'ubuntu-latest, linux64'}
           - {os: macos-latest, platform: mac-arm64, python: python3, check_name: 'mac-arm64'}
           - {os: windows-latest, platform: win64, python: python, check_name: 'windows-latest, win64'}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.platform == 'mac-arm64' && needs.validation_scope.outputs.mac_reuse == 'true' && 'ubuntu-latest' || matrix.os }}
     steps:
       - &windows
         name: Prepare Windows Git checkout
@@ -76,6 +75,7 @@ jobs:
         with:
           os: ${{ matrix.os }}
           platform: ${{ matrix.platform }}
+          mac_reuse: ${{ needs.validation_scope.outputs.mac_reuse }}
       - name: Run automation contract tests
         if: matrix.os == 'ubuntu-latest'
         timeout-minutes: 15

@@ -81,6 +81,9 @@ def command_binding(
     java_bin = macos_host.trusted_executable(java_home / "bin/java", (java_root,))
 
     # WHY: PATHへbin directoryを追加すると、grepなどの子commandを無関係な実行ファイルがshadowできる。
+    node = macos_host.trusted_executable(brew_root / "bin/node", (brew_root / "Cellar/node",))
+    magick = macos_host.trusted_executable(brew_root / "bin/magick", (brew_root / "Cellar/imagemagick",))
+    chrome = macos_host.trusted_executable(macos_policy.CHROME, (macos_policy.CHROME.parent,))
     git_bin = macos_host.trusted_executable(Path("/usr/bin/git"), system_roots)
     source_git = macos_host.trusted_executable(Path("/usr/bin/git"), system_roots)
     sw_vers_bin = macos_host.trusted_executable(Path("/usr/bin/sw_vers"), system_roots)
@@ -99,6 +102,9 @@ def command_binding(
         "python3": (str(python_bin), sha256_bytes(python_bin.read_bytes())),
         "java": (str(java_bin), sha256_bytes(java_bin.read_bytes())),
         "git": (str(git_bin), sha256_bytes(git_bin.read_bytes())),
+        "node": (str(node), sha256_bytes(node.read_bytes())),
+        "magick": (str(magick), sha256_bytes(magick.read_bytes())),
+        "chrome": (str(chrome), sha256_bytes(chrome.read_bytes())),
         "source_git": (str(source_git), sha256_bytes(source_git.read_bytes())),
         "sw_vers": (str(sw_vers_bin), sha256_bytes(sw_vers_bin.read_bytes())),
         "uname": (str(uname_bin), sha256_bytes(uname_bin.read_bytes())),

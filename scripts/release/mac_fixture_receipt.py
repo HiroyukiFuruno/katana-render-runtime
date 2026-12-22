@@ -69,6 +69,9 @@ def valid_comment() -> dict[str, object]:
                         else "/opt/homebrew/bin/bun" if name == "bun"
                         else fixture_host_tool_proof().dot_path if name == "dot"
                         else "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/java" if name == "java"
+                        else "/opt/homebrew/Cellar/node/26.15.0/bin/node" if name == "node"
+                        else "/opt/homebrew/Cellar/imagemagick/7.1.2-38/bin/magick" if name == "magick"
+                        else "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" if name == "chrome"
                         else f"/trusted/{name}",
                         BUN_BINARY_SHA256 if name == "bun"
                         else fixture_host_tool_proof().graphviz_files[fixture_host_tool_proof().dot_path].value if name == "dot"
@@ -76,7 +79,7 @@ def valid_comment() -> dict[str, object]:
                         else EVIDENCE.NEXTEST_BINARY_SHA256 if name == "cargo-nextest"
                         else RUST_EXECUTABLE_DIGESTS.get(name, "c" * 64),
                     ]
-                    for name in ("just", "cargo", "cargo-nextest", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname")
+                    for name in ("just", "cargo", "cargo-nextest", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname", "node", "magick", "chrome")
                 },
                 "rust_components": RUST_COMPONENT_DIGESTS,
                 "host_tool_provenance": EVIDENCE.TOOL_PROVENANCE.serialized_host_tool_proof(fixture_host_tool_proof()),

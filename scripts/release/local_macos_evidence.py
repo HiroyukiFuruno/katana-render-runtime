@@ -137,6 +137,7 @@ def output_reuse(value: bool, output_path: str | None) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--before-allocation", action="store_true", help="verify on Linux before selecting a runner")
     parser.add_argument("--verify", action="store_true", help="set reuse output from current PR proof")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     parser.add_argument("--pr", type=int, default=int(os.environ.get("PR_NUMBER", "0") or 0))
@@ -157,7 +158,7 @@ def main() -> int:
                 and verify_from_api(
                     args.repo, args.pr, expected_base=args.base, expected_head=args.head,
                     expected_workflow_digest=macos_workflow_identity.workflow_digest(workflow_path),
-                    runner_macos_version=macos_host.macos_product_version(),
+                    runner_macos_version=None if args.before_allocation else macos_host.macos_product_version(),
                 )
             )
             if valid and args.output:

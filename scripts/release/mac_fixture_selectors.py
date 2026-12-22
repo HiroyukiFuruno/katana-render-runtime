@@ -33,6 +33,10 @@ def tool_selectors(
         tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         tool.chmod(0o755)
         system_tools[Path("/usr/bin") / name] = tool
+    chrome = os_bin / "Google Chrome"
+    chrome.write_bytes(b"chrome fixture")
+    chrome.chmod(0o755)
+    system_tools[Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")] = chrome
     system_tools[Path("/bin/bash")] = Path("/bin/bash").resolve(strict=True)
 
     original_trusted = EVIDENCE.trusted_executable

@@ -23,7 +23,7 @@ class MatrixAndToolsCases(MacWorkflowContractBase):
         names = [step.get("name", "") for step in self.steps]
         self.assertLess(names.index(name), names.index("Run macOS official producer browser test"))
         install = self.steps[names.index(name)]
-        self.assertEqual(install["if"], "matrix.platform == 'mac-arm64'")
+        self.assertEqual(install["if"], "matrix.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')")
         self.assertEqual(install["run"], "brew install imagemagick")
         self.assertNotIn("continue-on-error", install)
 

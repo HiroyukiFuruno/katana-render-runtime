@@ -21,6 +21,7 @@ JAVA_VENDOR = "Eclipse Adoptium"
 COMMAND_PATH_POLICY = "isolated-bound-symlinks-plus-os-system-directories-v2"
 SYSTEM_COMMAND_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 HOMEBREW_ROOT = Path("/opt/homebrew")
+CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 JAVA_INSTALL_ROOT = Path("/Library/Java/JavaVirtualMachines")
 PREPARATION_COMMANDS = {"bun-install", "graphviz-install", "plantuml-install"}
 SUPPORTED_RUST_RELEASE = "1.100.1"
