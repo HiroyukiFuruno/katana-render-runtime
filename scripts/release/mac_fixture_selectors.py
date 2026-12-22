@@ -79,7 +79,7 @@ def tool_selectors(
         arguments: tuple[str, ...], *, cwd: Path, env: dict[str, str],
         text: bool, capture_output: bool, check: bool,
     ) -> subprocess.CompletedProcess[str]:
-        if tuple(arguments) == ("/usr/libexec/java_home", "-v", "21"):
+        if tuple(arguments) == ("/usr/libexec/java_home", "-v", "25"):
             return subprocess.CompletedProcess(arguments, 0, stdout=str(java_home) + "\n", stderr="")
         return original_run(
             arguments, cwd=cwd, env=env, text=text, capture_output=capture_output, check=check,

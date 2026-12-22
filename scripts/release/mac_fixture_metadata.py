@@ -42,8 +42,8 @@ def fixture_host_tool_proof() -> HostToolProof:
                 "sha256": "a" * 64,
             }],
             "java": {
-                "release": "jdk-21.0.12+7", "asset": "OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.12_7.tar.gz",
-                "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12%2B7/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.12_7.tar.gz",
+                "release": "jdk-25.0.5+7", "asset": "OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5_7.tar.gz",
+                "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B7/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5_7.tar.gz",
                 "sha256": "b" * 64,
             },
             "host_tcb": EVIDENCE.TOOL_PROVENANCE.HOST_TCB_POLICY,

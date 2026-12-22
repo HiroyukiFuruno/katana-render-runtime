@@ -69,7 +69,7 @@ def install_host(root: Path) -> InstalledHost:
         tool.write_bytes(BUN_BINARY)
         tool.chmod(0o755)
     java_root = root / "java-installations"
-    java_home = java_root / "temurin-21.jdk/Contents/Home"
+    java_home = java_root / "temurin-25.jdk/Contents/Home"
     java = java_home / "bin/java"
     java.parent.mkdir(parents=True)
     java_bytes = b"#!/bin/sh\n# authenticated Java fixture\nexit 0\n"

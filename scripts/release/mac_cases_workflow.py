@@ -28,6 +28,8 @@ class WorkflowEvidenceTest(EvidenceCase):
         self.assertEqual(EVIDENCE.SCOPE_PARAMETERS[name], "1")
         self.assertTrue(EVIDENCE.workflow_scope_supported())
         self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
+                            "373352f4f8dcb8d97a7161139eb22ecaf1e743cc3db9faf687c274e4067d9694")
+        self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
                             "2a66ca31212293ce045597858b053160f4721c12cab35a7afc970c919275c729")
         self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
                             "91de47a9d53c30419203891af107595e0a0551d86804e586002fd7023a88eac2")

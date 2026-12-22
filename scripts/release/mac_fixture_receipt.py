@@ -42,10 +42,10 @@ def valid_comment() -> dict[str, object]:
         "tools": {
             "macos": "27.2.1", "architecture": "arm64", "rust_host": "aarch64-apple-darwin",
             "rustc": f"rustc {STABLE_RUST['rustc']}",
-            "cargo": f"cargo {STABLE_RUST['cargo_cli']}", "java": 'openjdk version "21.0.12" 2025-01-21', "bun": "1.4.5",
+            "cargo": f"cargo {STABLE_RUST['cargo_cli']}", "java": 'openjdk version "25.0.5" 2026-10-20', "bun": "1.4.5",
             "clippy": f"clippy {STABLE_RUST['clippy_cli']}",
             "rustfmt": f"rustfmt {STABLE_RUST['rustfmt_cli']}",
-            "java_home": "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home",
+            "java_home": "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home",
             "java_vendor": "Eclipse Adoptium",
             "just": "just 1.40.0", "graphviz": "dot - graphviz version 12.0.0",
             "just_path": "/tmp/krr-local-macos-inputs-fixture/trusted-just/just",
@@ -68,7 +68,7 @@ def valid_comment() -> dict[str, object]:
                         "/tmp/krr-local-macos-inputs-fixture/trusted-just/just" if name == "just"
                         else "/opt/homebrew/bin/bun" if name == "bun"
                         else fixture_host_tool_proof().dot_path if name == "dot"
-                        else "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java" if name == "java"
+                        else "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/java" if name == "java"
                         else f"/trusted/{name}",
                         BUN_BINARY_SHA256 if name == "bun"
                         else fixture_host_tool_proof().graphviz_files[fixture_host_tool_proof().dot_path].value if name == "dot"

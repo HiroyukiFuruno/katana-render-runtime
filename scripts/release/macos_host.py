@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 import local_macos_tool_provenance as TOOL_PROVENANCE
@@ -9,13 +10,25 @@ import stat
 import subprocess
 
 import macos_policy
+from macos_official_sources import fetch_official_json
+from macos_temurin import JAVA_LTS, JAVA_RELEASE_API, matches_java_lts
 from macos_model import EvidenceError
 from macos_policy import JAVA_VENDOR
 
 
-def fetch_official_host_tool_proof(macos_version: str) -> TOOL_PROVENANCE.HostToolProof:
+def fetch_official_host_tool_proof(
+    macos_version: str, *, github_get: Callable[[str], Any], java_dir: Path | None = None,
+) -> TOOL_PROVENANCE.HostToolProof:
+    def metadata(url: str) -> Any:
+        # 認証済みAPIは固定のTemurin参照だけに使う。外部の配布サーバーへ資格情報を渡さない。
+        if url == JAVA_RELEASE_API:
+            return github_get(JAVA_RELEASE_API.removeprefix("https://api.github.com/"))
+        return fetch_official_json(url)
+
     try:
-        return TOOL_PROVENANCE.fetch_official_host_tool_proof(macos_version)
+        return TOOL_PROVENANCE.fetch_official_host_tool_proof(
+            macos_version, fetch_json=metadata, java_dir=java_dir,
+        )
     except TOOL_PROVENANCE.ProvenanceError as exc:
         raise EvidenceError("official native tool provenance is unavailable") from exc
 
@@ -64,8 +77,8 @@ def macos_bottle_tag(value: str) -> str:
 
 
 def java_home_from_settings(output: str) -> str:
-    if not java_is_21(output):
-        raise EvidenceError("local proof requires Java 21, matching the macOS CI setup")
+    if not matches_java_lts(output):
+        raise EvidenceError(f"local proof requires Java {JAVA_LTS}, matching the macOS CI setup")
     java_vendor_from_settings(output)
     match = re.search(r"(?m)^\s*java\.home\s*=\s*(\S.*?)\s*$", output)
     if match is None:
@@ -105,8 +118,8 @@ def detect_java_home(environment: dict[str, str]) -> str:
         text=True, capture_output=True, check=True,
     )
     explicit_output = explicit.stdout + explicit.stderr
-    if not java_is_21(explicit_output):
-        raise EvidenceError("JAVA_HOME does not identify Java 21")
+    if not matches_java_lts(explicit_output):
+        raise EvidenceError(f"JAVA_HOME does not identify Java {JAVA_LTS}")
     if java_home_from_settings(explicit_output) != home:
         raise EvidenceError("JAVA_HOME does not identify the selected Java runtime")
     return home
@@ -148,9 +161,3 @@ def assert_private_command_directory(directory: Path, expected_aliases: set[str]
             raise EvidenceError("isolated trusted command directory changed")
     except OSError as exc:
         raise EvidenceError("isolated trusted command directory is unavailable") from exc
-
-
-def java_is_21(value: Any) -> bool:
-    return isinstance(value, str) and re.search(
-        r'\bversion\s+["\']?21(?:[.+"\'\s]|$)', value, re.IGNORECASE
-    ) is not None

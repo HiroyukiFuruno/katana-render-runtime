@@ -120,7 +120,7 @@ class PreparationEvidenceTest(EvidenceCase):
             with collector_validation_patches(
                 Path(directory), versions, subprocess.CompletedProcess([], 0, "", ""),
             ) as run:
-                with self.assertRaisesRegex(EVIDENCE.EvidenceError, "Java 21"):
+                with self.assertRaisesRegex(EVIDENCE.EvidenceError, "Java 25"):
                     EVIDENCE.collect(REPOSITORY, 7, publish=True)
                 self.assertEqual(run.call_count, len(EVIDENCE.PREPARATION_COMMANDS) - 1)
 
@@ -131,8 +131,8 @@ class PreparationEvidenceTest(EvidenceCase):
         versions = {**valid_tools,
             "macos": "27.2.1", "architecture": "arm64",
             "rustc": "rustc 1.91.0-nightly (nightly-hash 2025-09-14)",
-            "cargo": f"cargo {STABLE_RUST['cargo_cli']}", "java": 'openjdk version "21.0.12"',
-            "java_home": "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home",
+            "cargo": f"cargo {STABLE_RUST['cargo_cli']}", "java": 'openjdk version "25.0.5"',
+            "java_home": "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home",
             "java_vendor": "Eclipse Adoptium",
             "bun": "1.4.5", "just": "just 1.40.0", "graphviz": "dot - graphviz version 12.0.0",
         }

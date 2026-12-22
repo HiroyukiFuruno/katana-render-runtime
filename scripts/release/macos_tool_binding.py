@@ -9,7 +9,9 @@ import sys
 import macos_binding_check
 import macos_host
 import macos_policy
+from macos_temurin import JAVA_LTS
 from macos_bun import assert_official_bun_binary
+from macos_graphviz_launcher import expected_command
 from macos_host import assert_private_command_directory
 from macos_model import CommandBinding, EvidenceError, JustBinding, RustComponentProof, sha256_bytes
 from macos_policy import RUST_EXECUTABLE_PATHS, RUST_HOST, SUPPORTED_RUST_RELEASE, SYSTEM_COMMAND_PATH
@@ -53,17 +55,29 @@ def command_binding(
     bash_bin = macos_host.trusted_executable(Path("/bin/bash"), system_roots)
     python_bin = macos_host.trusted_executable(Path(sys.executable), (python_dir,))
     assert_private_command_directory(commands_dir, set())
-    java_home_result = subprocess.run(
-        ("/usr/libexec/java_home", "-v", "21"), cwd=macos_policy.ROOT, env=bootstrap_env,
-        text=True, capture_output=True, check=True,
-    )
+    isolated = just_binding.path.parent.parent / "temurin"
+    if os.path.lexists(isolated):
+        java_root = isolated
+        release = host_tool_proof.identities["java"]["release"]
+        java_home = java_root / release / "Contents/Home"
+        if java_home.resolve(strict=True) != java_home:
+            raise EvidenceError("authenticated Java home cannot be redirected")
+    else:
+        result = subprocess.run(
+            ("/usr/libexec/java_home", "-v", str(JAVA_LTS)), cwd=macos_policy.ROOT, env=bootstrap_env,
+            text=True, capture_output=True, check=True,
+        )
+        java_home = Path(result.stdout.strip()).resolve(strict=True)
+        java_root = macos_policy.JAVA_INSTALL_ROOT.resolve(strict=True)
     assert_private_command_directory(commands_dir, set())
-    java_home = Path(java_home_result.stdout.strip()).resolve(strict=True)
-    java_root = macos_policy.JAVA_INSTALL_ROOT.resolve(strict=True)
     if java_root not in java_home.parents:
-        raise EvidenceError("selected Java installation is outside the trusted system root")
+        raise EvidenceError("selected Java installation is outside the trusted root")
     macos_host.verify_installed_host_tools(host_tool_proof, java_home)
-    dot_bin = macos_host.trusted_executable(Path(host_tool_proof.dot_path), (brew_root,))
+    dot_path, dot_digest = expected_command(host_tool_proof, just_binding.path)
+    dot_root = just_binding.path.parent.parent / "trusted-graphviz" if host_tool_proof.relocatable else brew_root
+    dot_bin = macos_host.trusted_executable(Path(dot_path), (dot_root,))
+    if sha256_bytes(dot_bin.read_bytes()) != dot_digest:
+        raise EvidenceError("selected Graphviz command differs from the verified installation")
     java_bin = macos_host.trusted_executable(java_home / "bin/java", (java_root,))
 
     # WHY: PATHへbin directoryを追加すると、grepなどの子commandを無関係な実行ファイルがshadowできる。

@@ -28,7 +28,7 @@ class EnvironmentEvidenceTest(EvidenceCase):
                 encoding="utf-8",
             )
             with patch.object(macos_policy, "ROOT", Path(directory)), patch.object(
-                macos_host, "detect_java_home", return_value="/validated/JDK21",
+                macos_host, "detect_java_home", return_value="/validated/JDK25",
             ), patch.dict(EVIDENCE.os.environ, {
                 "CARGO": "true",
                 "CARGO_BUILD_TARGET": "x86_64-apple-darwin",
@@ -94,7 +94,7 @@ class EnvironmentEvidenceTest(EvidenceCase):
                 **hostile,
             }
             with patch.object(macos_policy, "ROOT", Path(directory)), patch.object(
-                macos_host, "detect_java_home", return_value="/validated/JDK21",
+                macos_host, "detect_java_home", return_value="/validated/JDK25",
             ), patch.dict(EVIDENCE.os.environ, safe, clear=True):
                 environment = collector_environment(Path(directory) / "isolated-cargo-target")
             probe = (

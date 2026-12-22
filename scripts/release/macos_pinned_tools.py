@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from urllib import parse
 import json
 import local_macos_tool_provenance as TOOL_PROVENANCE
 import os
@@ -10,7 +9,8 @@ import re
 
 import macos_policy
 from macos_commands import SCOPE_PARAMETERS
-from macos_host import is_supported_macos, java_is_21, macos_bottle_tag
+from macos_host import is_supported_macos, macos_bottle_tag
+from macos_temurin import JAVA_LTS, matches_java_lts, matches_release
 from macos_model import EvidenceError, is_sha256
 from macos_policy import (
     BUN_ASSET_NAME,
@@ -37,8 +37,8 @@ def validate_pinned_tools(versions: Any) -> None:
     if (not is_supported_macos(versions.get("macos")) or versions.get("architecture") != "arm64"
             or versions.get("rust_host") != SCOPE_PARAMETERS["CARGO_BUILD_TARGET"]):
         raise EvidenceError("local proof host does not match the Apple Silicon CI platform")
-    if not java_is_21(versions.get("java")):
-        raise EvidenceError("local proof requires Java 21, matching the macOS CI setup")
+    if not matches_java_lts(versions.get("java")):
+        raise EvidenceError(f"local proof requires Java {JAVA_LTS}, matching the macOS CI setup")
     if versions.get("java_vendor") != JAVA_VENDOR:
         raise EvidenceError("local proof requires Temurin (Eclipse Adoptium), matching the macOS CI setup")
     java_home = versions.get("java_home")
@@ -136,19 +136,12 @@ def validate_pinned_tools(versions: Any) -> None:
             or host_tools["dot_path"] != (
                 "/opt/homebrew/Cellar/graphviz/" + graphviz_identity["version"] + "/bin/dot"
             )
-            or not isinstance(java_release, str)
-            or re.fullmatch(r"jdk-21\.\d+\.\d+(?:\.\d+)?\+\d+", java_release) is None
-            or java_identity.get("asset") != (
-                "OpenJDK21U-jdk_aarch64_mac_hotspot_" + java_release.removeprefix("jdk-").replace("+", "_") + ".tar.gz"
-            )
-            or java_identity.get("url") != (
-                "https://github.com/adoptium/temurin21-binaries/releases/download/"
-                + parse.quote(java_release, safe="") + "/" + str(java_identity.get("asset"))
-            )
+            or not matches_release(java_release, java_identity.get("asset"), java_identity.get("url"))
             or not is_sha256(java_identity.get("sha256"))):
         raise EvidenceError("official Graphviz or Temurin release identity is malformed")
     java_path = Path(command["executables"]["java"][0])
-    if (command["executables"]["dot"][0] != host_tools["dot_path"]
+    staged_dot = str(Path(just_path).parent.parent / "trusted-graphviz/dot")
+    if (command["executables"]["dot"][0] not in (host_tools["dot_path"], staged_dot)
             or not java_path.is_relative_to(Path(versions["java_home"]))):
         raise EvidenceError("selected Graphviz or Java path does not identify the authenticated installation")
     graphviz_output = versions.get("graphviz")

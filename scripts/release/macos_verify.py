@@ -113,7 +113,7 @@ def verify_from_api(
                 return False
         stable_versions = macos_rust_manifest.fetch_stable_manifest_versions()
         rust_proof = macos_rust_proof.fetch_official_rust_component_proof()
-        host_tool_proof = macos_host.fetch_official_host_tool_proof(macos_version)
+        host_tool_proof = macos_host.fetch_official_host_tool_proof(macos_version, github_get=fetch)
         just_release_metadata = validate_just_release_metadata(
             fetch(f"repos/{JUST_RELEASE_REPOSITORY}/releases/latest")
         )
