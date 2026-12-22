@@ -37,6 +37,12 @@ def rustup_binding(
     return str(rustup), digest
 
 
+def bun_commands(binary: Path, digest: str) -> dict[str, tuple[str, str]]:
+    # bunx は実行名で動作が変わるため、検証済みの Bun 本体だけに両方の名前を付ける。
+    assert_official_bun_binary(binary, digest)
+    return {name: (str(binary), digest) for name in ("bun", "bunx")}
+
+
 def command_binding(
     environment: dict[str, str], just_binding: JustBinding,
     bun_binary_sha256: str, rust_proof: RustComponentProof,
@@ -70,7 +76,7 @@ def command_binding(
         raise EvidenceError("stable Rust components do not share one toolchain directory")
 
     bun_bin = macos_host.trusted_executable(brew_root / "bin/bun", (brew_root,))
-    assert_official_bun_binary(bun_bin, bun_binary_sha256)
+    bun_aliases = bun_commands(bun_bin, bun_binary_sha256)
     bash_bin = macos_host.trusted_executable(Path("/bin/bash"), system_roots)
     python_bin = macos_host.trusted_executable(Path(sys.executable), (python_dir,))
     assert_private_command_directory(commands_dir, set())
@@ -112,7 +118,7 @@ def command_binding(
         **{name: (str(path), sha256_bytes(path.read_bytes())) for name, path in rust_paths.items()},
         "rustup": rustup_binding(home, bootstrap_env, rust_paths, rust_proof),
         "cargo-nextest": (str(nextest_path), macos_policy.NEXTEST_BINARY_SHA256),
-        "bun": (str(bun_bin), bun_binary_sha256),
+        **bun_aliases,
         "dot": (str(dot_bin), sha256_bytes(dot_bin.read_bytes())),
         "bash": (str(bash_bin), sha256_bytes(bash_bin.read_bytes())),
         "python3": (str(python_bin), sha256_bytes(python_bin.read_bytes())),

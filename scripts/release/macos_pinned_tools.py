@@ -79,7 +79,7 @@ def validate_pinned_tools(versions: Any) -> None:
     except json.JSONDecodeError:
         command = None
     required_executables = {
-        "just", "cargo-nextest", *macos_policy.RUST_EXECUTABLE_PATHS, "rustup", "bun",
+        "just", "cargo-nextest", *macos_policy.RUST_EXECUTABLE_PATHS, "rustup", "bun", "bunx",
         "node", "magick", "chrome", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
     }
     if (not isinstance(command, dict) or set(command) != {
@@ -168,6 +168,8 @@ def validate_pinned_tools(versions: Any) -> None:
         raise EvidenceError("shared command binding does not identify the official nextest binary")
     if command["executables"]["bun"][1] != versions["bun_binary_sha256"]:
         raise EvidenceError("shared command binding does not identify the authenticated Bun binary")
+    if command["executables"]["bunx"] != command["executables"]["bun"]:
+        raise EvidenceError("bunx must identify the same authenticated executable as bun")
     expected_commands = Path(just_path).parent.parent / "trusted-commands"
     expected_path = os.pathsep.join((str(expected_commands), *SYSTEM_COMMAND_PATH))
     if command["path"] != expected_path:

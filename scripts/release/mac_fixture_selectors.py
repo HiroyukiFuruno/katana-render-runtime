@@ -97,6 +97,8 @@ def check_shell_commands(
     case.assertEqual(binding.executables["bash"][0], str(Path("/bin/bash").resolve(strict=True)))
     environment = {"PATH": binding.path}
     EVIDENCE.assert_command_binding(binding, just)
+    case.assertEqual(binding.executables["bunx"], binding.executables["bun"])
+    case.assertTrue((just.path.parent.parent / "trusted-commands/bunx").samefile(binding.executables["bun"][0]))
     nested = subprocess.run(
         EVIDENCE.bind_command(("just", "nested-recipe"), just),
         env=environment, text=True, capture_output=True, check=False,
