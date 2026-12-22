@@ -21,7 +21,7 @@ def install_rust(root: Path, marker: Path) -> tuple[Path, Path, Path, object]:
         encoding="utf-8",
     )
     rustup.chmod(0o755)
-    for name in ("cargo", "rustc", "cargo-clippy", "clippy-driver", "rustfmt"):
+    for name in EVIDENCE.RUST_EXECUTABLE_PATHS:
         tool = rust_bin / name
         tool.write_text(
             f"#!/bin/sh\nprintf '%s\\n' 'rust-{name}' >> '{marker}'\n", encoding="utf-8",

@@ -79,7 +79,7 @@ def validate_pinned_tools(versions: Any) -> None:
     except json.JSONDecodeError:
         command = None
     required_executables = {
-        "just", "cargo", "cargo-nextest", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun",
+        "just", "cargo-nextest", *macos_policy.RUST_EXECUTABLE_PATHS, "bun",
         "node", "magick", "chrome", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
     }
     if (not isinstance(command, dict) or set(command) != {

@@ -79,7 +79,7 @@ def valid_comment() -> dict[str, object]:
                         else EVIDENCE.NEXTEST_BINARY_SHA256 if name == "cargo-nextest"
                         else RUST_EXECUTABLE_DIGESTS.get(name, "c" * 64),
                     ]
-                    for name in ("just", "cargo", "cargo-nextest", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname", "node", "magick", "chrome")
+                    for name in (*EVIDENCE.RUST_EXECUTABLE_PATHS, "just", "cargo-nextest", "bun", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname", "node", "magick", "chrome")
                 },
                 "rust_components": RUST_COMPONENT_DIGESTS,
                 "host_tool_provenance": EVIDENCE.TOOL_PROVENANCE.serialized_host_tool_proof(fixture_host_tool_proof()),

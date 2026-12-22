@@ -29,16 +29,20 @@ def fixture_installed_rust_proof(rust_root: Path) -> object:
     return EVIDENCE.RustComponentProof(files, RUST_COMPONENT_DIGESTS, executables)
 
 
-def fixture_rust_archives() -> tuple[tuple[RustComponent, ...], dict[str, bytes]]:
-    components: list[RustComponent] = []
-    archives: dict[str, bytes] = {}
-    tool_files = {
+def fixture_rust_files() -> dict[str, dict[str, bytes]]:
+    return {
         "rustc": {"bin/rustc": b"official-rustc"},
         "cargo": {"bin/cargo": b"official-cargo"},
         "clippy": {"bin/cargo-clippy": b"official-cargo-clippy", "bin/clippy-driver": b"official-clippy-driver"},
-        "rustfmt": {"bin/rustfmt": b"official-rustfmt"},
+        "rustfmt": {"bin/rustfmt": b"official-rustfmt", "bin/cargo-fmt": b"official-cargo-fmt"},
         "rust-std": {"lib/rustlib/aarch64-apple-darwin/lib/libstd.rlib": b"official-std"},
     }
+
+
+def fixture_rust_archives() -> tuple[tuple[RustComponent, ...], dict[str, bytes]]:
+    components: list[RustComponent] = []
+    archives: dict[str, bytes] = {}
+    tool_files = fixture_rust_files()
     for name, package_dir in EVIDENCE.RUST_COMPONENT_ARCHIVE_DIRS.items():
         top = f"{package_dir}-1.99.0-{EVIDENCE.RUST_HOST}"
         files = tool_files[name]

@@ -34,6 +34,16 @@ class WorkflowEvidenceTest(EvidenceCase):
         self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
                             "91de47a9d53c30419203891af107595e0a0551d86804e586002fd7023a88eac2")
 
+    def test_formatter_and_cargo_dispatcher_are_independently_required(self) -> None:
+        tools = json.loads(comment_body(valid_comment()).split("\n", 1)[1])["tools"]
+        EVIDENCE.validate_pinned_tools(tools)
+        for executable in ("cargo-fmt", "rustfmt"):
+            with self.subTest(executable=executable):
+                binding = json.loads(tools["command_binding"])
+                del binding["executables"][executable]
+                with self.assertRaisesRegex(EVIDENCE.EvidenceError, "command path binding"):
+                    EVIDENCE.validate_pinned_tools({**tools, "command_binding": json.dumps(binding)})
+
     def test_nextest_binding_is_required_and_official(self) -> None:
         payload = json.loads(comment_body(valid_comment()).split("\n", 1)[1])
         tools = payload["tools"]

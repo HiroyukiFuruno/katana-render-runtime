@@ -46,7 +46,7 @@ RUST_COMPONENT_ARCHIVE_NAMES = {
 }
 RUST_EXECUTABLE_PATHS = {
     "cargo": "bin/cargo", "rustc": "bin/rustc", "cargo-clippy": "bin/cargo-clippy",
-    "clippy-driver": "bin/clippy-driver", "rustfmt": "bin/rustfmt",
+    "clippy-driver": "bin/clippy-driver", "cargo-fmt": "bin/cargo-fmt", "rustfmt": "bin/rustfmt",
 }
 JUST_RELEASE_REPOSITORY = "casey/just"
 MAX_JUST_ASSET_BYTES = 8 * 1024 * 1024

@@ -27,7 +27,7 @@ class DescendantToolTest(unittest.TestCase):
             trusted_just.mkdir()
             hostile.mkdir()
             names = (
-                "just", "cargo", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun",
+                *EVIDENCE.RUST_EXECUTABLE_PATHS, "just", "bun",
                 "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
             )
             trusted_markers = root / "trusted-markers"
@@ -72,11 +72,11 @@ class DescendantToolTest(unittest.TestCase):
             EVIDENCE.assert_command_binding(binding, just)
             environment = {"PATH": path, "HOSTILE_PARENT_PATH": str(hostile)}
             result = subprocess.run(
-                ("/bin/sh", "-c", "for tool in cargo rustc bun python3 bash java dot git; do \"$tool\" nested; done"),
+                ("/bin/sh", "-c", "for tool in cargo rustc cargo-fmt bun python3 bash java dot git; do \"$tool\" nested; done"),
                 env=environment, text=True, capture_output=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual({path.name for path in trusted_markers.iterdir()}, {"cargo", "rustc", "bun", "python3", "bash", "java", "dot", "git"})
+            self.assertEqual({path.name for path in trusted_markers.iterdir()}, {"cargo", "rustc", "cargo-fmt", "bun", "python3", "bash", "java", "dot", "git"})
             self.assertFalse(any(hostile_markers.iterdir()))
             EVIDENCE.assert_command_binding(binding, just)
 

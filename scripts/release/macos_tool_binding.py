@@ -90,12 +90,8 @@ def command_binding(
     uname_bin = macos_host.trusted_executable(Path("/usr/bin/uname"), system_roots)
     executables = {
         "just": (str(just_binding.path.resolve(strict=True)), just_binding.binary_sha256),
-        "cargo": (str(rust_paths["cargo"]), sha256_bytes(rust_paths["cargo"].read_bytes())),
+        **{name: (str(path), sha256_bytes(path.read_bytes())) for name, path in rust_paths.items()},
         "cargo-nextest": (str(nextest_path), macos_policy.NEXTEST_BINARY_SHA256),
-        "rustc": (str(rust_paths["rustc"]), sha256_bytes(rust_paths["rustc"].read_bytes())),
-        "cargo-clippy": (str(rust_paths["cargo-clippy"]), sha256_bytes(rust_paths["cargo-clippy"].read_bytes())),
-        "clippy-driver": (str(rust_paths["clippy-driver"]), sha256_bytes(rust_paths["clippy-driver"].read_bytes())),
-        "rustfmt": (str(rust_paths["rustfmt"]), sha256_bytes(rust_paths["rustfmt"].read_bytes())),
         "bun": (str(bun_bin), bun_binary_sha256),
         "dot": (str(dot_bin), sha256_bytes(dot_bin.read_bytes())),
         "bash": (str(bash_bin), sha256_bytes(bash_bin.read_bytes())),

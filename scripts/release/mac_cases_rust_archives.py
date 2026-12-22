@@ -12,7 +12,7 @@ from mac_fixture_api import EVIDENCE
 from mac_fixture_base import EvidenceCase
 from mac_fixture_metadata import BASE, HEAD, NOW, REPOSITORY
 from mac_fixture_receipt import snapshots, valid_comment
-from mac_fixture_rust import fixture_rust_archives
+from mac_fixture_rust import fixture_rust_archives, fixture_rust_files
 
 
 class RustArchivesEvidenceTest(EvidenceCase):
@@ -23,19 +23,12 @@ class RustArchivesEvidenceTest(EvidenceCase):
         self.assertEqual(set(proof.executables), set(EVIDENCE.RUST_EXECUTABLE_PATHS))
         with tempfile.TemporaryDirectory() as temporary:
             rust_root = Path(temporary)
+            contents = {path: data for files in fixture_rust_files().values() for path, data in files.items()}
+            self.assertEqual(set(contents), set(proof.files))
             for relative, (executable_bits, _digest) in proof.files.items():
                 path = rust_root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                data = next(
-                    content for name, files in {
-                        "rustc": {"bin/rustc": b"official-rustc"},
-                        "cargo": {"bin/cargo": b"official-cargo"},
-                        "clippy": {"bin/cargo-clippy": b"official-cargo-clippy", "bin/clippy-driver": b"official-clippy-driver"},
-                        "rustfmt": {"bin/rustfmt": b"official-rustfmt"},
-                        "rust-std": {"lib/rustlib/aarch64-apple-darwin/lib/libstd.rlib": b"official-std"},
-                    }.items() for candidate, content in files.items() if candidate == relative
-                )
-                path.write_bytes(data)
+                path.write_bytes(contents[relative])
                 path.chmod(0o644 | executable_bits)
             EVIDENCE.verify_installed_rust_components(rust_root, proof)
             (rust_root / "bin/cargo").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
