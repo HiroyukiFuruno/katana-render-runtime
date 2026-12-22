@@ -14,18 +14,21 @@ import managed_validation_output as managed
 from managed_output_fixture import ManagedOutputFixture
 
 
-class ManagedScratchInterruptionTest(ManagedOutputFixture):
+class ManagedScratchInterruptionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.fixture = ManagedOutputFixture(self)
+
     def test_successful_scratch_is_removed_with_its_marker(self) -> None:
-        output = self.root / "tmp/validation-scratch/probe"
-        self.assertEqual(self.execute("scratch", output, "from pathlib import Path; Path('tmp/validation-scratch/probe').mkdir()"), 0)
+        output = self.fixture.root / "tmp/validation-scratch/probe"
+        self.assertEqual(self.fixture.execute("scratch", output, "from pathlib import Path; Path('tmp/validation-scratch/probe').mkdir()"), 0)
         self.assertFalse(output.exists())
         self.assertFalse((output.parent / ".probe.managed.json").exists())
 
     def test_scratch_cargo_removes_build_output_but_preserves_external_log(self) -> None:
         for status in (0, 7):
             with self.subTest(status=status):
-                output = self.root / f"tmp/validation-scratch/cargo-{status}"
-                log = self.root / f"result-{status}.txt"
+                output = self.fixture.root / f"tmp/validation-scratch/cargo-{status}"
+                log = self.fixture.root / f"result-{status}.txt"
                 command = [
                     sys.executable, "-c",
                     "import os, pathlib, sys; target = pathlib.Path(os.environ['CARGO_TARGET_DIR']); "
@@ -36,16 +39,16 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
                     str(log), str(status),
                 ]
                 self.assertEqual(managed.run_managed(
-                    "scratch", output, command, self.root, scratch_cargo=True,
+                    "scratch", output, command, self.fixture.root, scratch_cargo=True,
                 ), status)
                 self.assertFalse(output.exists())
                 self.assertTrue(log.is_file())
 
     def test_scratch_cargo_rejects_target_directory_override(self) -> None:
-        output = self.root / "tmp/validation-scratch/probe"
+        output = self.fixture.root / "tmp/validation-scratch/probe"
         with self.assertRaisesRegex(ValueError, "owns the target directory"):
             managed.run_managed("scratch", output, ["cargo", "build", "--target-dir", "other"],
-                                self.root, scratch_cargo=True)
+                                self.fixture.root, scratch_cargo=True)
         self.assertFalse(output.exists())
 
     @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
@@ -58,8 +61,8 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
 
     @unittest.skipIf(os.name == "nt", "POSIX process group signal semantics")
     def test_scratch_cargo_terminates_child_when_marker_write_fails(self) -> None:
-        output = self.root / "tmp/validation-scratch/failed-marker"
-        ready, received, release = (self.root / name for name in ("ready", "received", "release"))
+        output = self.fixture.root / "tmp/validation-scratch/failed-marker"
+        ready, received, release = (self.fixture.root / name for name in ("ready", "received", "release"))
         code = (
             "import signal,sys,time; from pathlib import Path; "
             "ready,received,release=map(Path,sys.argv[1:]);\n"
@@ -85,7 +88,7 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
             with patch.object(contract, "_write_marker", side_effect=fail_first_write):
                 code_result = managed.run_managed(
                     "scratch", output, [sys.executable, "-c", code, *map(str, (ready, received, release))],
-                    self.root, scratch_cargo=True,
+                    self.fixture.root, scratch_cargo=True,
                 )
             self.assertTrue(received.exists())
             self.assertEqual(received.read_text(), str(signal.SIGTERM.value))
@@ -94,10 +97,10 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
             release.touch()
 
     def assert_detached_child_is_protected(self, inherit_lease: bool) -> None:
-        output = self.root / "tmp/validation-scratch/detached"
-        ready = self.root / "ready"
-        release = self.root / "release"
-        result = self.root / "result"
+        output = self.fixture.root / "tmp/validation-scratch/detached"
+        ready = self.fixture.root / "ready"
+        release = self.fixture.root / "release"
+        result = self.fixture.root / "result"
         child_code = (
             "import sys,time; from pathlib import Path; output,ready,release,result=map(Path,sys.argv[1:]); "
             "ready.touch(); deadline=time.monotonic()+4\n"
@@ -128,7 +131,7 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
             "raise SystemExit(run_managed('scratch',Path(sys.argv[3]),sys.argv[4:],Path(sys.argv[2]),scratch_cargo=True))"
         )
         argv = [sys.executable, "-c", launch, str(Path(managed.__file__).parent),
-                str(self.root), str(output), *parent]
+                str(self.fixture.root), str(output), *parent]
         with subprocess.Popen(argv) as launcher:
             deadline = time.monotonic() + 4
             while not ready.exists() and launcher.poll() is None and time.monotonic() < deadline:
@@ -140,13 +143,13 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
         self.assertTrue(output.is_dir())
         successor = output.with_name("successor")
         command = [sys.executable, "-c", "import os; from pathlib import Path; Path(os.environ['CARGO_TARGET_DIR']).mkdir()"]
-        self.assertEqual(managed.run_managed("scratch", successor, command, self.root, scratch_cargo=True), 0)
+        self.assertEqual(managed.run_managed("scratch", successor, command, self.fixture.root, scratch_cargo=True), 0)
         self.assertTrue(output.is_dir())
         release.touch()
         deadline = time.monotonic() + 4
         while output.exists() and time.monotonic() < deadline:
             if result.is_file():
-                self.assertEqual(managed.run_managed("scratch", successor, command, self.root, scratch_cargo=True), 0)
+                self.assertEqual(managed.run_managed("scratch", successor, command, self.fixture.root, scratch_cargo=True), 0)
             time.sleep(.01)
         self.assertEqual(result.read_text(), "True")
         self.assertFalse(output.exists())
@@ -162,10 +165,10 @@ class ManagedScratchInterruptionTest(ManagedOutputFixture):
         child_code = "import pathlib,sys,time; pathlib.Path(sys.argv[1]).mkdir(); time.sleep(30)"
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             with self.subTest(signal=sig):
-                output = self.output("html-fidelity", f"run-{sig.value}")
+                output = self.fixture.output("html-fidelity", f"run-{sig.value}")
                 argv = [sys.executable, "-c", script, str(Path(managed.__file__).parent),
-                        str(output), str(self.root), sys.executable, "-c", child_code, str(output)]
-                process = subprocess.Popen(argv, cwd=self.root)
+                        str(output), str(self.fixture.root), sys.executable, "-c", child_code, str(output)]
+                process = subprocess.Popen(argv, cwd=self.fixture.root)
                 try:
                     deadline = time.monotonic() + 5
                     while not output.exists() and process.poll() is None and time.monotonic() < deadline:

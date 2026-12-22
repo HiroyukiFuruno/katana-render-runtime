@@ -8,6 +8,13 @@ import {
 } from "./owned-asset-pipeline";
 import { reviewedRuntimeAssetCommands, runtimeAssetRecipeBody } from "./owned-asset-recipes";
 import { add, type ContractContext } from "./owned-context";
+import {
+  browserFallback,
+  chromeFallback,
+  expression,
+  macWorkflow,
+  toolFallback,
+} from "./owned-macos-evidence";
 import { playwrightInputsVerified, playwrightMacosInputsVerified } from "./owned-playwright-inputs";
 import {
   PLAYWRIGHT_COMMAND,
@@ -21,21 +28,13 @@ import {
   PLAYWRIGHT_TESTS,
 } from "./owned-playwright-paths";
 
-function expression(value: string): string {
-  return `\${{ ${value} }}`;
-}
-
 export function playwrightMacosWorkflowRegistered(context: ContractContext): boolean {
   try {
-    const workflow = Bun.YAML.parse(context.read(".github/workflows/test-and-build.yml")) as {
-      jobs?: Record<string, { steps?: Array<Record<string, unknown>> }>;
-    };
-    const steps = workflow.jobs?.test?.steps ?? [];
+    const { jobs, tools, verified } = macWorkflow(context);
+    if (!verified) return false;
+    const steps = jobs.test.steps;
     const toolsIndex = steps.findIndex((step) => step.uses === "./.github/actions/native-tools");
     const checksIndex = steps.findIndex((step) => step.uses === "./.github/actions/native-checks");
-    const tools = Bun.YAML.parse(context.read(".github/actions/native-tools/action.yml")) as {
-      runs?: { using?: string; steps?: Array<Record<string, unknown>> };
-    };
     const checks = Bun.YAML.parse(context.read(".github/actions/native-checks/action.yml")) as {
       runs?: { using?: string; steps?: Array<Record<string, unknown>> };
     };
@@ -45,6 +44,8 @@ export function playwrightMacosWorkflowRegistered(context: ContractContext): boo
       list.find((step) => step.name === name);
     const producer = named(checkSteps, "Run macOS official producer browser test");
     const just = named(toolSteps, "Install just");
+    const magick = named(checkSteps, "Install ImageMagick for the macOS browser test");
+    const unixTools = `inputs.os != 'windows-latest' && ${toolFallback}`;
     const staticIndexes = [
       "Check formatting",
       "Run linter",
@@ -66,19 +67,22 @@ export function playwrightMacosWorkflowRegistered(context: ContractContext): boo
       checksWith?.reuse === expression("steps.tools.outputs.reuse") &&
       producer !== undefined &&
       staticIndexes.every((index) => index >= 0 && index < checkSteps.indexOf(producer)) &&
-      producer.if === "inputs.platform == 'mac-arm64'" &&
+      magick?.if === browserFallback &&
+      magick.run === "brew install imagemagick" &&
+      checkSteps.indexOf(magick) < checkSteps.indexOf(producer) &&
+      producer.if === browserFallback &&
       producer.run === `just ${PLAYWRIGHT_MACOS_RECIPE}` &&
-      named(toolSteps, "Install Bun")?.if === "inputs.os != 'windows-latest'" &&
-      named(toolSteps, "Install JavaScript dependencies")?.if === "inputs.os != 'windows-latest'" &&
+      named(toolSteps, "Install Bun")?.if === unixTools &&
+      named(toolSteps, "Install JavaScript dependencies")?.if === unixTools &&
       just?.uses === "taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112" &&
-      just.if === undefined &&
+      just.if === toolFallback &&
       (just.with as Record<string, unknown> | undefined)?.tool === "just" &&
       checkSteps.filter((step) => step.name === producer.name).length === 1 &&
       steps[toolsIndex]?.id === "tools" &&
       tools.runs?.using === "composite" &&
       checks.runs?.using === "composite" &&
       named(toolSteps, "Install Chrome for the macOS official producer browser test")?.if ===
-        "inputs.platform == 'mac-arm64'" &&
+        chromeFallback &&
       named(toolSteps, "Install Chrome for the macOS official producer browser test")?.run ===
         "bunx playwright install chrome chromium"
     );

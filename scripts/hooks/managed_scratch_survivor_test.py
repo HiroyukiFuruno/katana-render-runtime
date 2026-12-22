@@ -15,7 +15,10 @@ from managed_output_fixture import ManagedOutputFixture
 from managed_scratch_orphan_fixture import unrelated_orphan, wait_for_group_exit
 
 
-class ManagedScratchSurvivorTest(ManagedOutputFixture):
+class ManagedScratchSurvivorTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.fixture = ManagedOutputFixture(self)
+
     @unittest.skipUnless(os.name == "posix", "POSIX process-group and lease semantics")
     def test_normal_child_exit_preserves_then_recovers_surviving_process_group(self) -> None:
         self.assert_survivor_recovery(detached=False)
@@ -57,10 +60,10 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
     def assert_survivor_recovery(self, *, detached: bool, outside: bool = False,
                                  interrupt: bool = False, handoff: bool = False,
                                  concurrent: ExitStack | None = None, double: bool = False) -> None:
-        output = self.root / "tmp/validation-scratch/survivor"
-        ready = self.root / "survivor-ready"
-        release = self.root / "survivor-release"
-        finished = self.root / "survivor-finished"
+        output = self.fixture.root / "tmp/validation-scratch/survivor"
+        ready = self.fixture.root / "survivor-ready"
+        release = self.fixture.root / "survivor-release"
+        finished = self.fixture.root / "survivor-finished"
 
         survivor_code = (
             "import os,sys,time\n"
@@ -73,7 +76,7 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
             "target=Path(os.environ['CARGO_TARGET_DIR'])\n"
             "finished.write_text(str(release.exists() and target.is_dir()))\n"
         )
-        handoff_files = [self.root / name for name in ("a-ready", "handoff", "b-ready")]
+        handoff_files = [self.fixture.root / name for name in ("a-ready", "handoff", "b-ready")]
         if handoff:
             ready = handoff_files[0]
             survivor_code = (
@@ -92,7 +95,7 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
                 "target=Path(os.environ['CARGO_TARGET_DIR'])/'seed'; target.write_text(target.read_text()+'B')\n"
                 "finished.write_text(target.read_text())\n"
             )
-        done = self.root / "intermediary-done"
+        done = self.fixture.root / "intermediary-done"
         parent_code = (
             "import subprocess,sys,time\n"
             "from pathlib import Path\n"
@@ -111,7 +114,7 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
         if handoff:
             survivor_args = [*handoff_files, release, finished]
         parent = [sys.executable, "-c", parent_code, *map(str, (output, ready, release, finished)),
-                  survivor_code, str(detached), str(self.root.parent if outside else self.root),
+                  survivor_code, str(detached), str(self.fixture.root.parent if outside else self.fixture.root),
                   *map(str, survivor_args if handoff else ())]
         if interrupt:
             # 中継の終了を確定してから割り込む。検証対象はリースを継承しない別セッション。
@@ -126,9 +129,9 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
             "raise SystemExit(run_managed('scratch',Path(sys.argv[3]),sys.argv[4:],Path(sys.argv[2]),scratch_cargo=True))"
         )
         argv = [sys.executable, "-c", launch, str(Path(managed.__file__).parent),
-                str(self.root), str(output), *parent]
+                str(self.fixture.root), str(output), *parent]
 
-        process = subprocess.Popen(argv, cwd=self.root)
+        process = subprocess.Popen(argv, cwd=self.fixture.root)
         try:
             deadline = time.monotonic() + 5
             while not (done if interrupt else ready).exists() and process.poll() is None and time.monotonic() < deadline:
@@ -137,11 +140,11 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
             if interrupt:
                 self.assertTrue(done.is_file())
                 if concurrent:
-                    foreign_group = concurrent.enter_context(unrelated_orphan(self.root))
+                    foreign_group = concurrent.enter_context(unrelated_orphan(self.fixture.root))
                 process.send_signal(signal.SIGTERM)
             self.assertEqual(process.wait(timeout=10), 143 if interrupt else (0 if detached else 2))
             if concurrent and not interrupt:
-                foreign_group = concurrent.enter_context(unrelated_orphan(self.root))
+                foreign_group = concurrent.enter_context(unrelated_orphan(self.fixture.root))
             if handoff:
                 (output / "seed").write_text("seed")
                 handoff_files[1].touch()
@@ -179,10 +182,10 @@ class ManagedScratchSurvivorTest(ManagedOutputFixture):
         self.assertFalse(lease.exists())
 
     def run_successor(self, name: str) -> None:
-        successor = self.root / "tmp/validation-scratch" / name
+        successor = self.fixture.root / "tmp/validation-scratch" / name
         command = [sys.executable, "-c", "import sys; from pathlib import Path; Path(sys.argv[1]).mkdir()",
                    str(successor)]
-        result = managed.run_managed("scratch", successor, command, self.root, scratch_cargo=True)
+        result = managed.run_managed("scratch", successor, command, self.fixture.root, scratch_cargo=True)
         self.assertEqual(result, 0)
         self.assertFalse(successor.exists())
 
