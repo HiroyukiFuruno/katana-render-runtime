@@ -16,7 +16,7 @@ class PreflightWorkflowTests(WorkflowContractBase):
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", ci_preflight)
         self.assertIn("startsWith(github.head_ref, 'release/v')", ci_preflight)
         self.assertIn(PINNED_SETUP_UV_STEP, ci_preflight)
-        self.assertIn('version: "0.13.0"', ci_preflight)
+        self.assertIn('version: "0.14.0"', ci_preflight)
         self.assertIn("run_html_performance.py --bootstrap verify --acquire-current-producer", legacy_ci())
         self.assertNotIn("--acquire-current-producer", ci_preflight)
         self.assertIn("python3 -B scripts/release/html_owner_proof.py", ci_workflow)

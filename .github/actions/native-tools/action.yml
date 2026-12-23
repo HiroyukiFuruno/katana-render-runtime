@@ -76,7 +76,7 @@ runs:
         if: inputs.os == 'ubuntu-latest' || (inputs.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true'))
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.0"
+          version: "0.14.0"
           enable-cache: true
 
       - name: Install cargo-llvm-cov
@@ -91,16 +91,16 @@ runs:
         with:
           tool: cargo-nextest@0.9.148
 
-      - name: Install ShellCheck 0.11.0 on macOS
+      - name: Install ShellCheck 0.12.0 on macOS
         if: inputs.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')
         shell: bash
         run: |
           archive="$RUNNER_TEMP/shellcheck.tar.xz"
-          curl --fail --location --retry 3 --output "$archive" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.aarch64.tar.xz
-          printf '%s  %s\n' 56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79 "$archive" | shasum -a 256 --check
+          curl --fail --location --retry 3 --output "$archive" https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz
+          printf '%s  %s\n' 4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a "$archive" | shasum -a 256 --check
           tar -xJf "$archive" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" --version | grep -Fx 'version: 0.11.0'
-          echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/shellcheck-v0.12.0/shellcheck" --version | grep -Fx 'version: 0.12.0'
+          echo "$RUNNER_TEMP/shellcheck-v0.12.0" >> "$GITHUB_PATH"
 
       - name: Install just
         if: (inputs.platform != 'mac-arm64' || steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')

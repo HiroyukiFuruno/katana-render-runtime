@@ -142,10 +142,13 @@ class EnvironmentEvidenceTest(EvidenceCase):
 
         with patch.object(macos_policy, "ROOT", Path("/repo")):
             lint_environment = EVIDENCE.command_environment_for("lint", base)
+            biome_environment = EVIDENCE.command_environment_for("typescript-lint", base)
             other_environment = EVIDENCE.command_environment_for("rust-check", base)
 
         self.assertEqual(base, original)
         self.assertIsNot(lint_environment, base)
+        self.assertEqual(biome_environment, lint_environment)
+        self.assertIsNot(biome_environment, lint_environment)
         self.assertEqual(lint_environment["PATH"], base["PATH"])
         self.assertEqual(lint_environment["HOME"], base["HOME"])
         self.assertEqual(lint_environment["RUSTUP_HOME"], base["RUSTUP_HOME"])

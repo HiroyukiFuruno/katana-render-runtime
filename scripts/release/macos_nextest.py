@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from urllib import error
-from urllib import parse
-from urllib import request
 import io
 import tarfile
 
 import macos_policy
 from macos_model import EvidenceError, sha256_bytes
 from macos_policy import NEXTEST_URL
+from macos_release_asset import download_archive
 
 
 def materialize_trusted_nextest(archive: bytes, destination: Path) -> Path:
@@ -38,12 +36,4 @@ def materialize_trusted_nextest(archive: bytes, destination: Path) -> Path:
 
 
 def download_trusted_nextest(destination: Path) -> Path:
-    try:
-        req = request.Request(NEXTEST_URL, headers={"Accept": "application/octet-stream", "User-Agent": "katana-render-runtime-local-macos-evidence"})
-        with request.urlopen(req, timeout=60) as response:
-            if parse.urlparse(response.geturl()).hostname not in {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}:
-                raise EvidenceError("official nextest asset redirected to an untrusted host")
-            archive = response.read(32 * 1024 * 1024 + 1)
-    except (error.URLError, error.HTTPError, TimeoutError, OSError) as exc:
-        raise EvidenceError("official nextest asset download failed") from exc
-    return materialize_trusted_nextest(archive, destination)
+    return materialize_trusted_nextest(download_archive(NEXTEST_URL), destination)

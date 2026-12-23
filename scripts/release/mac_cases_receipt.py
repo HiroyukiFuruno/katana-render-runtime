@@ -60,6 +60,22 @@ class ReceiptEvidenceTest(EvidenceCase):
             with self.subTest(change=change), self.assertRaises(EVIDENCE.EvidenceError):
                 EVIDENCE.validate_pinned_tools({**tools, "command_binding": json.dumps(command)})
 
+    def test_analysis_tools_require_exact_paths_and_digests(self) -> None:
+        tools = json.loads(comment_body(valid_comment()).split("\n", 1)[1])["tools"]
+        EVIDENCE.validate_pinned_tools(tools)
+        for name in ("uv", "uvx", "shellcheck"):
+            for change in ("absent", "path", "digest"):
+                command = json.loads(tools["command_binding"])
+                entries = command["executables"]
+                if change == "absent":
+                    del entries[name]
+                elif change == "path":
+                    entries[name][0] = "/other/" + name
+                else:
+                    entries[name][1] = "f" * 64
+                with self.subTest(name=name, change=change), self.assertRaises(EVIDENCE.EvidenceError):
+                    EVIDENCE.validate_pinned_tools({**tools, "command_binding": json.dumps(command)})
+
     def test_receipt_bun_hash_must_match_fresh_official_archive_bytes(self) -> None:
         good = valid_comment()
         payload = json.loads(comment_body(good).split("\n", 1)[1])

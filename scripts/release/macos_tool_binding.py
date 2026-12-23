@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 
+import macos_analysis_tools
 import macos_binding_check
 import macos_host
 import macos_policy
@@ -118,6 +119,7 @@ def command_binding(
         **{name: (str(path), sha256_bytes(path.read_bytes())) for name, path in rust_paths.items()},
         "rustup": rustup_binding(home, bootstrap_env, rust_paths, rust_proof),
         "cargo-nextest": (str(nextest_path), macos_policy.NEXTEST_BINARY_SHA256),
+        **macos_analysis_tools.install_analysis_tools(just_binding.path.parent.parent),
         **bun_aliases,
         "dot": (str(dot_bin), sha256_bytes(dot_bin.read_bytes())),
         "bash": (str(bash_bin), sha256_bytes(bash_bin.read_bytes())),

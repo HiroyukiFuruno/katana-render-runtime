@@ -56,6 +56,8 @@ SCOPE_PARAMETERS = {
     "BUN_INSTALL_CACHE_DIR": "<fresh-empty-directory-per-collection>",
     "TEST_THREADS": "1",
 }
+# Biome も検査前に Rust の解析ツールを作るため、両方とも容量検査対象の target を使う。
+ROOT_LINT_COMMANDS = ("lint", "typescript-lint")
 LINT_CHILD_ENVIRONMENT_POLICY = {
     "unset": (
         "CARGO_BUILD_TARGET", "CARGO_BUILD_RUSTFLAGS", "CARGO_BUILD_RUSTC",
@@ -80,7 +82,7 @@ MAC_WORKFLOW_STEP_COMMANDS: dict[str, tuple[str, ...]] = {
     "Install Python analysis tools": (),
     "Install cargo-nextest": (),
     "Install just": (),
-    "Install ShellCheck 0.11.0 on macOS": (),
+    "Install ShellCheck 0.12.0 on macOS": (),
     "Install Chrome for the macOS official producer browser test": (),
     "Install ImageMagick for the macOS browser test": (),
     "Run macOS official producer browser test": ("macos-browser",),
@@ -105,7 +107,7 @@ MAC_WORKFLOW_STEP_COMMANDS: dict[str, tuple[str, ...]] = {
 def scope_digest(workflow_sha: str | None = None) -> str:
     body = {
         "schema": SCHEMA, "commands": COMMANDS, "environment": SCOPE_PARAMETERS,
-        "command_environment_policy": {"lint": LINT_CHILD_ENVIRONMENT_POLICY},
+        "command_environment_policy": {key: LINT_CHILD_ENVIRONMENT_POLICY for key in ROOT_LINT_COMMANDS},
         "workflow_sha256": workflow_sha or macos_workflow_identity.workflow_digest(),
     }
     return sha256_bytes(canonical(body))
@@ -116,7 +118,7 @@ def command_environment_for(command_id: str, base: dict[str, str]) -> dict[str, 
     if command_id not in known_commands:
         raise EvidenceError(f"unknown local evidence command: {command_id}")
     environment = dict(base)
-    if command_id == "lint":
+    if command_id in ROOT_LINT_COMMANDS:
         for name in LINT_CHILD_ENVIRONMENT_POLICY["unset"]:
             environment.pop(name, None)
         environment["CARGO_TARGET_DIR"] = str(macos_policy.ROOT / "target")

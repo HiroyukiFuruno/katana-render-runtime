@@ -43,7 +43,7 @@ class ReleaseWorkflowReleaseTest(ReleaseWorkflowContractBase):
                     "uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
                     workflow,
                 )
-                self.assertIn('version: "0.13.0"', workflow)
+                self.assertIn('version: "0.14.0"', workflow)
                 self.assertIn("just html-performance-evidence-acquire", workflow)
 
     def test_release_target_check_requires_dependency_freshness_before_tagging(

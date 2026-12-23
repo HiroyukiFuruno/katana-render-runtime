@@ -7,6 +7,7 @@ import local_macos_tool_provenance as TOOL_PROVENANCE
 import os
 import re
 
+import macos_analysis_tools
 import macos_policy
 from macos_commands import SCOPE_PARAMETERS
 from macos_host import is_supported_macos, macos_bottle_tag
@@ -78,7 +79,9 @@ def validate_pinned_tools(versions: Any) -> None:
         command = json.loads(raw_binding) if isinstance(raw_binding, str) else None
     except json.JSONDecodeError:
         command = None
+    analysis = macos_analysis_tools.expected_analysis_tools(Path(just_path).parent.parent)
     required_executables = {
+        *analysis,
         "just", "cargo-nextest", *macos_policy.RUST_EXECUTABLE_PATHS, "rustup", "bun", "bunx",
         "node", "magick", "chrome", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
     }
@@ -166,6 +169,9 @@ def validate_pinned_tools(versions: Any) -> None:
         raise EvidenceError("shared command binding does not identify the authenticated just executable")
     if command["executables"]["cargo-nextest"][1] != macos_policy.NEXTEST_BINARY_SHA256:
         raise EvidenceError("shared command binding does not identify the official nextest binary")
+    for name, identity in analysis.items():
+        if tuple(command["executables"][name]) != identity:
+            raise EvidenceError(f"analysis tool path or digest does not match the release: {name}")
     if command["executables"]["bun"][1] != versions["bun_binary_sha256"]:
         raise EvidenceError("shared command binding does not identify the authenticated Bun binary")
     if command["executables"]["bunx"] != command["executables"]["bun"]:
