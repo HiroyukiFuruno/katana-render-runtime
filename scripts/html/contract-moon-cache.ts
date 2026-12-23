@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { contractNativeReceipt } from "./contract-native-receipt";
 import { terminalValidationCases } from "./contract-terminal-cases";
 import { terminalRequest, withTerminalFixture } from "./contract-terminal-fixture";
 import {
@@ -9,6 +10,8 @@ import {
 } from "./harness-contract-cli";
 
 export function contractMoonCache(): void {
+  contractNativeReceipt();
+
   test("Moon cache manifest binds the observed string version", () => {
     const fingerprint = {
       schema: "krr-runtime-bundle-tool-fingerprint-v1",

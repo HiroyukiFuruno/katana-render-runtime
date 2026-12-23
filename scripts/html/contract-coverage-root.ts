@@ -15,6 +15,7 @@ import {
 import { coverageFixtureJustfile } from "./contract-coverage-justfile";
 import { coverageMoonSource } from "./contract-coverage-tasks";
 import { moonFixture } from "./contract-moon-fixtures";
+import { MOON_TERMINAL_SOURCES } from "./graph-moon-ci-leaves";
 import type { HarnessSnapshot } from "./harness-contract";
 import { moonRunContract, resolveRepositoryCode } from "./harness-contract-cli";
 import { MOON_QUALITY_INPUTS } from "./moon-quality-inputs";
@@ -130,16 +131,15 @@ export function localCoverageMoonFixture(): HarnessSnapshot {
   snapshot.policy.moon.entry = "coverage";
   snapshot.policy.moon.requiredHeavy.push("coverage", "unit-test", "runtime-asset-script-test");
   const moonSource = coverageMoonSource(snapshot);
+  const terminalSources = Object.fromEntries(
+    Object.keys(MOON_TERMINAL_SOURCES).map((name) => [
+      name,
+      fs.readFileSync(path.join(root, name), "utf8"),
+    ]),
+  );
   replaceSources(snapshot, {
     "moon.yml": moonSource,
-    [snapshot.policy.localBridge.source]: fs.readFileSync(
-      path.join(import.meta.dir, "../hooks/run_parallel_checks.py"),
-      "utf8",
-    ),
-    "scripts/html/harness-contract-cli.ts": fs.readFileSync(
-      path.join(import.meta.dir, "harness-contract-cli.ts"),
-      "utf8",
-    ),
+    ...terminalSources,
     [snapshot.policy.ciWorkflow]:
       "jobs:\n  test:\n    steps:\n      - run: bun run moon --concurrency 3 exec krr:coverage --on-failure continue --no-actions\n",
     Justfile: coverageFixtureJustfile(snapshot.read("Justfile") ?? ""),
@@ -154,6 +154,7 @@ export function localCoverageMoonFixture(): HarnessSnapshot {
   snapshot.tracked.add("scripts/release/native_coverage_local_anchor.py");
   snapshot.tracked.add("scripts/release/native_coverage_local_result.py");
   snapshot.tracked.add("scripts/release/native_nextest_root_coverage.py");
+  for (const name of Object.keys(MOON_TERMINAL_SOURCES)) snapshot.tracked.add(name);
   for (const name of [...snapshot.graph.local, ...snapshot.graph.ci]) snapshot.tracked.add(name);
   return snapshot;
 }

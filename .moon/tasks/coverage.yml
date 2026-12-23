@@ -1,0 +1,34 @@
+tasks:
+  validate-root-receipt:
+    command:
+      - just
+      - --command
+      - python3
+      - scripts/release/native_coverage_result_cli.py
+      - --repo
+      - '.'
+      - local-validate
+      - --producer
+      - root
+    inputs: ['.moon/tasks/coverage.yml']
+    options:
+      cache: false
+      runInCI: always
+      shell: false
+
+  validate-performance-receipt:
+    command:
+      - just
+      - --command
+      - python3
+      - scripts/release/native_coverage_result_cli.py
+      - --repo
+      - '.'
+      - local-validate
+      - --producer
+      - performance
+    inputs: ['.moon/tasks/coverage.yml']
+    options:
+      cache: false
+      runInCI: always
+      shell: false
