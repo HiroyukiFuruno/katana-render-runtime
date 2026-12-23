@@ -92,6 +92,8 @@ function validateNativeCoverageReceipt(root: string, producer: Producer): void {
   const before = reportStamp(root, file);
   const result = Bun.spawnSync(["bun", "run", "moon", "ci", target, "--no-actions", "--stdin"], {
     cwd: root,
+    // 入れ子の実行でも、親の作業場所ではなく検証対象にレポートを生成する。
+    env: { ...process.env, MOON_WORKSPACE_ROOT: root },
     stdin: Buffer.from("scripts/quality/receipts/moon.yml\n"),
     stdout: "pipe",
     stderr: "pipe",
