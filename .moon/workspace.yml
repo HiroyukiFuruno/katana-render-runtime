@@ -1,5 +1,6 @@
 projects:
   krr: '.'
+  receipts: 'scripts/quality/receipts'
 
 versionConstraint: '=2.6.8'
 telemetry: false

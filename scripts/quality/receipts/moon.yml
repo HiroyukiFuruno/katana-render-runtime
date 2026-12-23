@@ -1,3 +1,7 @@
+toolchains:
+  default: system
+
+# 集計後の検査だけを独立させ、生成側のタスクやキャッシュ入力に継承させない。
 tasks:
   validate-root-receipt:
     command:
@@ -10,8 +14,9 @@ tasks:
       - local-validate
       - --producer
       - root
-    inputs: ['.moon/tasks/coverage.yml']
+    inputs: ['moon.yml']
     options:
+      runFromWorkspaceRoot: true
       cache: false
       runInCI: always
       shell: false
@@ -27,8 +32,9 @@ tasks:
       - local-validate
       - --producer
       - performance
-    inputs: ['.moon/tasks/coverage.yml']
+    inputs: ['moon.yml']
     options:
+      runFromWorkspaceRoot: true
       cache: false
       runInCI: always
       shell: false

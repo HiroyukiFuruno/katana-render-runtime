@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
 import { validateReceiptOutput } from "./moon-run-native";
 
 const receipt = (producer: "root" | "performance") =>
@@ -10,6 +12,39 @@ const receipt = (producer: "root" | "performance") =>
   });
 
 export function contractNativeReceipt(): void {
+  test("native receipt checks run uncached in their own Moon project at the workspace root", () => {
+    const root = path.resolve(import.meta.dir, "../..");
+    const read = (file: string): unknown =>
+      Bun.YAML.parse(fs.readFileSync(path.join(root, file), "utf8"));
+    expect(read(".moon/workspace.yml")).toMatchObject({
+      projects: { krr: ".", receipts: "scripts/quality/receipts" },
+    });
+    const tasks = Object.fromEntries(
+      ["root", "performance"].map((producer) => [
+        `validate-${producer}-receipt`,
+        {
+          command: [
+            "just",
+            "--command",
+            "python3",
+            "scripts/release/native_coverage_result_cli.py",
+            "--repo",
+            ".",
+            "local-validate",
+            "--producer",
+            producer,
+          ],
+          inputs: ["moon.yml"],
+          options: { runFromWorkspaceRoot: true, cache: false, runInCI: "always", shell: false },
+        },
+      ]),
+    );
+    expect(read("scripts/quality/receipts/moon.yml")).toEqual({
+      toolchains: { default: "system" },
+      tasks,
+    });
+  });
+
   test.each(["root", "performance"] as const)(
     "native receipt accepts exactly one valid %s record amid Moon progress",
     (producer) => {

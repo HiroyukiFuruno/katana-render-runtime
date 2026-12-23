@@ -2,7 +2,7 @@
   "schema": 1,
   "inputs": {
     ".moon/workspace.yml": true,
-    ".moon/tasks/coverage.yml": true,
+    "scripts/quality/receipts/moon.yml": true,
     "moon.yml": true,
     "Justfile": true,
     "package.json": true,

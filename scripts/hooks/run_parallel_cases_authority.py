@@ -13,7 +13,7 @@ from run_parallel_cases_fixture import HEAD, ROOT, MoonBridgeFixture
 EXPECTED_AUTHORITY_PATHS = frozenset(
     {
         ".moon/workspace.yml",
-        ".moon/tasks/coverage.yml",
+        "scripts/quality/receipts/moon.yml",
         "moon.yml",
         "Justfile",
         "package.json",

@@ -87,12 +87,12 @@ function validateReceiptAction(file: string, target: string): void {
 
 function validateNativeCoverageReceipt(root: string, producer: Producer): void {
   // 同じMoon環境で作成元・実行条件・実測値を照合する。ciは主検査のrunReportを上書きしない。
-  const target = `krr:validate-${producer}-receipt`;
+  const target = `receipts:validate-${producer}-receipt`;
   const file = path.join(root, ".moon/cache/ciReport.json");
   const before = reportStamp(root, file);
   const result = Bun.spawnSync(["bun", "run", "moon", "ci", target, "--no-actions", "--stdin"], {
     cwd: root,
-    stdin: Buffer.from(".moon/tasks/coverage.yml\n"),
+    stdin: Buffer.from("scripts/quality/receipts/moon.yml\n"),
     stdout: "pipe",
     stderr: "pipe",
   });

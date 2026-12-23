@@ -122,8 +122,9 @@ export const MOON_TERMINAL_SOURCES = {
   "scripts/html/harness-contract-cli.ts":
     "aa904f0b7c8763ffbab7b419be53862e2fcc1cc408b598d377aaf2272c6254a8",
   "scripts/html/moon-run-native.ts":
-    "4076967588553d9491d40ce828494e0750f355202c8f24a5e046c5cf6eff4526",
-  ".moon/tasks/coverage.yml": "1cad542ad663d3370664e09f0357aa5502e716f4fcdec42ebcc2782c534ffb50",
+    "af19fd0bc8d0ec8d456935af629fc6672475e5bcb90f980b6aab1a3889ab0543",
+  "scripts/quality/receipts/moon.yml":
+    "dab1003ed3e65232b19ee62566b71ec864f1f1f3f30f7ca6d1ae327ef5939273",
 } as const;
 
 export function moonTerminalSourcesRegistered(
