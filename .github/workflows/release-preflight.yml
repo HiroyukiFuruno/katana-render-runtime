@@ -124,15 +124,21 @@ jobs:
             "$GITHUB_EVENT_NAME" "$REQUESTED_VERSION" "$GITHUB_HEAD_REF"
 
       - name: Acquire completed exact-source CI and paired performance evidence
-        # v0.4.27はrelease-check内でHTML公開判定を完了するため、旧CI証跡の重複取得を行わない。
-        if: steps.version.outputs.version != '' && steps.version.outputs.version != 'v0.4.24' && steps.version.outputs.version != 'v0.4.27'
+        # HTML owner経路は後続のrelease-check内で同じ検査を行うため、旧証跡取得を重複させない。
+        if: steps.version.outputs.version != '' && steps.version.outputs.version != 'v0.4.24'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          mode="$(bash scripts/release/html-performance-publication-mode.sh "$RELEASE_VERSION")"
-          if [[ "$mode" == required ]]; then
-            just html-performance-evidence-acquire
+          source="$(bash scripts/release/html-publication-source.sh "$RELEASE_VERSION")"
+          if [[ "$source" == legacy-performance ]]; then
+            mode="$(bash scripts/release/html-performance-publication-mode.sh "$RELEASE_VERSION")"
+            if [[ "$mode" == required ]]; then
+              just html-performance-evidence-acquire
+            fi
+          elif [[ "$source" != html-package-owner ]]; then
+            echo "unsupported HTML publication source: $source" >&2
+            exit 2
           fi
 
       - name: Release check

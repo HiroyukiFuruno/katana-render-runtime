@@ -31,10 +31,10 @@ class PreflightWorkflowTests(WorkflowContractBase):
         self.assertIn("release-check", workflow)
         self.assertNotIn("release-preflight-check", workflow)
 
-    def test_v0427_skips_legacy_evidence_and_keeps_release_check_owner_gate(self) -> None:
+    def test_v0427_and_later_skip_legacy_evidence_and_keep_release_check_owner_gate(self) -> None:
         workflow = (self.ROOT / ".github/workflows/release-preflight.yml").read_text(encoding="utf-8")
         self.assertIn(
-            "steps.version.outputs.version != 'v0.4.24' && steps.version.outputs.version != 'v0.4.27'",
+            "steps.version.outputs.version != 'v0.4.24'",
             workflow,
         )
         self.assertIn('run: just VERSION="${{ steps.version.outputs.version }}" release-check', workflow)
@@ -44,9 +44,18 @@ class PreflightWorkflowTests(WorkflowContractBase):
         self.assertIn("release-check: release-quality release-specific", release_just)
         self.assertIn("release-quality: check html-performance-publication-check", release_just)
         self.assertIn("release-verify: release-target-check html-performance-publication-check", release_just)
-        self.assertIn("elif [[ {{quote(VERSION_BARE)}} == 0.4.27 ]]; then", html_just)
+        self.assertIn("bash scripts/release/html-publication-source.sh", html_just)
+        self.assertIn('[[ "$source" == html-package-owner ]]', html_just)
         self.assertIn("python3 -B scripts/release/module_packages.py html;", html_just)
         self.assertIn("python3 -B scripts/release/html_owner_proof.py;", html_just)
+
+    def test_only_the_legacy_workflow_acquires_the_old_performance_bundle(self) -> None:
+        workflow = (self.ROOT / ".github/workflows/release-preflight.yml").read_text()
+        self.assertIn('source="$(bash scripts/release/html-publication-source.sh "$RELEASE_VERSION")"', workflow)
+        self.assertEqual(workflow.count("just html-performance-evidence-acquire"), 1)
+        legacy = workflow.split('if [[ "$source" == legacy-performance ]]; then', 1)[1].split("elif", 1)[0]
+        self.assertIn('if [[ "$mode" == required ]]; then\n              just html-performance-evidence-acquire', legacy)
+        self.assertIn('elif [[ "$source" != html-package-owner ]]; then', workflow)
 
     def test_ci_cancels_older_runs_for_the_same_pull_request(self) -> None:
         workflow = (self.ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")

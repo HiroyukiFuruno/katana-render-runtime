@@ -3,13 +3,19 @@ html-performance-nonregression-check:
     {{HTML_PERFORMANCE_SCIPY_ENV}} python3 scripts/release/run_html_performance.py --bootstrap {{HTML_PERFORMANCE_REPLAY_ARGS}}verify --require-current-memory-policy
 
 html-performance-publication-check:
-    @set -euo pipefail; mode="$(bash scripts/release/html-performance-publication-mode.sh {{quote(VERSION)}})"; \
-      if [[ "$mode" == deferred-to-issue-106 ]]; then \
+    @set -euo pipefail; source="$(bash scripts/release/html-publication-source.sh {{quote(VERSION)}})"; \
+      mode=""; \
+      if [[ "$source" == legacy-performance ]]; then \
+        mode="$(bash scripts/release/html-performance-publication-mode.sh {{quote(VERSION)}})"; \
+      fi; \
+      if [[ "$source" == legacy-performance && "$mode" == deferred-to-issue-106 ]]; then \
         echo 'HTML性能の公開判定は承認済みの固定版に限り#106へ持ち越し。正式性能合格ではない。'; \
-      elif [[ {{quote(VERSION_BARE)}} == 0.4.27 ]]; then \
+      elif [[ "$source" == html-package-owner ]]; then \
         python3 -B scripts/release/module_packages.py html; \
         python3 -B scripts/release/html_owner_proof.py; \
-      else just html-performance-nonregression-check; fi
+      elif [[ "$source" == legacy-performance ]]; then \
+        just html-performance-nonregression-check; \
+      else echo "unsupported HTML publication source: $source" >&2; exit 2; fi
 
 # Git管理されたHTML性能履歴から現行基準または指定recordを表示する。
 html-performance-history record_id='':

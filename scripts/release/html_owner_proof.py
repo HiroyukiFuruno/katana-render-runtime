@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import cast
 
+import html_owner_actions
 from module_proof import fetch, object_value
 
 REPO = "HiroyukiFuruno/katana-render-html"
@@ -84,16 +85,32 @@ def verify(row: dict[str, object], evidence: dict[str, object],
             or object_value(run.get("head_repository"), "repository").get("full_name") != REPO):
         raise ValueError("unexpected HTML measurement workflow")
 
+    legacy = row.get("version") == "0.4.26"
+    attempt = None if legacy else positive_id(run.get("run_attempt"))
+
     def verified_job(number: int, name: str) -> dict[str, object]:
         job = object_value(request(f"{API}/actions/jobs/{number}"), name)
         if (job.get("name") != name or job.get("head_sha") != head or job.get("id") != number
                 or job.get("run_id") != run_id or job.get("conclusion") != "success"):
             raise ValueError(f"{name} was not successful for this PR")
+        if not legacy and positive_id(job.get("run_attempt")) != attempt:
+            raise ValueError("HTML workflow attempt differs")
         return job
 
-    verify_steps(verified_job(job_id, JOB))
-    if not VISUAL_STEPS <= successful_steps(verified_job(visual_id, VISUAL_JOB)):
-        raise ValueError("incomplete HTML visual or interaction evidence")
+    performance = verified_job(job_id, JOB)
+    visual = successful_steps(verified_job(visual_id, VISUAL_JOB))
+    if legacy:
+        verify_steps(performance)
+        if not VISUAL_STEPS <= visual:
+            raise ValueError("incomplete HTML visual or interaction evidence")
+        return
+
+    verification = None
+    if "verification_job" in evidence:
+        lookup = verified_job(positive_id(evidence["verification_job"]), "verify-performance")
+        verification = successful_steps(lookup)
+    html_owner_actions.verify_steps(successful_steps(performance), visual, verification)
+    html_owner_actions.verify_tree(request(f"{API}/git/trees/{tree}?recursive=1"), tree)
 
 
 def main() -> None:
