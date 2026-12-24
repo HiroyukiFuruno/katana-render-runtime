@@ -58,7 +58,7 @@ test("KRRの解析対象にしたコンストラクタから実際にコール�
   };
   const { eventHandlers, window } = installStaticLoadHandler(target, null);
   const [registration] = eventHandlers;
-  if (!registration || !registration[2]) throw new Error("missing callback in audited code");
+  if (!registration?.[2]) throw new Error("missing callback in audited code");
   const [receiver, eventName, callback] = registration;
   expect(receiver).toBe(window);
   callback.call(window, new Event(eventName));
