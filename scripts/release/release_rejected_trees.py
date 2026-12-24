@@ -20,7 +20,7 @@ class RejectedTrees(ReleaseCase):
             "release tree without the reviewed default base",
         )
         git("branch", "-f", "invalid", invalid_squash)
-        rejected = self.run_check("v0.4.27", "v0.4.26", "invalid", repository)
+        rejected = self.run_candidate("invalid", repository)
         self.assertNotEqual(rejected.returncode, 0)
         self.assertIn(REQUIRED_CANDIDATE_ANCESTORS[0], rejected.stderr)
 
@@ -52,8 +52,6 @@ class RejectedTrees(ReleaseCase):
                 0,
                 required_commit,
             )
-        rejected_manifest = self.run_check(
-            "v0.4.27", "v0.4.26", "arbitrary-tree", repository
-        )
+        rejected_manifest = self.run_candidate("arbitrary-tree", repository)
         self.assertNotEqual(rejected_manifest.returncode, 0)
         self.assertIn("required release content manifest", rejected_manifest.stderr)

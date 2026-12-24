@@ -146,9 +146,7 @@ class SquashTests(RejectedTrees):
                     0,
                 )
 
-                rejected_squash = self.run_check(
-                    "v0.4.27", "v0.4.26", "HEAD", fresh_repository
-                )
+                rejected_squash = self.run_candidate("HEAD", fresh_repository)
                 self.assertNotEqual(rejected_squash.returncode, 0)
                 self.assertIn(REQUIRED_RELEASE_COMMITS[0], rejected_squash.stderr)
 

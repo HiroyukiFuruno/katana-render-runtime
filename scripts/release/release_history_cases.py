@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 from release_case import (
+    CANDIDATE_VERSION,
     REPOSITORY_ROOT,
     VERIFY_RELEASE_TARGET,
     REQUIRED_CANDIDATE_ANCESTORS,
@@ -75,17 +76,21 @@ class HistoryTests(ReleaseCase):
         self.assertEqual(result.stdout.strip(), PUBLISHED_V0422_RELEASE_MANIFEST)
 
     def test_accepts_v0427_after_published_v0426(self) -> None:
-        result = self.run_check("v0.4.27", "v0.4.26", PUBLISHED_V0427_SNAPSHOT)
+        result = self.run_published_v0427("v0.4.26", PUBLISHED_V0427_SNAPSHOT)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_current_release_validation_snapshot_passes_release_content_contract(self) -> None:
+        result = self.run_candidate(VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_retry_accepts_the_same_release_candidate(self) -> None:
         result = self.run_check(
-            "v0.4.27", "v0.4.26", VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
+            CANDIDATE_VERSION, CANDIDATE_VERSION, VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_allows_idempotent_retry_after_v0427(self) -> None:
-        result = self.run_check("v0.4.27", "v0.4.27", PUBLISHED_V0427_SNAPSHOT)
+        result = self.run_published_v0427("v0.4.27", PUBLISHED_V0427_SNAPSHOT)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_rejects_post_publication_changes_as_v0427(self) -> None:
@@ -94,16 +99,16 @@ class HistoryTests(ReleaseCase):
                          PUBLISHED_V0427_SNAPSHOT)
         for latest in ("v0.4.26", "v0.4.27"):
             with self.subTest(latest=latest):
-                result = self.run_check("v0.4.27", latest, "HEAD")
+                result = self.run_published_v0427(latest, "HEAD")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("required release content manifest", result.stderr)
 
     def test_rejects_v0427_before_v0426_is_published(self) -> None:
-        result = self.run_check("v0.4.27", "v0.4.24")
+        result = self.run_published_v0427("v0.4.24", PUBLISHED_V0427_SNAPSHOT)
         self.assertNotEqual(result.returncode, 0)
 
     def test_rejects_skipped_target(self) -> None:
-        result = self.run_check("v0.4.28", "v0.4.26")
+        result = self.run_check(CANDIDATE_VERSION, "v0.4.26")
         self.assertNotEqual(result.returncode, 0)
 
     def test_rejects_old_target(self) -> None:
@@ -111,15 +116,16 @@ class HistoryTests(ReleaseCase):
         self.assertNotEqual(result.returncode, 0)
 
     def test_rejects_published_v0426_as_a_fake_v0427_candidate(self) -> None:
-        result = self.run_check(
-            "v0.4.27", "v0.4.26", PUBLISHED_V0426_SNAPSHOT
-        )
+        result = self.run_published_v0427("v0.4.26", PUBLISHED_V0426_SNAPSHOT)
         self.assertNotEqual(result.returncode, 0)
 
+    def test_candidate_requires_changes_after_previous_release(self) -> None:
+        result = self.run_candidate(PUBLISHED_V0427_SNAPSHOT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("required release candidate ancestor", result.stderr)
+
     def test_rejects_the_old_v0426_release_validation_snapshot(self) -> None:
-        result = self.run_check(
-            "v0.4.27", "v0.4.26", REJECTED_V0426_VALIDATION_SNAPSHOT
-        )
+        result = self.run_candidate(REJECTED_V0426_VALIDATION_SNAPSHOT)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("required release candidate ancestor", result.stderr)
 
@@ -146,14 +152,14 @@ class HistoryTests(ReleaseCase):
             "fab7a614e607b2e6d57b5c0ea8c650faf6730d44",
         ):
             with self.subTest(snapshot=snapshot):
-                result = self.run_check("v0.4.27", "v0.4.26", snapshot)
+                result = self.run_candidate(snapshot)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("required release candidate ancestor", result.stderr)
 
-    def test_rejects_head_missing_a_v0427_candidate_ancestor(self) -> None:
+    def test_rejects_head_missing_a_candidate_ancestor(self) -> None:
         for commit in REQUIRED_CANDIDATE_ANCESTORS:
             parent = self.source_git("rev-parse", f"{commit}^")
-            result = self.run_check("v0.4.27", "v0.4.26", parent)
+            result = self.run_candidate(parent)
             self.assertNotEqual(result.returncode, 0, commit)
 
     def test_missing_required_commits_uses_git_reachability_and_preserves_order(self) -> None:

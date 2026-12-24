@@ -6,7 +6,7 @@ Issue #149の分離後構成を、KRR統合候補の `Cargo.toml` と `Cargo.loc
 
 ```mermaid
 flowchart TB
-    CLI["katana-render-runtime-cli 0.4.27"] --> KRR["katana-render-runtime 0.4.27<br/>KRR公開窓口"]
+    CLI["katana-render-runtime-cli 0.4.28"] --> KRR["katana-render-runtime 0.4.28<br/>KRR公開窓口"]
     KRR --> Contract["katana-render-contract 0.1.0"]
     KRR --> Support["katana-render-support 0.1.0"]
     KRR --> SVG["katana-svg-engine 0.4.51"]
@@ -119,7 +119,7 @@ KRR の検証ツール自体の回帰テストと、過去の検証を再現す�
 ## 公開状態と証跡の区別
 
 - 現行lockでregistry解決される11 crateの版、checksum、公開元SHA、publish run、同一SHAのowner push CIは `docs/release/module-proofs.json` に固定している。
-- KRR `0.4.27`、`katana-render-runtime-assets 0.4.27`、`katana-render-runtime-cli 0.4.27` はこのworkspaceのlocal packageであり、分離crateの公開証跡とは別である。
+- KRR `0.4.28`、`katana-render-runtime-assets 0.4.28`、`katana-render-runtime-cli 0.4.28` はこのworkspaceのlocal packageであり、分離crateの公開証跡とは別である。
 - owner repoのrenderer固有fixture、全量score、性能/RSS、coverageはKRRのCargo依存解決だけでは証明されない。各owner CIの正式結果を、module proofのsource SHAと別途照合する。
 - `Cargo.lock` のregistry checksum一致は配布物の同一性を示すが、3 OSでのリンク・実行、ファサードAPI、CLI、複数renderer組合せの受入を代替しない。
 
