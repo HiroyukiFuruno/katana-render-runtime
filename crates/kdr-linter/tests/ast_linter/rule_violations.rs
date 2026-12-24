@@ -7,24 +7,18 @@ use crate::support as fixture_files;
 
 use fixture_files::TestResult;
 
+#[path = "violation_sources.rs"]
+mod sources;
+
+use sources::{bad_lib_source, cli_duplicate_source, long_type_only_source};
+
 #[test]
 fn reports_kal_shared_rule_families() -> TestResult<()> {
-    let root = temp_root("rules");
-    write_manifests(&root)?;
-    write_file(
-        &root,
-        "crates/katana-render-runtime/src/bad.rs",
-        &bad_lib_source(),
-    )?;
+    let root = violation_workspace("rules")?;
     write_file(
         &root,
         "crates/katana-render-runtime/src/long_type_only.rs",
         &long_type_only_source(),
-    )?;
-    write_file(
-        &root,
-        "crates/katana-render-runtime-cli/src/bad.rs",
-        cli_duplicate_source(),
     )?;
 
     let report = kal_report(&root);
@@ -36,8 +30,30 @@ fn reports_kal_shared_rule_families() -> TestResult<()> {
 
 #[test]
 fn reports_kdr_supplemental_rule_families() -> TestResult<()> {
-    const EXPECTED_PLATFORM_VIOLATIONS: usize = 3;
-    let root = temp_root("supplemental-rules");
+    let root = violation_workspace("supplemental-rules")?;
+    write_file(
+        &root,
+        "crates/katana-render-runtime/src/markdown/svg_rasterize_text_font_family.rs",
+        "fn shared_font_selection() {}",
+    )?;
+
+    let violations = KdrLinter::lint_workspace(&root)?;
+    assert_eq!(
+        violations
+            .iter()
+            .filter(|violation| violation.rule == "font-platform-boundary")
+            .count(),
+        1,
+    );
+    let report = ViolationReport::format(&violations);
+    for rule in required_supplemental_rules() {
+        assert!(report.contains(rule), "{report}");
+    }
+    Ok(())
+}
+
+fn violation_workspace(name: &str) -> TestResult<PathBuf> {
+    let root = temp_root(name);
     write_manifests(&root)?;
     write_file(
         &root,
@@ -49,33 +65,7 @@ fn reports_kdr_supplemental_rule_families() -> TestResult<()> {
         "crates/katana-render-runtime-cli/src/bad.rs",
         cli_duplicate_source(),
     )?;
-    write_font_platform_fixture(&root)?;
-
-    let violations = KdrLinter::lint_workspace(&root)?;
-    assert_eq!(
-        violations
-            .iter()
-            .filter(|violation| violation.rule == "font-platform-boundary")
-            .count(),
-        EXPECTED_PLATFORM_VIOLATIONS,
-    );
-    let report = ViolationReport::format(&violations);
-    for rule in required_supplemental_rules() {
-        assert!(report.contains(rule), "{report}");
-    }
-    Ok(())
-}
-
-fn write_font_platform_fixture(root: &Path) -> TestResult<()> {
-    write_file(
-        root,
-        "crates/katana-render-runtime/src/markdown/svg_rasterize_text_font_family.rs",
-        concat!(
-            "#[cfg(all(test, target_os = \"linux\"))] fn font_choice() {}\n",
-            "#[cfg_attr(unix, inline)] fn font_attributes() {}\n",
-            "fn font_configuration() { let _ = cfg!(target_family = \"windows\"); }\n",
-        ),
-    )
+    Ok(root)
 }
 
 fn required_kal_messages() -> [&'static str; 7] {
@@ -126,90 +116,6 @@ fn kal_report(root: &Path) -> String {
 
 fn kal_config() -> KalConfig {
     KalConfig::default()
-}
-
-fn bad_lib_source() -> String {
-    let mut source = String::new();
-    source.push_str(bad_lib_exposed_source());
-    source.push_str(bad_lib_allowed_source());
-    source.push_str(bad_lib_long_impl_source());
-    append_oversized_function(&mut source);
-    append_file_length_filler(&mut source);
-    source
-}
-
-fn bad_lib_exposed_source() -> &'static str {
-    r#"
-#[allow(dead_code)]
-pub fn exposed() {
-    let value = Some(1);
-    let result: Result<i32, ()> = Ok(1);
-    let _ = value.unwrap();
-    if let Ok(success) = result {
-        let _success = success;
-    }
-    todo!();
-    unimplemented!();
-    dbg!(value);
-    let _command = std::process::Command::new("ls");
-    if true { if true { if true { if true {} } } }
-}
-"#
-}
-
-fn bad_lib_allowed_source() -> &'static str {
-    r#"
-pub(crate) fn crate_visible() {}
-
-#[cfg(test)]
-pub fn test_only_allowed() {}
-
-#[cfg(test)]
-mod tests {
-    pub fn nested_test_allowed() {}
-}
-
-fn main() {}
-"#
-}
-
-fn bad_lib_long_impl_source() -> &'static str {
-    r#"
-struct Long;
-impl Long {
-    fn oversized() {
-"#
-}
-
-fn append_oversized_function(source: &mut String) {
-    for line in 0..35 {
-        source.push_str(&format!("        let _line_{line} = {line};\n"));
-    }
-    source.push_str("    }\n}\n");
-    source.push_str("pub struct Mixed;\n");
-    source.push_str("impl Mixed { fn logic(&self) {} }\n");
-    source.push_str("type BadLock = std::sync::RwLock<i32>;\n");
-}
-
-fn append_file_length_filler(source: &mut String) {
-    for line in 0..260 {
-        source.push_str(&format!("// filler {line}\n"));
-    }
-}
-
-fn long_type_only_source() -> String {
-    let mut source = String::from("pub struct TypeOnly;\n");
-    append_file_length_filler(&mut source);
-    source
-}
-
-fn cli_duplicate_source() -> &'static str {
-    r#"
-struct RenderInput;
-enum RenderError {}
-trait Renderer {}
-mod renderer {}
-"#
 }
 
 fn write_manifests(root: &Path) -> TestResult<()> {

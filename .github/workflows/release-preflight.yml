@@ -50,11 +50,15 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
         run: bash scripts/release/install-linux-runtime-prerequisites.sh
 
+      - name: Install verified Linux rendering fonts
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
+
       - name: Install Rust
         if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
           components: clippy, rustfmt, llvm-tools-preview
 
       - name: Cache cargo

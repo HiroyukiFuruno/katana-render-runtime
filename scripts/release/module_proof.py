@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 from module_package_contract import verify_archive
+from module_svg_provenance import ENGINE_VERSION
 
 ROOT = Path(__file__).parents[2]
 MANIFEST = ROOT / "docs/release/module-proofs.json"
@@ -23,12 +24,12 @@ EXPECTED = {
     "katana-render-contract": ("0.1.0", "HiroyukiFuruno/katana-render-contract", ".github/workflows/contract.yml"),
     "katana-render-support": ("0.1.0", "HiroyukiFuruno/katana-render-support", ".github/workflows/runtime-support.yml"),
     "katana-js-runtime": ("0.1.2", "HiroyukiFuruno/katana-js-runtime", ".github/workflows/js-runtime.yml"),
-    "katana-svg-engine": ("0.4.39", "HiroyukiFuruno/katana-svg-engine", ".github/workflows/svg-engine.yml"),
-    "katana-diagram-bridge": ("0.1.13", "HiroyukiFuruno/katana-svg-engine", ".github/workflows/svg-engine.yml"),
+    "katana-svg-engine": (ENGINE_VERSION, "HiroyukiFuruno/katana-svg-engine", ".github/workflows/svg-engine.yml"),
+    "katana-diagram-bridge": ("0.1.25", "HiroyukiFuruno/katana-svg-engine", ".github/workflows/svg-engine.yml"),
     "katana-render-drawio-assets": ("0.4.26", "HiroyukiFuruno/katana-render-drawio", ".github/workflows/drawio.yml"),
-    "katana-render-drawio": ("0.4.26", "HiroyukiFuruno/katana-render-drawio", ".github/workflows/drawio.yml"),
+    "katana-render-drawio": ("0.4.27", "HiroyukiFuruno/katana-render-drawio", ".github/workflows/drawio.yml"),
     "katana-render-mermaid": ("0.4.26", "HiroyukiFuruno/katana-render-mermaid", ".github/workflows/mermaid-native.yml"),
-    "katana-render-html": ("0.4.26", "HiroyukiFuruno/katana-render-html", ".github/workflows/html-native.yml"),
+    "katana-render-html": ("0.4.27", "HiroyukiFuruno/katana-render-html", ".github/workflows/html-native.yml"),
     "katana-render-mathjax": ("0.4.28", "HiroyukiFuruno/katana-render-mathjax", ".github/workflows/mathjax.yml"),
     "katana-render-plantuml": ("0.4.27", "HiroyukiFuruno/katana-render-plantuml", ".github/workflows/plantuml.yml"),
 }

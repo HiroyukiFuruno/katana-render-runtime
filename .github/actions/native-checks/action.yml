@@ -95,6 +95,10 @@ runs:
         shell: bash
         run: bash scripts/release/install-linux-runtime-prerequisites.sh
 
+      - name: Install verified Linux rendering fonts
+        if: inputs.os == 'ubuntu-latest'
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
+
       - name: Install Graphviz for PlantUML on macOS
         if: inputs.platform == 'mac-arm64' && (inputs.outcome != 'success' || inputs.reuse != 'true')
         shell: bash

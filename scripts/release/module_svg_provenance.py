@@ -8,7 +8,7 @@ from typing import cast
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 RUNTIME = "katana-render-runtime"
 ENGINE = "katana-svg-engine"
-ENGINE_VERSION = "0.4.39"
+ENGINE_VERSION = "0.4.51"
 
 
 def _object(value: object, label: str) -> dict[str, object]:
@@ -37,9 +37,10 @@ def _normal_dependency(dependencies: object, name: str, rename: str | None = Non
     return matches[0]
 
 
-def _registry_dependency(dependency: dict[str, object], requirement: str) -> None:
+def verify_registry_requirement(dependency: dict[str, object], version: str) -> None:
+    requirement = f"^{version}"
     if dependency.get("source") != REGISTRY or dependency.get("req") != requirement:
-        raise ValueError("SVG engine dependency is not the approved registry requirement")
+        raise ValueError(f"{dependency.get('name')} must use the approved registry requirement {requirement}")
 
 
 def _manifest_dependency(dependencies: list[dict[str, object]], name: str, version: str, package: str | None = None) -> None:
@@ -106,7 +107,7 @@ def verify_split_svg(root: Path, metadata: dict[str, object]) -> None:
         raise ValueError("KRR runtime must be the workspace package")
     runtime_deps = _list(runtime.get("dependencies"), "KRR dependencies")
     engine_dep = _normal_dependency(runtime_deps, ENGINE)
-    _registry_dependency(engine_dep, f"={ENGINE_VERSION}")
+    verify_registry_requirement(engine_dep, ENGINE_VERSION)
     runtime_id = runtime.get("id")
     nodes = _list(resolve.get("nodes"), "cargo metadata resolve nodes")
     runtime_node = next((item for item in nodes if item.get("id") == runtime_id), None)
@@ -132,8 +133,8 @@ def verify_split_svg(root: Path, metadata: dict[str, object]) -> None:
         declaration = _object(value, f"SVG engine dependency: {name}")
         declaration["name"] = name
         manifest_dependencies.append(declaration)
-    _manifest_dependency(manifest_dependencies, "svg_harfrust", "=0.12.0", "harfrust")
-    _manifest_dependency(manifest_dependencies, "harfrust", "0.16.0")
+    _manifest_dependency(manifest_dependencies, "svg_harfrust", "0.12.0", "harfrust")
+    _manifest_dependency(manifest_dependencies, "harfrust", "0.16.2")
     _manifest_dependency(manifest_dependencies, "skrifa", "^0.50")
     engine_node = next((item for item in nodes if item.get("id") == engine_id), None)
     if engine_node is None:

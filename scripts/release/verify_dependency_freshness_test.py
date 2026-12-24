@@ -13,9 +13,11 @@ import freshness_cases_rust_c
 import freshness_cases_svg
 import freshness_cases_svg_alias
 import freshness_cases_transport
+import freshness_cases_validation
 
 
 class DependencyFreshnessTest(
+    freshness_cases_validation.ValidationRevisionCases,
     freshness_cases_transport.TransportCases,
     freshness_cases_core.CoreCases,
     freshness_cases_svg.SvgPairCases,

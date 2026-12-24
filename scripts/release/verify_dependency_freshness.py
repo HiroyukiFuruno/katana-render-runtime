@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         rust_manifest = rust_manifest_dependencies(args.root, coupled_skrifa_manifest, metadata)
         javascript = js_packages(args.root)
-        if not js_lock_is_latest_compatible(args.root):
+        if not js_lock_is_latest_compatible(args.root, resolved=javascript):
             print("Dependency freshness check rejected this release:", file=sys.stderr)
             print("JavaScript bun.lock is not at the latest compatible resolution.", file=sys.stderr)
             print("Run `just depends-update-all`, review its generated changes, then rerun `just release-check`.", file=sys.stderr)
@@ -159,8 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         f"Dependency freshness check passed ({len(rust) + len(javascript) + len(packages)} "
-        "resolved dependencies and pinned runtime assets; utf8_iter 1.0.4 is retained to "
-        "preserve the immutable HTML performance parent closure)."
+        "resolved dependencies and runtime assets, including verification of both Cargo locks)."
     )
     return 0
 

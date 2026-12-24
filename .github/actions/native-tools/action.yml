@@ -52,7 +52,7 @@ runs:
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           # Cargo 1.100 の中間成果物配置に容量管理が対応するまでは互換版を使う。
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
           components: clippy, rustfmt, llvm-tools-preview
 
       - name: Cache Rust build outputs

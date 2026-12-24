@@ -9,8 +9,11 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from typing import TypedDict
 from unittest.mock import Mock
+
+from update_usvg_skrifa_pair_fixture import (
+    OLD_SKRIFA_ID, REGISTRY, RUNTIME_ID, TARGET_SKRIFA_ID, USVG_ID, edge, metadata,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,168 +22,6 @@ SPEC = importlib.util.spec_from_file_location("update_usvg_skrifa_pair", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
-
-
-REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
-RUNTIME_ID = "path+file:///workspace#katana-render-runtime@0.1.0"
-RESVG_ID = f"{REGISTRY}#resvg@0.48.1"
-USVG_ID = f"{REGISTRY}#usvg@0.48.1"
-OLD_SKRIFA_ID = f"{REGISTRY}#skrifa@0.48.0"
-TARGET_SKRIFA_ID = f"{REGISTRY}#skrifa@0.44.0"
-
-
-class CargoDependencyKind(TypedDict):
-    kind: str | None
-    target: str | None
-
-
-class CargoMetadataEdge(TypedDict):
-    name: str
-    pkg: str
-    dep_kinds: list[CargoDependencyKind]
-
-
-class CargoPackageDependency(TypedDict):
-    name: str
-    source: str | None
-    req: str
-    kind: str | None
-    optional: bool
-
-
-class CargoPackage(TypedDict):
-    id: str
-    name: str
-    version: str
-    source: str | None
-    dependencies: list[CargoPackageDependency]
-
-
-class CargoResolveNode(TypedDict):
-    id: str
-    deps: list[CargoMetadataEdge]
-
-
-class CargoResolve(TypedDict):
-    nodes: list[CargoResolveNode]
-
-
-class CargoMetadata(TypedDict):
-    packages: list[CargoPackage]
-    workspace_members: list[str]
-    resolve: CargoResolve
-
-
-def edge(name: str, package_id: str) -> CargoMetadataEdge:
-    return {
-        "name": name,
-        "pkg": package_id,
-        "dep_kinds": [{"kind": None, "target": None}],
-    }
-
-
-def dependency(
-    name: str, requirement: str, source: str | None, kind: str | None = None
-) -> CargoPackageDependency:
-    return {
-        "name": name,
-        "source": source,
-        "req": requirement,
-        "kind": kind,
-        "optional": True,
-    }
-
-
-def metadata(
-    direct_id: str = TARGET_SKRIFA_ID,
-    direct_req: str = "^0.44",
-    resvg_name: str = "resvg",
-    usvg_name: str = "usvg",
-    include_decoy: bool = False,
-) -> CargoMetadata:
-    resvg_id = f"{REGISTRY}#{resvg_name}@0.48.1"
-    usvg_id = f"{REGISTRY}#{usvg_name}@0.48.1"
-    versions = {
-        OLD_SKRIFA_ID: "0.48.0",
-        TARGET_SKRIFA_ID: "0.44.0",
-    }
-    packages: list[CargoPackage] = [
-        {
-            "id": RUNTIME_ID,
-            "name": "katana-render-runtime",
-            "version": "0.1.0",
-            "source": None,
-            "dependencies": [dependency("skrifa", direct_req, REGISTRY)],
-        },
-        {
-            "id": resvg_id,
-            "name": resvg_name,
-            "version": "0.48.1",
-            "source": REGISTRY,
-            "dependencies": [],
-        },
-        {
-            "id": usvg_id,
-            "name": usvg_name,
-            "version": "0.48.1",
-            "source": REGISTRY,
-            "dependencies": [dependency("skrifa", "^0.44", REGISTRY)],
-        },
-    ]
-    packages.extend(
-        {
-            "id": package_id,
-            "name": "skrifa",
-            "version": version,
-            "source": REGISTRY,
-            "dependencies": [],
-        }
-        for package_id, version in versions.items()
-    )
-    runtime_deps: list[CargoMetadataEdge] = [
-        edge("resvg", resvg_id),
-        edge("skrifa", direct_id),
-    ]
-    nodes: list[CargoResolveNode] = [
-        {"id": RUNTIME_ID, "deps": runtime_deps},
-        {"id": resvg_id, "deps": [edge("usvg", usvg_id)]},
-        {"id": usvg_id, "deps": [edge("skrifa", TARGET_SKRIFA_ID)]},
-        {"id": OLD_SKRIFA_ID, "deps": []},
-        {"id": TARGET_SKRIFA_ID, "deps": []},
-    ]
-    if include_decoy:
-        helper_id = f"{REGISTRY}#metadata-helper@0.1.0"
-        decoy_id = f"{REGISTRY}#usvg@0.49.0"
-        packages.extend(
-            [
-                {
-                    "id": helper_id,
-                    "name": "metadata-helper",
-                    "version": "0.1.0",
-                    "source": REGISTRY,
-                    "dependencies": [],
-                },
-                {
-                    "id": decoy_id,
-                    "name": "usvg",
-                    "version": "0.49.0",
-                    "source": REGISTRY,
-                    "dependencies": [],
-                },
-            ]
-        )
-        runtime_deps.append(edge("metadata-helper", helper_id))
-        nodes.extend(
-            [
-                {"id": helper_id, "deps": [edge("usvg", decoy_id)]},
-                {"id": decoy_id, "deps": []},
-            ]
-        )
-    return {
-        "packages": packages,
-        "workspace_members": [RUNTIME_ID],
-        "resolve": {"nodes": nodes},
-    }
 
 
 class UpdateUsvgSkrifaPairTest(unittest.TestCase):
@@ -293,7 +134,6 @@ class UpdateUsvgSkrifaPairTest(unittest.TestCase):
         broad_upgrades = [line for line in commands if line.startswith("{{CARGO}} upgrade ")]
         self.assertEqual(len(broad_upgrades), 1)
         broad_upgrade = broad_upgrades[0]
-        html_pair = "python3 scripts/release/update_html5ever_pair.py --cargo \"{{CARGO}}\""
         lock_update = "{{CARGO}} update"
         harness_lock = "python3 scripts/release/update_html_performance_harness_lock.py --cargo \"{{CARGO}}\""
         bun_update = "bun update --latest '!@moonrepo/*'"
@@ -301,25 +141,20 @@ class UpdateUsvgSkrifaPairTest(unittest.TestCase):
 
         for command in (
             broad_upgrade,
-            html_pair,
             lock_update,
             harness_lock,
             bun_update,
             biome_migrate,
         ):
             self.assertEqual(commands.count(command), 1, f"expected one {command!r}")
-        self.assertNotIn(
-            "python3 scripts/release/update_usvg_skrifa_pair.py --cargo \"{{CARGO}}\"",
-            commands,
-        )
+        for owner_script in ("update_html5ever_pair.py", "update_usvg_skrifa_pair.py"):
+            self.assertNotIn(owner_script, recipe)
         broad_index = commands.index(broad_upgrade)
-        html_index = commands.index(html_pair)
         lock_index = commands.index(lock_update)
         harness_index = commands.index(harness_lock)
         bun_update_index = commands.index(bun_update)
         biome_index = commands.index(biome_migrate)
-        self.assertLess(broad_index, html_index)
-        self.assertLess(html_index, lock_index)
+        self.assertLess(broad_index, lock_index)
         self.assertLess(lock_index, harness_index)
         self.assertLess(harness_index, bun_update_index)
         self.assertLess(bun_update_index, biome_index)

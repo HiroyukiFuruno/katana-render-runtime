@@ -14,11 +14,9 @@ from module_asset_provenance import owner_directory
 from module_mathjax_sources import MATHJAX, mathjax_sources
 from module_mermaid_sources import MERMAID, mermaid_sources
 from module_package_contract import BUNDLES, verify_owner, verify_runtime
-from module_svg_provenance import ENGINE
 
 ROOT = Path(__file__).resolve().parents[2]
 HTML = "katana-render-html"
-SOURCE_ROOTS = {"html-root": HTML, "svg-root": ENGINE}
 GROUPS = {
     "html": [HTML],
     "bundles": list(BUNDLES),
@@ -69,7 +67,7 @@ def write_directory(directory: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", "html-sources", "mermaid-sources", "mathjax-sources", *SOURCE_ROOTS])
+    parser.add_argument("group", choices=[*GROUPS, "assets", "all", "asset-sources", "html-sources", "mermaid-sources", "mathjax-sources", "html-root"])
     group = parser.parse_args().group
     metadata = cargo_metadata(ROOT)
     if group in {"mermaid-sources", "mathjax-sources"}:
@@ -90,9 +88,6 @@ def main() -> None:
             print(json.dumps({"version": proof["version"], "checksum": proof["checksum"], "sources": sources}))
         else:
             write_directory(directory)
-        return
-    if group in SOURCE_ROOTS:
-        write_directory(owner_directory(ROOT, metadata, SOURCE_ROOTS[group]))
         return
     runtime = package_files("katana-render-runtime")
     verify_runtime(runtime)

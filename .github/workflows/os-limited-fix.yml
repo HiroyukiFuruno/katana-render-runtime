@@ -81,7 +81,7 @@ jobs:
           java-version: "25"
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
           components: clippy, rustfmt, llvm-tools-preview
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -100,6 +100,10 @@ jobs:
       - name: Install Linux runtime prerequisites
         if: inputs.target_os == 'linux'
         run: bash scripts/release/install-linux-runtime-prerequisites.sh
+
+      - name: Install verified Linux rendering fonts
+        if: inputs.target_os == 'linux'
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
       - name: Install macOS Graphviz
         if: inputs.target_os == 'macos'
         run: brew install graphviz

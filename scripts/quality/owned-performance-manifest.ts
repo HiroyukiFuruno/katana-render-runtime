@@ -69,7 +69,7 @@ export function parsePerformanceManifest(context: ContractContext) {
           sha2: z.string(),
           nix: z
             .object({
-              version: z.literal("0.31.3"),
+              version: z.literal("0.32.0"),
               "default-features": z.literal(false),
               features: z.tuple([z.literal("resource")]),
             })

@@ -2,7 +2,7 @@ projects:
   krr: '.'
   receipts: 'scripts/quality/receipts'
 
-versionConstraint: '=2.6.8'
+versionConstraint: '=2.6.10'
 telemetry: false
 
 cache:

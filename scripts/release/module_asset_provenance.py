@@ -9,7 +9,7 @@ from freshness_metadata import _runtime_metadata
 from freshness_model import Package
 from module_svg_provenance import (
     REGISTRY, _list, _lock_entry, _normal_dependency, _object, _package,
-    _registry_dependency, _resolved_dependency, _source_history,
+    _resolved_dependency, _source_history, verify_registry_requirement,
 )
 
 OWNED = {
@@ -27,7 +27,7 @@ def owner_directory(root: Path, metadata: dict[str, object], name: str) -> Path:
     version = row.get("version")
     if not isinstance(version, str):
         raise ValueError(f"missing owner version: {name}")
-    _registry_dependency(_normal_dependency(runtime.get("dependencies"), name), "=" + version)
+    verify_registry_requirement(_normal_dependency(runtime.get("dependencies"), name), version)
     edge = _resolved_dependency(node, name, version)
     owner = _package(_list(metadata.get("packages"), "packages"), name, version)
     if owner.get("source") != REGISTRY or owner.get("id") != edge.get("pkg"):

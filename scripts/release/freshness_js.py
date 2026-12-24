@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import validation_revision
+
 from freshness_policy import (
     RUNTIME_CATALOG,
     RUNTIME_CATALOG_CLI,
@@ -41,19 +43,14 @@ def js_packages(root: Path) -> list[Package]:
         resolved_name, separator, resolved_version = entry[0].rpartition("@")
         if not separator or not resolved_name or not resolved_version:
             raise ValueError(f"invalid bun.lock package entry: {name}")
-        if name == "katana-render-validation":
-            revision = "aa849302d0bb5735e494a2183d073bb0a64fad4b"
-            owner = "github:HiroyukiFuruno/katana-render-validation#"
-            manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
-            if (manifest["devDependencies"].get(name) != owner + revision
-                    or entry[0] != f"{name}@{owner}{revision[:7]}"):
-                raise ValueError("shared validation revision does not match its lock")
+        if name == validation_revision.NAME:
+            validation_revision.verify(root, lock, entry[0])
             continue
         packages.append(Package("JavaScript", resolved_name, resolved_version))
     return packages
 
 
-def js_lock_is_latest_compatible(root: Path) -> bool:
+def js_lock_is_latest_compatible(root: Path, *, resolved: list[Package] | None = None) -> bool:
     """Use Bun's resolver for direct and transitive JavaScript freshness."""
     package = root / "package.json"
     lock = root / "bun.lock"
@@ -61,7 +58,7 @@ def js_lock_is_latest_compatible(root: Path) -> bool:
     if _is_verified_frozen_js_resolution(root, current):
         print("Verified JavaScript dependencies retained for the frozen v0.4.24 candidate.")
         return True
-    verify_moon_version_pins(root, current[0])
+    verify_moon_version_pins(root, current[0], resolved)
     if _is_verified_v0426_bun_freeze(root, current):
         print("Verified JavaScript dependencies retained for the frozen v0.4.26 candidate.")
         return True
@@ -83,8 +80,9 @@ def js_lock_is_latest_compatible(root: Path) -> bool:
         return current == proposed
 
 
-def verify_moon_version_pins(root: Path, manifest: bytes) -> None:
-    moon_packages = [package for package in js_packages(root) if package.name.startswith("@moonrepo/")]
+def verify_moon_version_pins(root: Path, manifest: bytes, resolved: list[Package] | None = None) -> None:
+    packages = js_packages(root) if resolved is None else resolved
+    moon_packages = [package for package in packages if package.name.startswith("@moonrepo/")]
     if not moon_packages:
         return
     version = json.loads(manifest).get("devDependencies", {}).get("@moonrepo/cli")

@@ -8,10 +8,7 @@ class CoreCases(CasesMixin):
     def test_clean_resolved_dependencies_and_runtime_assets_pass(self) -> None:
         result, stdout, stderr = self.run_check(self.clean_responses())
         self.assertEqual(result, 0, stderr)
-        self.assertIn(
-            "utf8_iter 1.0.4 is retained to preserve the immutable HTML performance parent closure",
-            stdout,
-        )
+        self.assertIn("verification of both Cargo locks", stdout)
 
     def test_ast_lint_hold_requires_exact_workspace_owner_and_candidate(self) -> None:
         manifest = self.root / "crates/kdr-linter/Cargo.toml"

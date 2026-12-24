@@ -9,6 +9,27 @@ import { actualRecipeBody } from "./validation-recipe-source";
 import { parserFixture } from "./validation-template-copy";
 
 export function validationMoonCache(): void {
+  test.each(["missing", "duplicate", "moved"] as const)(
+    "dependency recipe tests must run once after the update command tests: %s",
+    (variant) => {
+      const root = parserFixture();
+      const leaf = "runtime-asset-script-other-run";
+      const original = actualRecipeBody(leaf);
+      const token = " ./scripts/runtime-assets/depends-update-recipes_test.ts";
+      const anchor = " ./scripts/runtime-assets/depends-update-all_test.ts";
+      expect(original).toContain(anchor + token);
+      const missing = original.replace(token, "");
+      const changes = {
+        missing,
+        duplicate: original.replace(token, token + token),
+        moved: missing.replace(anchor, token + anchor),
+      };
+      recipes(root, { [leaf]: changes[variant] });
+      track(root);
+      expect(inspectParserBodyOnloadRoute(root).binding.localTestRegistered).toBe(false);
+    },
+  );
+
   test.each(["valid", "duplicate", "partial", "changed", "missing-pairs"] as const)(
     "Draw.io capture registration accepts only the reviewed command block: %s",
     (variant) => {

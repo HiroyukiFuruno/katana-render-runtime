@@ -22,44 +22,62 @@ class ReleaseWorkflowCoreTest(ReleaseWorkflowContractBase):
         self.assertNotIn("release-verify", self.release)
         self.assertNotIn("html-performance-evidence-acquire", self.release)
 
+    def assert_apt_packages(self, source: str, expected: set[str]) -> None:
+        installs = re.findall(r"^\s*sudo apt-get install -y ([^\n]+)$", source, re.MULTILINE)
+        self.assertEqual(len(installs), 1)
+        self.assertEqual(set(shlex.split(installs[0])), expected)
+
     def test_linux_native_and_publication_jobs_install_font_link_dependencies(self) -> None:
         root = Path(__file__).parents[2]
-        setup_script = (root / "scripts/release/install-linux-runtime-prerequisites.sh").read_text(
-            encoding="utf-8"
-        )
-        install = re.search(
-            r"^sudo apt-get install -y ([^\n]+)$", setup_script, re.MULTILINE
-        )
-        self.assertIsNotNone(install)
-        runtime_packages = {
-            "fonts-ipafont-gothic",
-            "fonts-noto-cjk",
-            "graphviz",
-            "libfontconfig-dev",
-            "libfreetype-dev",
-        }
-        assert install is not None
-        self.assertEqual(set(shlex.split(install.group(1))), runtime_packages)
-
-        workflows = (
-            ("ci", self.ci, 2),
-            ("preflight", self.preflight, 1),
-            ("release", self.release, 1),
-        )
-        invocation = "bash scripts/release/install-linux-runtime-prerequisites.sh"
-        for name, workflow, invocations in workflows:
-            with self.subTest(workflow=name):
-                self.assertEqual(workflow.count(invocation), invocations)
-
-        retry_commands = re.findall(
-            r"^\s*sudo apt-get install -y ([^\n]+)$", self.retry, re.MULTILINE
-        )
-        self.assertEqual(len(retry_commands), 1)
-        self.assertEqual(
-            set(shlex.split(retry_commands[0])),
-            {"libfontconfig-dev", "libfreetype-dev"},
-        )
+        script = "scripts/release/install-linux-runtime-prerequisites.sh"
+        invocation = f"bash {script}"
+        libraries = {"libfontconfig-dev", "libfreetype-dev"}
+        runtime = libraries | {"graphviz", "fontconfig"}
+        self.assert_apt_packages((root / script).read_text(encoding="utf-8"), runtime)
+        self.assert_apt_packages(self.retry, libraries)
         self.assertNotIn(invocation, self.retry)
+        self.assertEqual(self.ci.count(invocation), 2)
+
+        github = root / ".github"
+        standard = "Install Linux runtime test prerequisites"
+        paths = (
+            ("actions/native-checks/action.yml", standard),
+            ("actions/preflight-tools/action.yml", standard),
+            ("workflows/release.yml", standard),
+            ("workflows/release-preflight.yml", standard),
+            ("workflows/os-limited-fix.yml", "Install Linux runtime prerequisites"),
+            ("workflows/published-install.yml", "Install Linux rendering prerequisites"),
+        )
+        revisions = set()
+        for name, step in paths:
+            with self.subTest(workflow=name):
+                workflow = (github / name).read_text(encoding="utf-8")
+                install = self.workflow_step(workflow, step)
+                if name == "workflows/published-install.yml":
+                    self.assertNotIn(invocation, workflow)
+                    self.assert_apt_packages(install, runtime)
+                else:
+                    self.assertEqual(workflow.count(invocation), 1)
+                    self.assertIn(f"run: {invocation}", install)
+                revisions.add(self.font_action_revision(workflow, install))
+        self.assertEqual(len(revisions), 1)
+
+    def font_action_revision(self, workflow: str, install: str) -> str:
+        name = "Install verified Linux rendering fonts"
+        self.assertEqual(workflow.count(name), 1)
+        fonts = self.workflow_step(workflow, name)
+        self.assertTrue(workflow.split(install, 1)[1].lstrip("\n").startswith(fonts))
+        condition = re.compile(r"^        if: (.+)$", re.MULTILINE)
+        self.assertEqual(condition.findall(install), condition.findall(fonts))
+        self.assertNotIn("with:", fonts)
+        self.assertNotIn("continue-on-error:", fonts)
+        ref = re.search(
+            r"^        uses: HiroyukiFuruno/katana-render-validation/\.github/actions/"
+            r"linux-fonts@([0-9a-f]{40})$", fonts, re.MULTILINE,
+        )
+        self.assertIsNotNone(ref)
+        assert ref is not None
+        return ref.group(1)
 
     def test_format_recipes_cover_the_workspace_and_harness_after_svg_transfer(self) -> None:
         harness = "scripts/html/performance-harness/Cargo.toml"

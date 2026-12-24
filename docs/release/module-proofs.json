@@ -112,25 +112,25 @@
       "owner_workflow": ".github/workflows/js-runtime.yml"
     },
     "katana-svg-engine": {
-      "version": "0.4.39",
-      "checksum": "8508aa4c7e6adcfa4e99725fd05fde6f29d434354d6cdc2edf22ade2265ac89d",
-      "archive_sha256": "8508aa4c7e6adcfa4e99725fd05fde6f29d434354d6cdc2edf22ade2265ac89d",
-      "source_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+      "version": "0.4.51",
+      "checksum": "b9774b19fed92617ac35cbf03e567127fe8315f445b27ff3f2fc1c723190296a",
+      "archive_sha256": "b9774b19fed92617ac35cbf03e567127fe8315f445b27ff3f2fc1c723190296a",
+      "source_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
       "repository": "HiroyukiFuruno/katana-svg-engine",
       "ci": {
         "publication": {
           "repository": "HiroyukiFuruno/katana-svg-engine",
           "workflow": ".github/workflows/publish-crates.yml",
-          "run_id": 49666959255,
-          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "run_id": 51604806797,
+          "head_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
           "event": "workflow_dispatch",
           "conclusion": "success"
         },
         "owner_push": {
           "repository": "HiroyukiFuruno/katana-svg-engine",
           "workflow": ".github/workflows/svg-engine.yml",
-          "run_id": 49663629105,
-          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "run_id": 51602580345,
+          "head_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
           "event": "push",
           "conclusion": "success"
         },
@@ -138,8 +138,8 @@
           ".github/workflows/svg-coverage.yml": {
             "repository": "HiroyukiFuruno/katana-svg-engine",
             "workflow": ".github/workflows/svg-coverage.yml",
-            "run_id": 49663629123,
-            "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+            "run_id": 51602580405,
+            "head_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
             "event": "push",
             "conclusion": "success"
           }
@@ -148,25 +148,25 @@
       "owner_workflow": ".github/workflows/svg-engine.yml"
     },
     "katana-diagram-bridge": {
-      "version": "0.1.13",
-      "checksum": "d55a64ae0da278df0e0f4798aece8f335863780fa2e8738594e1a8d5cb44ee87",
-      "archive_sha256": "d55a64ae0da278df0e0f4798aece8f335863780fa2e8738594e1a8d5cb44ee87",
-      "source_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+      "version": "0.1.25",
+      "checksum": "d903074aba662da18e959b9d16f2cedb66ea5355ed6a9621b25673fdb717b702",
+      "archive_sha256": "d903074aba662da18e959b9d16f2cedb66ea5355ed6a9621b25673fdb717b702",
+      "source_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
       "repository": "HiroyukiFuruno/katana-svg-engine",
       "ci": {
         "publication": {
           "repository": "HiroyukiFuruno/katana-svg-engine",
           "workflow": ".github/workflows/publish-crates.yml",
-          "run_id": 49666959255,
-          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "run_id": 51604806797,
+          "head_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
           "event": "workflow_dispatch",
           "conclusion": "success"
         },
         "owner_push": {
           "repository": "HiroyukiFuruno/katana-svg-engine",
           "workflow": ".github/workflows/svg-engine.yml",
-          "run_id": 49663629105,
-          "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+          "run_id": 51602580345,
+          "head_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
           "event": "push",
           "conclusion": "success"
         },
@@ -174,8 +174,8 @@
           ".github/workflows/svg-coverage.yml": {
             "repository": "HiroyukiFuruno/katana-svg-engine",
             "workflow": ".github/workflows/svg-coverage.yml",
-            "run_id": 49663629123,
-            "head_sha": "556eacc89d9e17262ee85458b5cd2f4a8f568f52",
+            "run_id": 51602580405,
+            "head_sha": "e1179402dff8f381d93a69f96246722ae019cd26",
             "event": "push",
             "conclusion": "success"
           }
@@ -220,25 +220,25 @@
       "owner_workflow": ".github/workflows/drawio.yml"
     },
     "katana-render-drawio": {
-      "version": "0.4.26",
-      "checksum": "e130418ff6123ca9690a4357c8e834b1c41b003ce1fa5f441eebf8d00821b49a",
-      "archive_sha256": "e130418ff6123ca9690a4357c8e834b1c41b003ce1fa5f441eebf8d00821b49a",
-      "source_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+      "version": "0.4.27",
+      "checksum": "59826ff1956ab339a754b5ee6638d2da1b95a5de743c95fdfeab412c5718c1c9",
+      "archive_sha256": "59826ff1956ab339a754b5ee6638d2da1b95a5de743c95fdfeab412c5718c1c9",
+      "source_sha": "2d070ee462f3c7d35a73db88d88c17a149ba5509",
       "repository": "HiroyukiFuruno/katana-render-drawio",
       "ci": {
         "publication": {
           "repository": "HiroyukiFuruno/katana-render-drawio",
           "workflow": ".github/workflows/publish-crates.yml",
-          "run_id": 50499616795,
-          "head_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+          "run_id": 51618242725,
+          "head_sha": "2d070ee462f3c7d35a73db88d88c17a149ba5509",
           "event": "workflow_dispatch",
           "conclusion": "success"
         },
         "owner_push": {
           "repository": "HiroyukiFuruno/katana-render-drawio",
           "workflow": ".github/workflows/drawio.yml",
-          "run_id": 50493506452,
-          "head_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+          "run_id": 51616322141,
+          "head_sha": "2d070ee462f3c7d35a73db88d88c17a149ba5509",
           "event": "push",
           "conclusion": "success"
         },
@@ -246,8 +246,8 @@
           ".github/workflows/drawio-coverage.yml": {
             "repository": "HiroyukiFuruno/katana-render-drawio",
             "workflow": ".github/workflows/drawio-coverage.yml",
-            "run_id": 50493506557,
-            "head_sha": "1bb94032ad55498442f6b555a815572fb7084bd0",
+            "run_id": 51616322153,
+            "head_sha": "2d070ee462f3c7d35a73db88d88c17a149ba5509",
             "event": "push",
             "conclusion": "success"
           }
@@ -324,25 +324,25 @@
       "owner_workflow": ".github/workflows/mermaid-native.yml"
     },
     "katana-render-html": {
-      "version": "0.4.26",
-      "checksum": "14fbe73eb1e9a3a3653610685b026cb96ce8791aa127b0b4a4943557f360404c",
-      "archive_sha256": "14fbe73eb1e9a3a3653610685b026cb96ce8791aa127b0b4a4943557f360404c",
-      "source_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+      "version": "0.4.27",
+      "checksum": "89a007be26faa851c1897f3916c2ebf034e841d94467d31c60b9414770540946",
+      "archive_sha256": "89a007be26faa851c1897f3916c2ebf034e841d94467d31c60b9414770540946",
+      "source_sha": "fca0848707ec241c91c7e7ad4a1d4afea9093aa6",
       "repository": "HiroyukiFuruno/katana-render-html",
       "ci": {
         "publication": {
           "repository": "HiroyukiFuruno/katana-render-html",
           "workflow": ".github/workflows/publish-crates.yml",
-          "run_id": 49871512396,
-          "head_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+          "run_id": 51566782491,
+          "head_sha": "fca0848707ec241c91c7e7ad4a1d4afea9093aa6",
           "event": "workflow_dispatch",
           "conclusion": "success"
         },
         "owner_push": {
           "repository": "HiroyukiFuruno/katana-render-html",
           "workflow": ".github/workflows/html-native.yml",
-          "run_id": 49861265872,
-          "head_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+          "run_id": 51562480380,
+          "head_sha": "fca0848707ec241c91c7e7ad4a1d4afea9093aa6",
           "event": "push",
           "conclusion": "success"
         },
@@ -350,8 +350,8 @@
           ".github/workflows/html-coverage.yml": {
             "repository": "HiroyukiFuruno/katana-render-html",
             "workflow": ".github/workflows/html-coverage.yml",
-            "run_id": 49861265900,
-            "head_sha": "cf49b88a043086f2745f4b8430c863eb4a6940da",
+            "run_id": 51562480179,
+            "head_sha": "fca0848707ec241c91c7e7ad4a1d4afea9093aa6",
             "event": "push",
             "conclusion": "success"
           }

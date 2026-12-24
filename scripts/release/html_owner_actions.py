@@ -5,7 +5,7 @@ from module_proof import object_value
 
 # 名前だけが同じ空のアクションを受理しないよう、内部の検査内容をツリーに結びつける。
 REVIEWED_FILES = {
-    ".github/workflows/html-native.yml": "35559995ec70abb2b7616790b13d5b64d1e28e75",
+    ".github/workflows/html-native.yml": "1566c17f2fd478a82342569d1dc8b77423e949e6",
     ".github/actions/html-visual/action.yml": "ad2cbc631338aec9b2c5be968dfbf346203ee22f",
     ".github/actions/html-performance-setup/action.yml": "27cfb94d52ed0285704d869158e2e30a2bc9fdd7",
     ".github/actions/html-performance-capture/action.yml": "35e4c85aa7f1e08776469b308bf0a3d0539e5d82",
