@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from integrated_harness import has_html_owner, verify_integrated_locks
+
 from freshness_policy import (
     KRR_SKRIFA_MANIFEST,
 )
@@ -92,6 +94,8 @@ def _verified_ast_lint_hold(root: Path, metadata: dict[str, object]) -> bool:
 
 
 def _verified_harness_nix_retention(root: Path) -> bool:
+    if has_html_owner(root):
+        return False
     lock = root / "scripts/html/performance-harness/Cargo.lock"
     if lock.is_symlink() or not lock.is_file():
         raise ValueError("HTML performance harness Cargo.lock is unavailable")
@@ -109,5 +113,8 @@ def verify_current_utf8_iter_retention(root: Path) -> None:
         raise ValueError("root or HTML harness Cargo.lock is unavailable")
     parent_lock = load_pinned_parent_lock(root)
     root_lock, harness_lock = paths[0].read_bytes(), paths[1].read_bytes()
+    if has_html_owner(root):
+        verify_integrated_locks(parent_lock, root_lock, harness_lock)
+        return
     verify_retained_packages(parent_lock, (root_lock, harness_lock), retention_plan(parent_lock))
     verify_utf8_iter_retention(root_lock, harness_lock, parent_lock)

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { terminalRequest, withTerminalFixture } from "./contract-terminal-fixture";
 import { terminalAction } from "./contract-terminal-types";
+import { REVIEWED_MOON_VERSION } from "./graph-moon-roots";
 import {
   moonRunContract,
   runtimeBundleCacheActionAuthorized,
@@ -29,15 +30,21 @@ export function contractMoonCli(): void {
     });
   });
 
+  const manifestCli = `"@moonrepo/cli": "${REVIEWED_MOON_VERSION}"`;
   test.each([
-    ["workspace version", ".moon/workspace.yml", "=2.6.8", "=2.6.4"],
-    ["manifest version", "package.json", '"@moonrepo/cli": "2.6.8"', '"@moonrepo/cli": "2.6.4"'],
-    ["lock workspace version", "bun.lock", '"@moonrepo/cli": "2.6.8"', '"@moonrepo/cli": "2.6.4"'],
-    ["lock executable version", "bun.lock", "@moonrepo/cli@2.6.8", "@moonrepo/cli@2.6.4"],
+    ["workspace version", ".moon/workspace.yml", `=${REVIEWED_MOON_VERSION}`, "=2.6.4"],
+    ["manifest version", "package.json", manifestCli, '"@moonrepo/cli": "2.6.4"'],
+    ["lock workspace version", "bun.lock", manifestCli, '"@moonrepo/cli": "2.6.4"'],
+    [
+      "lock executable version",
+      "bun.lock",
+      `@moonrepo/cli@${REVIEWED_MOON_VERSION}`,
+      "@moonrepo/cli@2.6.4",
+    ],
     [
       "lock platform version",
       "bun.lock",
-      "@moonrepo/core-macos-arm64@2.6.8",
+      `@moonrepo/core-macos-arm64@${REVIEWED_MOON_VERSION}`,
       "@moonrepo/core-macos-arm64@2.6.4",
     ],
   ] as const)("Moon run contract rejects mismatched %s", (_label, name, original, replacement) => {

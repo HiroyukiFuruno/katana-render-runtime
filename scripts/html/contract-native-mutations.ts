@@ -2,6 +2,20 @@ import { expect, test } from "bun:test";
 import { nativeConsumerMutations, nativeHtmlSourceFixture } from "./contract-native-fixtures";
 
 export function contractNativeMutations(): void {
+  test.each(["=", "*", "0.0.0"])("native Cargo rejects an invalid HTML requirement %s", (value) => {
+    const actual = nativeHtmlSourceFixture("scripts/html/dynamic-fidelity.ts");
+    const file = "crates/katana-render-runtime/Cargo.toml";
+    const original = actual.files.get(file) ?? "";
+    const changed = original.replace(
+      /^(katana-render-html = ")(\d+\.\d+\.\d+)"/m,
+      (_match, key: string, version: string) => `${key}${value === "=" ? `=${version}` : value}"`,
+    );
+    expect(changed).not.toBe(original);
+    actual.files.set(file, changed);
+    expect(actual.inspect()).toContain("!unresolved-executable");
+    expect(actual.records).toEqual([]);
+  });
+
   test.each(nativeConsumerMutations)("native consumer rejects %j", (mutation) => {
     const actual = nativeHtmlSourceFixture("scripts/html/dynamic-fidelity.ts");
     if (mutation.needle) expect(actual.source).toContain(mutation.needle);

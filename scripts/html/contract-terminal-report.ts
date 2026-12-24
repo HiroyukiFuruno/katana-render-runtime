@@ -10,10 +10,7 @@ export function contractTerminalReport(): void {
     (_name, owner, mutate) => {
       const snapshot = localCoverageMoonFixture();
       expect(checkHarnessContract(snapshot)).toEqual([]);
-      const name =
-        owner === "bridge"
-          ? snapshot.policy.localBridge.source
-          : "scripts/html/harness-contract-cli.ts";
+      const name = owner === "bridge" ? snapshot.policy.localBridge.source : owner;
       const original = snapshot.read(name);
       if (!original) throw new Error("canonical Moon producer source is missing");
       const changed = mutate(original);

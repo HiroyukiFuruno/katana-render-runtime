@@ -15,17 +15,18 @@ CIの動作保証対象はLinux x64、Windows x64、macOS Apple Siliconとする
 
 ローカル検査を実施する場合だけ、以下でCIと同じmacOS検査範囲を実行し、成功後に既存GitHub認証でPRへ添付する。未実施ならこの操作は不要で、Ready後のApple Silicon CIが検査する。
 
-証跡collectorは `/opt/homebrew/bin/bun` を検証し、Bun `1.4.3` を要求する。Homebrew管理のBunがない場合は [BunのHomebrew手順](https://bun.sh/docs/installation)に沿って準備し、選択済みHomebrewとBunのversionを確認する。
+検査には `/opt/homebrew/bin/bun` を使う。Homebrew管理のBunがない場合は [BunのHomebrew手順](https://bun.sh/docs/installation)に沿って準備する。次のコマンドで端末の版と[検査で要求する版](../scripts/release/macos_policy.py)を確認する。
 
 ```bash
 rtk proxy /opt/homebrew/bin/brew install oven-sh/bun/bun
 rtk proxy /opt/homebrew/bin/bun --version
+rtk proxy grep '^BUN_VERSION =' scripts/release/macos_policy.py
 ```
 
-version出力は `1.4.3` が必要。公式installerが配置する `~/.bun/bin/bun` はcollectorの信頼済みHomebrew root外にあるため、証跡には使えない。Bunのversionを合わせられない場合は証跡を省略し、Apple Silicon CIで検査する。
+証跡の収集時に、実行ファイルのSHA-256を同じ版の公式Apple Silicon向け配布物と照合する。`~/.bun/bin/bun` は検証対象のHomebrew配下にないため使えない。照合できない場合は、GitHubのApple Siliconランナーで検査する。
 
 ```bash
-rtk proxy python3 scripts/release/local_macos_evidence.py --repo HiroyukiFuruno/katana-render-runtime --pr 105 --publish
+rtk proxy python3 scripts/release/local_macos_evidence.py --repo HiroyukiFuruno/katana-render-runtime --pr 173 --publish
 ```
 
 PR番号は対象PRに合わせる。`--publish`を省けば検査とローカル保存だけを行う。証跡は保守者本人の検査結果申告であり、暗号学的な実行認証ではない。ログはリポジトリ内の`tmp/local-macos-evidence`へ保存する。CIは投稿者、PR/base/HEAD、base包含、ワークフローと検査範囲、Apple Silicon、全検査成功、24時間以内、取得前後の一致を確認する。不一致・不足・取得失敗では実検査へ戻る。UbuntuのcoverageやWindows検査はこの証跡で省略しない。

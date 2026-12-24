@@ -1,6 +1,6 @@
 # KRRの分離crateと依存方向
 
-Issue #149の分離後構成を、KRR `release/v0.4.27` の `Cargo.toml` と `Cargo.lock` から記録する。矢印は利用側から依存先へ向ける。分離crateの公開版・archive checksum・`.cargo_vcs_info.json` の公開元SHA・所有repo CIは [`docs/release/module-proofs.json`](release/module-proofs.json) に固定し、この文書ではCargo上の実依存と責務を説明する。
+Issue #149の分離後構成を、KRR統合候補の `Cargo.toml` と `Cargo.lock` から記録する。矢印は利用側から依存先へ向ける。分離crateの公開版・archive checksum・`.cargo_vcs_info.json` の公開元SHA・所有repo CIは [`docs/release/module-proofs.json`](release/module-proofs.json) に固定し、この文書ではCargo上の実依存と責務を説明する。
 
 ## 現行の製品依存
 
@@ -9,17 +9,17 @@ flowchart TB
     CLI["katana-render-runtime-cli 0.4.27"] --> KRR["katana-render-runtime 0.4.27<br/>KRR公開窓口"]
     KRR --> Contract["katana-render-contract 0.1.0"]
     KRR --> Support["katana-render-support 0.1.0"]
-    KRR --> SVG["katana-svg-engine 0.4.39"]
-    KRR --> HTML["katana-render-html 0.4.26"]
+    KRR --> SVG["katana-svg-engine 0.4.51"]
+    KRR --> HTML["katana-render-html 0.4.27"]
     KRR --> Mermaid["katana-render-mermaid 0.4.26"]
-    KRR --> Drawio["katana-render-drawio 0.4.26"]
+    KRR --> Drawio["katana-render-drawio 0.4.27"]
     KRR --> MathJax["katana-render-mathjax 0.4.28"]
     KRR --> PlantUML["katana-render-plantuml 0.4.27"]
     Drawio --> DrawioAssets["katana-render-drawio-assets 0.4.26"]
     Drawio --> Support
     Drawio --> Contract
     Drawio --> HTML
-    Drawio --> Bridge["katana-diagram-bridge 0.1.13"]
+    Drawio --> Bridge["katana-diagram-bridge 0.1.25"]
     Drawio --> JS["katana-js-runtime 0.1.2"]
     Drawio --> SVG
     HTML --> JS
@@ -68,7 +68,7 @@ flowchart TB
     OtherChecks["Draw.io・PlantUML・MathJaxの検証"] --> Shared
 ```
 
-Mermaidの[全図採点](https://github.com/HiroyukiFuruno/katana-render-mermaid/blob/176fbf9999d8c1c959f148cc164215583950bb1b/.github/workflows/mermaid-full-scoring.yml)では、採点用にHTMLの公開元を別ディレクトリに取得する。[HTMLの検証](https://github.com/HiroyukiFuruno/katana-render-html/blob/cf49b88a043086f2745f4b8430c863eb4a6940da/.github/workflows/html-native.yml)が読むKRRの入力は分離前の固定コミットにある。どちらの検証も開発中のKRRをリンクしない。共通検証パッケージは各リポジトリが採用したコミットを使う。
+Mermaidの[全図採点](https://github.com/HiroyukiFuruno/katana-render-mermaid/blob/176fbf9999d8c1c959f148cc164215583950bb1b/.github/workflows/mermaid-full-scoring.yml)では、採点用にHTMLの公開元を別ディレクトリに取得する。[HTMLの検証](https://github.com/HiroyukiFuruno/katana-render-html/blob/fca0848707ec241c91c7e7ad4a1d4afea9093aa6/.github/workflows/html-native.yml)が読むKRRの入力は分離前の固定コミットにある。どちらの検証も開発中のKRRをリンクしない。共通検証パッケージは各リポジトリが採用したコミットを使う。
 
 KRRでは[公開元の記録](release/html-owner-proof.json)から、同一のHTMLソースで画像比較・操作・性能の各ジョブと必要なステップが成功したかを照合する。製品グラフは `scripts/release/module_graph.py` が `Cargo.lock` と全機能を有効にしたCargoの解決結果の両方に照合し、通常・ビルド・開発用の区分を検査する。
 
@@ -95,6 +95,26 @@ Draw.ioがHTMLへ依存するのは、リッチラベルの静的HTML fragment�
 上表の分離crate部分は、`diagram-bridge → svg-engine → support → contract` を基礎に、rendererがその基礎を参照し、Draw.ioがHTMLを参照する一方向グラフである。KRR本体はrendererを参照する終端側のファサードで、CLIはKRRだけを参照する。Cargo.lockの分離crate依存をこの順でトポロジカルに並べられ、製品依存の循環はない。
 
 dev依存もKRRからruntime-assets/drawio-assetsへ向かうだけで、分離crateからKRRへ戻らない。従って、KRRの統合テスト用資産を理由に製品crateへ逆依存を追加してはならない。
+
+## テストの分担
+
+| 対象 | 分離先で検査する内容 | KRR に残す内容 |
+| --- | --- | --- |
+| SVG・Bridge | SVG の解析と前処理、書体、参照画像との比較、Bridge の単体テスト | 公開 API の型とエラー、PlantUML 実行前後での Mermaid の描画結果の一致 |
+| HTML | DOM、レイアウト、操作、画像採点、速度とメモリ | 公開型のスレッド間受け渡し、フレームの更新と終了、図を埋め込んだ表示 |
+| Draw.io | 公式図、ラベルの配置、画像資産、採点 | 旧 API のパス解決、図種の変換とエラー、配布資産の一致 |
+| Mermaid | 公式図、文字、採点、個別の診断 | CLI、実行パス、PlantUML と併用した描画 |
+| PlantUML | 公式図、テーマ、キャッシュの内部動作 | キャッシュ指定の受け渡しと複数形式の連続描画 |
+| MathJax | TeX の変換、表示設定、応答の解釈 | 共通の図種選択、実行パスと同梱資産の解決 |
+
+`just depends-update-all` は更新後に KRR の検査を行い、依存グラフと公開元の検証記録を照合する。
+各機能の公式画像生成や全件採点は、表の担当リポジトリで実行する。
+KRR の Rust テストは、パス解決などの単体テストを土台に、公開 API と配布資産の契約、複数形式の連続描画を検査する。
+HTML と図の結合検査では、Mermaid と Draw.io を埋め込んだ文書を各 1 件ずつ実際に表示する。
+KRR の検証ツール自体の回帰テストと、過去の検証を再現する手動コマンドは維持する。
+
+`just ast-lint` は移植済みのテストファイル名と内部計算用の開発依存を検査する。
+更新・検査・公開用の主要レシピ、Moon、ビルドと公開前のワークフローに分離先の採点コマンドが戻った場合も失敗する。
 
 ## 公開状態と証跡の区別
 

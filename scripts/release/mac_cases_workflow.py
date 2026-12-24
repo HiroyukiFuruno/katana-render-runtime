@@ -28,9 +28,21 @@ class WorkflowEvidenceTest(EvidenceCase):
         self.assertEqual(EVIDENCE.SCOPE_PARAMETERS[name], "1")
         self.assertTrue(EVIDENCE.workflow_scope_supported())
         self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
+                            "373352f4f8dcb8d97a7161139eb22ecaf1e743cc3db9faf687c274e4067d9694")
+        self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
                             "2a66ca31212293ce045597858b053160f4721c12cab35a7afc970c919275c729")
         self.assertNotEqual(EVIDENCE.SUPPORTED_WORKFLOW_SHA256,
                             "91de47a9d53c30419203891af107595e0a0551d86804e586002fd7023a88eac2")
+
+    def test_formatter_and_cargo_dispatcher_are_independently_required(self) -> None:
+        tools = json.loads(comment_body(valid_comment()).split("\n", 1)[1])["tools"]
+        EVIDENCE.validate_pinned_tools(tools)
+        for executable in ("cargo-fmt", "rustfmt", "rustup"):
+            with self.subTest(executable=executable):
+                binding = json.loads(tools["command_binding"])
+                del binding["executables"][executable]
+                with self.assertRaisesRegex(EVIDENCE.EvidenceError, "command path binding"):
+                    EVIDENCE.validate_pinned_tools({**tools, "command_binding": json.dumps(binding)})
 
     def test_nextest_binding_is_required_and_official(self) -> None:
         payload = json.loads(comment_body(valid_comment()).split("\n", 1)[1])
@@ -94,7 +106,7 @@ class WorkflowEvidenceTest(EvidenceCase):
             path.write_bytes(old)
             self.assertFalse(EVIDENCE.workflow_scope_supported(path))
 
-    def test_macos_chrome_lane_is_always_run_by_ci(self) -> None:
+    def test_macos_chrome_lane_requires_the_browser_result_for_reuse(self) -> None:
         workflow = expanded_ci()
         steps = {
             "Install Chrome for the macOS official producer browser test":
@@ -106,13 +118,14 @@ class WorkflowEvidenceTest(EvidenceCase):
             for name, command in steps.items():
                 matches = [step for step in parsed if step.get("name") == name]
                 self.assertEqual(len(matches), 1)
-                self.assertEqual(matches[0].get("if"), "matrix.platform == 'mac-arm64'")
+                self.assertEqual(matches[0].get("if"), "matrix.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')")
                 self.assertEqual(matches[0].get("run"), command)
-                self.assertEqual(EVIDENCE.MAC_WORKFLOW_STEP_COMMANDS[name], ())
+                commands = ("macos-browser",) if name.startswith("Run ") else ()
+                self.assertEqual(EVIDENCE.MAC_WORKFLOW_STEP_COMMANDS[name], commands)
 
         assert_chrome_lane(workflow)
         guarded = workflow.replace(
-            "if: matrix.platform == 'mac-arm64'\n        shell: bash\n        run: just macos-browser-contract-test",
+            "if: matrix.platform == 'mac-arm64' && (steps.mac_proof.outcome != 'success' || steps.mac_proof.outputs.reuse != 'true')\n        shell: bash\n        run: just macos-browser-contract-test",
             "if: matrix.platform == 'mac-arm64' && steps.mac_proof.outputs.reuse != 'true'\n"
             "        shell: bash\n        run: just macos-browser-contract-test",
             1,

@@ -2,18 +2,38 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from urllib import request
+import re
 import stat
 
 from macos_model import EvidenceError, RustComponentProof, sha256_bytes
+from macos_policy import RUST_HOST
 from macos_rust_archive import derive_rust_component_proof, download_rust_component
 from macos_rust_manifest import parse_stable_rust_components, read_release_manifest
+
+
+def rustup_digest() -> str:
+    # rustupはRustのコンポーネントに含まれず、独立して安定版が配布される。
+    url = f"https://static.rust-lang.org/rustup/dist/{RUST_HOST}/rustup-init.sha256"
+    try:
+        with request.urlopen(url, timeout=15) as response:
+            if response.geturl() != url:
+                raise EvidenceError("unexpected Rustup checksum redirect")
+            raw = response.read(257)
+    except OSError as exc:
+        raise EvidenceError("official Rustup checksum is unavailable") from exc
+    match = re.fullmatch(rb"([0-9a-f]{64}) [ *](?:\./)?rustup-init\n?", raw)
+    if not match:
+        raise EvidenceError("invalid official Rustup checksum")
+    return match[1].decode("ascii")
 
 
 def fetch_official_rust_component_proof() -> RustComponentProof:
     manifest, _ = read_release_manifest()
     components = parse_stable_rust_components(manifest)
     archives = {component.name: download_rust_component(component) for component in components}
-    return derive_rust_component_proof(components, archives)
+    proof = derive_rust_component_proof(components, archives)
+    return proof._replace(executables={**proof.executables, "rustup": rustup_digest()})
 
 
 def verify_installed_rust_components(rust_root: Path, proof: RustComponentProof) -> None:

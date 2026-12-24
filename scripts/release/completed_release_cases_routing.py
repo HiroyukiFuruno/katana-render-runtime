@@ -73,8 +73,8 @@ class ReleaseCompletionRoutingTest(ReleaseCompletionRoutingBase):
                 )
         recipe_body = justfile.split("\nhtml-performance-publication-check:\n", 1)[1].split("\n\n", 1)[0]
         self.assertIn("bash scripts/release/html-performance-publication-mode.sh", recipe_body)
-        self.assertIn('if [[ "$mode" == deferred-to-issue-106 ]]', recipe_body)
-        self.assertIn("else just html-performance-nonregression-check; fi", recipe_body)
+        self.assertIn('"$mode" == deferred-to-issue-106', recipe_body)
+        self.assertIn("just html-performance-nonregression-check", recipe_body)
 
     def test_v026_performance_deferral_rejects_changed_render_inputs_and_other_versions(self) -> None:
         source = (self.root / "scripts/release/html-performance-publication-mode.sh").read_text()
@@ -105,3 +105,21 @@ class ReleaseCompletionRoutingTest(ReleaseCompletionRoutingBase):
             git("add", "Cargo.toml")
             git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "change")
             self.assertEqual(mode("v0.4.26"), "required")
+
+    def test_html_publication_source_has_a_strict_shared_version_boundary(self) -> None:
+        script = self.root / "scripts/release/html-publication-source.sh"
+        cases = {
+            "legacy-performance": ("0.3.99", "v0.4.0", "v0.4.19", "v0.4.24", "0.4.25", "v0.4.26"),
+            "html-package-owner": ("v0.4.27", "0.4.28", "v0.4.100", "0.5.0", "v1.0.0"),
+        }
+        for expected, versions in cases.items():
+            for version in versions:
+                with self.subTest(version=version):
+                    result = subprocess.run(["bash", str(script), version], check=True,
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.stdout.strip(), expected)
+        for version in ("", "v0.4", "v0.4.030", "v0.4.27-beta", "v-1.4.0", "vv0.4.27"):
+            with self.subTest(version=version):
+                rejected = subprocess.run(["bash", str(script), version], capture_output=True, text=True)
+                self.assertEqual(rejected.returncode, 2)
+                self.assertEqual(rejected.stdout, "")

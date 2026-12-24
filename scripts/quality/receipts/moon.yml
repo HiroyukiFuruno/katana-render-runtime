@@ -1,0 +1,40 @@
+toolchains:
+  default: system
+
+# 集計後の検査だけを独立させ、生成側のタスクやキャッシュ入力に継承させない。
+tasks:
+  validate-root-receipt:
+    command:
+      - just
+      - --command
+      - python3
+      - scripts/release/native_coverage_result_cli.py
+      - --repo
+      - '.'
+      - local-validate
+      - --producer
+      - root
+    inputs: ['moon.yml']
+    options:
+      runFromWorkspaceRoot: true
+      cache: false
+      runInCI: always
+      shell: false
+
+  validate-performance-receipt:
+    command:
+      - just
+      - --command
+      - python3
+      - scripts/release/native_coverage_result_cli.py
+      - --repo
+      - '.'
+      - local-validate
+      - --producer
+      - performance
+    inputs: ['moon.yml']
+    options:
+      runFromWorkspaceRoot: true
+      cache: false
+      runInCI: always
+      shell: false

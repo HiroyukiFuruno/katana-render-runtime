@@ -36,7 +36,7 @@ function htmlProducer(read: Read, relative: string) {
   if (
     !html ||
     typeof html.version !== "string" ||
-    object(manifest?.dependencies)?.[owner] !== `=${html.version}` ||
+    object(manifest?.dependencies)?.[owner] !== html.version ||
     !read("scripts/release/html_diagnostic_sources.py")
   )
     return undefined;

@@ -14,16 +14,17 @@ from managed_validation_output import run_managed
 COMMAND = ["rtk", "proxy", "just", "--command", "cargo", "check", "--locked"]
 
 
-class ScratchCargoTest(ManagedOutputFixture):
+class ScratchCargoTest(unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.target = self.root / "tmp/validation-scratch/test"
+        self.fixture = ManagedOutputFixture(self)
+        self.target = self.fixture.root / "tmp/validation-scratch/test"
         self.clean = patch.dict(os.environ, {"PATH": os.environ["PATH"]}, clear=True)
         self.clean.start()
         self.addCleanup(self.clean.stop)
 
     def scratch_settings(self, command: list[str]) -> dict[str, str]:
-        return cargo.scratch_environment("scratch", self.root, self.target, command)
+        return cargo.scratch_environment("scratch", self.fixture.root, self.target, command)
 
     def test_explicit_output_is_never_overwritten(self) -> None:
         for key in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"):
@@ -70,8 +71,8 @@ class ScratchCargoTest(ManagedOutputFixture):
 
     @unittest.skipUnless(os.name == "posix", "POSIX lease and file descriptors")
     def test_lease_recovered_when_starting_child_fails(self) -> None:
-        status = run_managed("scratch", self.target, [str(self.root / "missing")],
-                             self.root, scratch_cargo=True)
+        status = run_managed("scratch", self.target, [str(self.fixture.root / "missing")],
+                             self.fixture.root, scratch_cargo=True)
         self.assertEqual(status, 127)
         self.assertEqual(list(self.target.parent.iterdir()), [])
 

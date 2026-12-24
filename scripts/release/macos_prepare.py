@@ -5,6 +5,7 @@ import shutil
 
 import macos_bun
 import macos_environment
+import macos_github
 import macos_host
 import macos_just
 import macos_nextest
@@ -23,7 +24,10 @@ def prepare_command_environment(
         bun_binding = macos_bun.download_trusted_bun(token)
         nextest_path = macos_nextest.download_trusted_nextest(isolated_inputs_dir)
         rust_proof = macos_rust_proof.fetch_official_rust_component_proof()
-        host_tool_proof = macos_host.fetch_official_host_tool_proof(macos_host.macos_product_version())
+        host_tool_proof = macos_host.fetch_official_host_tool_proof(
+            macos_host.macos_product_version(), java_dir=isolated_inputs_dir / "temurin",
+            github_get=lambda path: macos_github.api_request(token, "GET", path),
+        )
         binding = macos_tool_binding.command_binding(
             bootstrap, just_binding, bun_binding.binary_sha256, rust_proof, host_tool_proof, nextest_path,
         )

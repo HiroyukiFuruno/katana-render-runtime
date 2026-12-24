@@ -23,6 +23,8 @@ def provide_rtk(test: unittest.TestCase) -> Path:
     executable.write_text("RTK identity fixture; execution is handled by the unit observer\n")
     executable.chmod(0o700)
     test.enterContext(patch.dict(os.environ, {"PATH": str(directory) + os.pathsep + os.environ["PATH"]}))
+    # 呼び出し元の lint 用 target は、独立したビルド環境の入力に含めない。
+    os.environ.pop("CARGO_TARGET_DIR", None)
     return executable
 
 

@@ -11,6 +11,22 @@ import sys
 
 
 class TransportCases(CasesMixin):
+    def test_cargo_latest_prefers_stable_over_a_newer_backport(self) -> None:
+        for ecosystem in ("Rust", "Rust manifest dependency"):
+            package = freshness.Package(ecosystem, "nix", "0.31.3")
+            crate: dict[str, object] = {"newest_version": "0.31.4"}
+            with patch.object(freshness, "fetch") as fetch:
+                fetch.return_value = json.dumps({"crate": crate}).encode()
+                self.assertEqual(freshness.latest(package), "0.31.4")
+                crate["max_stable_version"] = "0.32.0"
+                fetch.return_value = json.dumps({"crate": crate}).encode()
+                self.assertEqual(freshness.latest(package), "0.32.0")
+                for value in (None, "bad", "0.32.0-rc.1"):
+                    crate["max_stable_version"] = value
+                    fetch.return_value = json.dumps({"crate": crate}).encode()
+                    with self.subTest(ecosystem=ecosystem, value=value), self.assertRaises(ValueError):
+                        freshness.latest(package)
+
     def test_fetch_authenticates_only_exact_github_api_origin(self) -> None:
         seen_headers: list[dict[str, str]] = []
 

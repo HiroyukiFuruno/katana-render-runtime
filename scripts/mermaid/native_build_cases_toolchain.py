@@ -16,6 +16,11 @@ from native_build_cases_fixture import AdmissionFixture
 
 
 class Toolchain(AdmissionFixture):
+    def test_explicit_alternate_target_is_still_rejected(self) -> None:
+        with patch.dict(os.environ, {"CARGO_TARGET_DIR": str(self.root / "elsewhere")}):
+            with self.assertRaisesRegex(RuntimeError, "alternate Cargo target is unsupported"):
+                bindings.base_environment([])
+
     def test_constructor_binds_rustup_toolchain_without_mutating_proxy_parent(self) -> None:
         attempt = self.root / "tmp" / ("c" * 64)
         attempt.mkdir(parents=True)

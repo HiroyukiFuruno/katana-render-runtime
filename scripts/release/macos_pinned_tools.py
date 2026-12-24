@@ -2,15 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from urllib import parse
 import json
 import local_macos_tool_provenance as TOOL_PROVENANCE
 import os
 import re
 
+import macos_analysis_tools
 import macos_policy
 from macos_commands import SCOPE_PARAMETERS
-from macos_host import is_supported_macos, java_is_21, macos_bottle_tag
+from macos_host import is_supported_macos, macos_bottle_tag
+from macos_temurin import JAVA_LTS, matches_java_lts, matches_release
 from macos_model import EvidenceError, is_sha256
 from macos_policy import (
     BUN_ASSET_NAME,
@@ -37,8 +38,8 @@ def validate_pinned_tools(versions: Any) -> None:
     if (not is_supported_macos(versions.get("macos")) or versions.get("architecture") != "arm64"
             or versions.get("rust_host") != SCOPE_PARAMETERS["CARGO_BUILD_TARGET"]):
         raise EvidenceError("local proof host does not match the Apple Silicon CI platform")
-    if not java_is_21(versions.get("java")):
-        raise EvidenceError("local proof requires Java 21, matching the macOS CI setup")
+    if not matches_java_lts(versions.get("java")):
+        raise EvidenceError(f"local proof requires Java {JAVA_LTS}, matching the macOS CI setup")
     if versions.get("java_vendor") != JAVA_VENDOR:
         raise EvidenceError("local proof requires Temurin (Eclipse Adoptium), matching the macOS CI setup")
     java_home = versions.get("java_home")
@@ -78,9 +79,11 @@ def validate_pinned_tools(versions: Any) -> None:
         command = json.loads(raw_binding) if isinstance(raw_binding, str) else None
     except json.JSONDecodeError:
         command = None
+    analysis = macos_analysis_tools.expected_analysis_tools(Path(just_path).parent.parent)
     required_executables = {
-        "just", "cargo", "cargo-nextest", "rustc", "cargo-clippy", "clippy-driver", "rustfmt", "bun",
-        "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
+        *analysis,
+        "just", "cargo-nextest", *macos_policy.RUST_EXECUTABLE_PATHS, "rustup", "bun", "bunx",
+        "node", "magick", "chrome", "dot", "bash", "python3", "java", "git", "source_git", "sw_vers", "uname",
     }
     if (not isinstance(command, dict) or set(command) != {
             "path", "path_policy", "executables", "rust_components", "host_tool_provenance",
@@ -136,19 +139,12 @@ def validate_pinned_tools(versions: Any) -> None:
             or host_tools["dot_path"] != (
                 "/opt/homebrew/Cellar/graphviz/" + graphviz_identity["version"] + "/bin/dot"
             )
-            or not isinstance(java_release, str)
-            or re.fullmatch(r"jdk-21\.\d+\.\d+(?:\.\d+)?\+\d+", java_release) is None
-            or java_identity.get("asset") != (
-                "OpenJDK21U-jdk_aarch64_mac_hotspot_" + java_release.removeprefix("jdk-").replace("+", "_") + ".tar.gz"
-            )
-            or java_identity.get("url") != (
-                "https://github.com/adoptium/temurin21-binaries/releases/download/"
-                + parse.quote(java_release, safe="") + "/" + str(java_identity.get("asset"))
-            )
+            or not matches_release(java_release, java_identity.get("asset"), java_identity.get("url"))
             or not is_sha256(java_identity.get("sha256"))):
         raise EvidenceError("official Graphviz or Temurin release identity is malformed")
     java_path = Path(command["executables"]["java"][0])
-    if (command["executables"]["dot"][0] != host_tools["dot_path"]
+    staged_dot = str(Path(just_path).parent.parent / "trusted-graphviz/dot")
+    if (command["executables"]["dot"][0] not in (host_tools["dot_path"], staged_dot)
             or not java_path.is_relative_to(Path(versions["java_home"]))):
         raise EvidenceError("selected Graphviz or Java path does not identify the authenticated installation")
     graphviz_output = versions.get("graphviz")
@@ -161,12 +157,25 @@ def validate_pinned_tools(versions: Any) -> None:
         if (not isinstance(entry, list) or len(entry) != 2 or not isinstance(entry[0], str)
                 or not Path(entry[0]).is_absolute() or not is_sha256(entry[1])):
             raise EvidenceError(f"shared command executable identity is invalid: {name}")
+    if command["executables"]["chrome"][0] != str(macos_policy.CHROME):
+        raise EvidenceError("browser test must use the Google Chrome installation")
+    for name, formula in (("node", "node"), ("magick", "imagemagick")):
+        binary = Path(command["executables"][name][0])
+        if (len(binary.parents) < 3 or binary.parent.name != "bin"
+                or binary.parents[2] != macos_policy.HOMEBREW_ROOT / "Cellar" / formula
+                or binary.name != name or ".." in binary.parts):
+            raise EvidenceError("browser test helper path does not match the selected Homebrew tool")
     if command["executables"]["just"][0] != just_path:
         raise EvidenceError("shared command binding does not identify the authenticated just executable")
     if command["executables"]["cargo-nextest"][1] != macos_policy.NEXTEST_BINARY_SHA256:
         raise EvidenceError("shared command binding does not identify the official nextest binary")
+    for name, identity in analysis.items():
+        if tuple(command["executables"][name]) != identity:
+            raise EvidenceError(f"analysis tool path or digest does not match the release: {name}")
     if command["executables"]["bun"][1] != versions["bun_binary_sha256"]:
         raise EvidenceError("shared command binding does not identify the authenticated Bun binary")
+    if command["executables"]["bunx"] != command["executables"]["bun"]:
+        raise EvidenceError("bunx must identify the same authenticated executable as bun")
     expected_commands = Path(just_path).parent.parent / "trusted-commands"
     expected_path = os.pathsep.join((str(expected_commands), *SYSTEM_COMMAND_PATH))
     if command["path"] != expected_path:

@@ -1,4 +1,5 @@
 import { fixture, replaceSources } from "./contract-base-fixtures";
+import { REVIEWED_MOON_VERSION } from "./graph-moon-roots";
 import type { HarnessSnapshot } from "./harness-contract";
 
 export type TestMoonTask = {
@@ -46,8 +47,7 @@ export function moonFixture(): HarnessSnapshot {
   snapshot.policy.rust = { lintRecipe: "lint", workspace: "Cargo.toml" };
   snapshot.policy.codeRoots.push("crates/");
   replaceSources(snapshot, {
-    ".moon/workspace.yml":
-      "projects:\n  krr: '.'\nversionConstraint: '=2.6.8'\ncache:\n  cas:\n    verifyIntegrity: true\nexperiments:\n  casOutputsCache: true\n",
+    ".moon/workspace.yml": `projects:\n  krr: '.'\nversionConstraint: '=${REVIEWED_MOON_VERSION}'\ncache:\n  cas:\n    verifyIntegrity: true\nexperiments:\n  casOutputsCache: true\n`,
     "moon.yml": JSON.stringify({
       taskOptions: { cache: false, runInCI: "always", shell: false },
       tasks,

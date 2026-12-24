@@ -1,3 +1,5 @@
+import { MOON_TERMINAL_SOURCES } from "./graph-moon-ci-leaves";
+
 export const terminalSourceMutations: Array<[string, string, (source: string) => string]> = [
   [
     "preflight bypass",
@@ -65,21 +67,12 @@ export const terminalSourceMutations: Array<[string, string, (source: string) =>
   ],
   [
     "Moon lock check removed",
-    "cli",
+    "scripts/html/moon-run-contract.ts",
     (source) => source.replace('  assertMoonLock(text("bun.lock"));', ""),
   ],
   [
-    "fake report validator",
-    "cli",
-    (source) =>
-      source.replace(
-        "  validateCompletedReport(report, contract, repositoryIdentity(root).root, startedNs, finishedNs);",
-        "  void contract;",
-      ),
-  ],
-  [
     "fake success publisher",
-    "cli",
+    "scripts/html/harness-contract-cli.ts",
     (source) =>
       source.replace(
         "    console.log(JSON.stringify(verifyMoonRun(root, request)));",
@@ -87,3 +80,22 @@ export const terminalSourceMutations: Array<[string, string, (source: string) =>
       ),
   ],
 ];
+
+terminalSourceMutations.push([
+  "fake report validator",
+  "scripts/html/moon-run-verification.ts",
+  (source) =>
+    source.replace(
+      "  validateCompletedReport(report, contract, repositoryIdentity(root).root, startedNs, finishedNs);",
+      "  void contract;",
+    ),
+]);
+const knownOwners = new Set(terminalSourceMutations.map(([, owner]) => owner));
+for (const name of Object.keys(MOON_TERMINAL_SOURCES)) {
+  if (name === "scripts/hooks/run_parallel_checks.py" || knownOwners.has(name)) continue;
+  terminalSourceMutations.push([
+    `terminal source altered: ${name}`,
+    name,
+    (source) => `${source}\n// terminal source mutation\n`,
+  ]);
+}

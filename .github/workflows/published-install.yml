@@ -20,7 +20,7 @@ jobs:
           - {os: windows-latest, arch: X64, python: python}
     runs-on: ${{ matrix.os }}
     env:
-      RUSTUP_TOOLCHAIN: "1.100.1"
+      RUSTUP_TOOLCHAIN: "1.101.0"
     steps:
       - name: Verify native runner architecture
         shell: bash
@@ -32,7 +32,11 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-ipafont-gothic fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+          sudo apt-get install -y fontconfig graphviz libfontconfig-dev libfreetype-dev
+
+      - name: Install verified Linux rendering fonts
+        if: matrix.os == 'ubuntu-latest'
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable

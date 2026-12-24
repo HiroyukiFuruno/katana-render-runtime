@@ -7,7 +7,9 @@ import local_macos_tool_provenance as TOOL_PROVENANCE
 
 from macos_commands import COMMANDS, SCOPE_PARAMETERS, scope_digest
 from macos_github import iso_timestamp
-from macos_host import is_supported_macos, java_is_21
+from macos_graphviz_launcher import expected_command
+from macos_host import is_supported_macos
+from macos_temurin import matches_java_lts
 from macos_model import BunBinding, EvidenceError, RustComponentProof, is_sha256
 from macos_pinned_tools import validate_pinned_tools
 from macos_policy import BUN_VERSION, FRESHNESS_SECONDS, JAVA_VENDOR, SCHEMA
@@ -60,7 +62,7 @@ def valid_payload(
     if (tools.get("architecture") != "arm64" or not is_supported_macos(tools.get("macos"))
             or tools.get("rust_host") != SCOPE_PARAMETERS["CARGO_BUILD_TARGET"]):
         return False
-    if (not java_is_21(tools.get("java")) or tools.get("java_vendor") != JAVA_VENDOR
+    if (not matches_java_lts(tools.get("java")) or tools.get("java_vendor") != JAVA_VENDOR
             or tools.get("bun") != BUN_VERSION):
         return False
     try:
@@ -91,7 +93,7 @@ def valid_payload(
         if (dot_identity is None or dot_identity.kind != "file"
                 or java_identity is None or java_identity.kind != "file"
                 or command_binding["executables"]["java"][0] != str(Path(tools["java_home"]) / java_binary_path)
-                or command_binding["executables"]["dot"][1] != dot_identity.value
+                or tuple(command_binding["executables"]["dot"]) != expected_command(host_tool_proof, Path(tools["just_path"]))
                 or command_binding["executables"]["java"][1] != java_identity.value):
             return False
         if command_binding["executables"]["bun"][1] != bun_binding.binary_sha256:
@@ -101,7 +103,7 @@ def valid_payload(
         if any(command_binding["executables"][name][1] != digest
                for name, digest in rust_proof.executables.items()):
             return False
-    except (KeyError, IndexError, TypeError, json.JSONDecodeError):
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError, TOOL_PROVENANCE.ProvenanceError):
         return False
     if payload.get("environment") != SCOPE_PARAMETERS:
         return False

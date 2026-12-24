@@ -9,6 +9,7 @@ from release_case import (
     REQUIRED_CANDIDATE_ANCESTORS,
     REJECTED_STALE_V0426_VALIDATION_SNAPSHOT,
     REJECTED_V0426_VALIDATION_SNAPSHOT,
+    PUBLISHED_V0427_SNAPSHOT,
     PUBLISHED_V0426_SNAPSHOT,
     PUBLISHED_V0422_SNAPSHOT,
     PUBLISHED_V0422_RELEASE_BASE,
@@ -74,7 +75,7 @@ class HistoryTests(ReleaseCase):
         self.assertEqual(result.stdout.strip(), PUBLISHED_V0422_RELEASE_MANIFEST)
 
     def test_accepts_v0427_after_published_v0426(self) -> None:
-        result = self.run_check("v0.4.27", "v0.4.26")
+        result = self.run_check("v0.4.27", "v0.4.26", PUBLISHED_V0427_SNAPSHOT)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_current_release_validation_snapshot_passes_release_content_contract(self) -> None:
@@ -84,8 +85,18 @@ class HistoryTests(ReleaseCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_allows_idempotent_retry_after_v0427(self) -> None:
-        result = self.run_check("v0.4.27", "v0.4.27")
+        result = self.run_check("v0.4.27", "v0.4.27", PUBLISHED_V0427_SNAPSHOT)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_post_publication_changes_as_v0427(self) -> None:
+        # 公開後の変更を含む開発中のHEADでは、初回と再実行のどちらも拒否する。
+        self.assertEqual(self.source_git("merge-base", PUBLISHED_V0427_SNAPSHOT, "HEAD"),
+                         PUBLISHED_V0427_SNAPSHOT)
+        for latest in ("v0.4.26", "v0.4.27"):
+            with self.subTest(latest=latest):
+                result = self.run_check("v0.4.27", latest, "HEAD")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("required release content manifest", result.stderr)
 
     def test_rejects_v0427_before_v0426_is_published(self) -> None:
         result = self.run_check("v0.4.27", "v0.4.24")

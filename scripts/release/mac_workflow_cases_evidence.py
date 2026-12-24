@@ -90,7 +90,12 @@ class EvidenceScopeCases(MacWorkflowContractBase):
     def test_proof_step_is_optional_and_report_remains_after_it(self) -> None:
         proof = next(step for step in self.steps if step.get("id") == "mac_proof")
         report = next(step for step in self.steps if step.get("name") == "Report reused local macOS evidence")
-        self.assertEqual(proof.get("continue-on-error"), "true")
+        scope = workflow_steps(workflow_job(self.workflow, "validation_scope"))
+        verification = next(step for step in scope if step.get("id") == "mac_verify")
+        self.assertEqual(verification.get("continue-on-error"), "true")
+        self.assertIn("--verify --before-allocation", self.workflow)
+        self.assertIn("github.event_name == 'pull_request'", verification["if"])
+        self.assertNotIn("continue-on-error", proof)
         self.assertIn("github.event_name == 'pull_request'", proof["if"])
         self.assertIn("--verify", self.workflow)
         self.assertIn("steps.mac_proof.outcome == 'success'", report["if"])
@@ -98,6 +103,7 @@ class EvidenceScopeCases(MacWorkflowContractBase):
 
     def test_previous_workflow_hash_cannot_satisfy_the_current_scope(self) -> None:
         previous_hashes = (
+            "31dc702d27315a94b788ef892f915540672309df17704ff39051a02de77f4903",
             "90c725cbb7b4340db893396ec34859e5d2d3bef23d53d04de7e54a60024d9981",
             "abb4783fe6442cb41afe87d699eed779c9af840fad4089c409912cd0099ccda6",
             "90af766fe88afe6b31e957248c2e3aa3d66b4c3505d0b7a6ffc6e4d649c35c27",

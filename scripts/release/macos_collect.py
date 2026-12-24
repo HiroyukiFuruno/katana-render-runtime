@@ -58,7 +58,7 @@ def collect(repository: str, number: int, publish: bool) -> int:
 
     logs_dir = macos_policy.ROOT / "tmp/local-macos-evidence" / f"{number}-{head_sha[:12]}-{int(time.time())}"
     logs_dir.mkdir(parents=True, exist_ok=False)
-    isolated_inputs_dir = Path(tempfile.mkdtemp(prefix="krr-local-macos-inputs-"))
+    isolated_inputs_dir = Path(tempfile.mkdtemp(prefix="krr-local-macos-inputs-")).resolve()
     cargo_home = isolated_inputs_dir / "cargo-home"
     cargo_home.mkdir()
     cargo_target_dir = isolated_inputs_dir / "cargo-target"
@@ -82,7 +82,7 @@ def collect(repository: str, number: int, publish: bool) -> int:
         if command_id == "graphviz-install":
             # WHY: 任意のHomebrewを実行せず、公式bottleと導入済み実体の一致でCI準備stepを確認する。
             result = subprocess.CompletedProcess(
-                argv, 0, "", "Preinstalled Graphviz matches the official bottle and runtime closure.\n",
+                argv, 0, "", "Verified Graphviz installation against the official bottles and runtime closure.\n",
             )
         else:
             result = subprocess.run(

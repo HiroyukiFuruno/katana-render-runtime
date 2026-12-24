@@ -17,7 +17,7 @@ export function moonBootstrapLeaves(
   return [];
 }
 
-export const REVIEWED_MOON_VERSION = "2.6.8";
+export const REVIEWED_MOON_VERSION = "2.6.10";
 
 export function moonRoots(
   policy: ContractPolicy,

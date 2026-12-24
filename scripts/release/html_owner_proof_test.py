@@ -10,7 +10,7 @@ from html_owner_proof_fixture import HEAD, PULL, RUN, SOURCE, VISUAL_JOB, VISUAL
 
 class HtmlOwnerProofTest(unittest.TestCase):
     def verify_with(self, steps: list[dict[str, object]]) -> None:
-        row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
+        row = fixture.release()
         html_owner_proof.verify(row, fixture.evidence(), fixture.request(steps))
 
     def test_accepts_authenticated_reuse(self) -> None:
@@ -48,7 +48,7 @@ class HtmlOwnerProofTest(unittest.TestCase):
                 self.verify_with(steps)
 
     def test_rejects_repository_and_identity_mismatches(self) -> None:
-        row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
+        row = fixture.release()
         request = fixture.request(fixture.steps(
             "Checkout exact measurement source",
             "Verify HTML performance evidence regressions",
@@ -105,7 +105,7 @@ class HtmlOwnerProofTest(unittest.TestCase):
                 },
             ),
         ]
-        row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
+        row = fixture.release()
         for label, url, value in mutations:
             values = dict(base)
             values[url] = value
@@ -115,7 +115,7 @@ class HtmlOwnerProofTest(unittest.TestCase):
 
     def test_rejects_invalid_visual_job_identity_or_steps(self) -> None:
         api = html_owner_proof.API
-        row: dict[str, object] = {"repository": html_owner_proof.REPO, "source_sha": SOURCE}
+        row = fixture.release()
         base = fixture.responses(fixture.steps(
             "Checkout exact measurement source",
             "Verify HTML performance evidence regressions",
@@ -146,6 +146,47 @@ class HtmlOwnerProofTest(unittest.TestCase):
         evidence = {**fixture.evidence(), "visual_job": True}
         with self.assertRaises(ValueError):
             html_owner_proof.verify(row, evidence, base.__getitem__)
+
+
+class CompositeOwnerProofTest(unittest.TestCase):
+    def verify(self, values: dict[str, dict[str, object]], **extra: object) -> None:
+        proof = {**fixture.evidence(), **extra}
+        html_owner_proof.verify(fixture.release("0.4.27"), proof, values.__getitem__)
+
+    def test_accepts_reviewed_workflow_with_reuse_or_complete_measurement(self) -> None:
+        self.verify(fixture.composite(), verification_job=fixture.LOOKUP)
+        self.verify(fixture.composite(fresh=True))
+
+    def test_rejects_mixed_or_incomplete_results(self) -> None:
+        with self.assertRaises(ValueError):
+            self.verify(fixture.composite())
+        for url, changes in fixture.mismatches():
+            values = fixture.composite()
+            values[url].update(changes)
+            with self.subTest(url=url, changes=changes), self.assertRaises(ValueError):
+                self.verify(values, verification_job=fixture.LOOKUP)
+        values = fixture.composite(fresh=True)
+        values[fixture.JOB_URL]["steps"] = fixture.steps(fixture.CAPTURE)
+        with self.assertRaises(ValueError):
+            self.verify(values)
+
+    def test_rejects_changed_composite_and_skipped_steps(self) -> None:
+        values = fixture.composite()
+        entries = values[fixture.TREE_URL]["tree"]
+        assert isinstance(entries, list)
+        for entry in entries:
+            original = entry["sha"]
+            entry["sha"] = SOURCE
+            with self.subTest(path=entry["path"]), self.assertRaises(ValueError):
+                self.verify(values, verification_job=fixture.LOOKUP)
+            entry["sha"] = original
+        for url in (fixture.VISUAL_URL, fixture.LOOKUP_URL, fixture.JOB_URL):
+            steps = values[url]["steps"]
+            assert isinstance(steps, list)
+            steps[-1]["conclusion"] = "skipped"
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                self.verify(values, verification_job=fixture.LOOKUP)
+            steps[-1]["conclusion"] = "success"
 
 
 if __name__ == "__main__":

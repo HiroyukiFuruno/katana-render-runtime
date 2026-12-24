@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import subprocess
 import tempfile
 import unittest
@@ -9,7 +10,8 @@ from unittest.mock import patch
 
 from freshness_metadata import cargo_metadata, release_cargo_manifests
 from freshness_model import Package
-from module_asset_provenance import OWNED, direct_assets, verify_asset
+from module_asset_provenance import OWNED, direct_assets, owner_directory, verify_asset
+from module_svg_provenance import REGISTRY
 
 
 class ModuleAssetTests(unittest.TestCase):
@@ -61,6 +63,50 @@ class ModuleAssetTests(unittest.TestCase):
                 published.write_bytes(b"invalid")
                 with self.assertRaisesRegex(ValueError, "differs from published"):
                     verify_asset(self.root, self.owner, kind, version)
+
+    def test_owner_requires_compatible_declaration_and_exact_published_resolution(self) -> None:
+        proof = self.root / "docs/release/module-proofs.json"
+        proof.parent.mkdir(parents=True)
+        self.owner.mkdir()
+        manifest = self.owner / "Cargo.toml"
+        manifest.touch()
+        sha = "a" * 40
+        checksum = "b" * 64
+        (self.owner / ".cargo_vcs_info.json").write_text(json.dumps({"git": {"sha1": sha}}))
+        version = "0.4.27"
+        for name in sorted({owner for owner, _, _ in OWNED.values()}):
+            row = {"version": version, "checksum": checksum, "source_sha": sha}
+            proof.write_text(json.dumps({"crates": {name: row}}))
+            (self.root / "Cargo.lock").write_text(
+                f'[[package]]\nname="{name}"\nversion="{version}"\nsource="{REGISTRY}"\nchecksum="{checksum}"\n'
+            )
+            owner_id = f"{REGISTRY}#{name}@{version}"
+            declaration = {"name": name, "req": f"^{version}", "source": REGISTRY}
+            edge = {"name": name.replace("-", "_"), "pkg": owner_id}
+            metadata: dict[str, object] = {
+                "workspace_members": ["runtime"],
+                "packages": [
+                    {"name": "katana-render-runtime", "id": "runtime", "dependencies": [declaration]},
+                    {"id": owner_id, "name": name, "version": version, "source": REGISTRY,
+                     "manifest_path": str(manifest)},
+                ],
+                "resolve": {"nodes": [{"id": "runtime", "deps": [edge]}]},
+            }
+            with self.subTest(owner=name):
+                self.assertEqual(owner_directory(self.root, metadata, name), self.owner)
+                for req in (f"={version}", "^0.4.26", "*"):
+                    declaration["req"] = req
+                    with self.assertRaisesRegex(ValueError, name):
+                        owner_directory(self.root, metadata, name)
+                declaration["req"] = f"^{version}"
+                edge["pkg"] = f"{REGISTRY}#{name}@0.4.28"
+                with self.assertRaisesRegex(ValueError, "resolved"):
+                    owner_directory(self.root, metadata, name)
+                edge["pkg"] = owner_id
+                row["checksum"] = "c" * 64
+                proof.write_text(json.dumps({"crates": {name: row}}))
+                with self.assertRaisesRegex(ValueError, "differs from module proof"):
+                    owner_directory(self.root, metadata, name)
 
     def test_cannot_drop_owner_proof(self) -> None:
         metadata: dict[str, object] = {"packages": [{"name": "katana-render-mermaid"}]}

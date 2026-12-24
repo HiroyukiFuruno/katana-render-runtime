@@ -41,7 +41,7 @@ class IsolationEvidenceTest(EvidenceCase):
             ).stdout
             rust_host = next(line.removeprefix("host: ") for line in rust_verbose.splitlines() if line.startswith("host: "))
             with patch.object(macos_policy, "ROOT", root), patch.object(
-                macos_host, "detect_java_home", return_value="/validated/JDK21",
+                macos_host, "detect_java_home", return_value="/validated/JDK25",
             ), patch.dict(EVIDENCE.SCOPE_PARAMETERS, {"CARGO_BUILD_TARGET": rust_host}), patch.dict(
                 EVIDENCE.os.environ, environment, clear=True,
             ):
@@ -116,7 +116,7 @@ class IsolationEvidenceTest(EvidenceCase):
             )
 
             with patch.object(macos_policy, "ROOT", root), patch.object(
-                macos_host, "detect_java_home", return_value="/validated/JDK21",
+                macos_host, "detect_java_home", return_value="/validated/JDK25",
             ), patch.dict(EVIDENCE.os.environ, {
                 "HOME": str(base), "CARGO_HOME": str(base / "parent-cargo-home"),
                 "PATH": EVIDENCE.os.environ["PATH"],

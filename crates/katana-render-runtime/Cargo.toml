@@ -28,22 +28,6 @@ include = [
 path = "src/lib.rs"
 
 [[test]]
-name = "drawio_katana_transfer"
-path = "tests/drawio_katana_transfer.rs"
-
-[[test]]
-name = "drawio_official_transfer"
-path = "tests/drawio_official_transfer.rs"
-
-[[test]]
-name = "mermaid_katana_transfer"
-path = "tests/mermaid_katana_transfer.rs"
-
-[[test]]
-name = "plantuml_renderer"
-path = "tests/plantuml_renderer.rs"
-
-[[test]]
 name = "non_env_integration"
 path = "tests/non_env_integration.rs"
 
@@ -56,26 +40,21 @@ name = "assets_compat"
 path = "tests/assets_compat.rs"
 
 [dependencies]
-katana-render-contract = "=0.1.0"
-katana-render-support = "=0.1.0"
-katana-render-drawio = "=0.4.26"
-katana-render-html = "=0.4.26"
-katana-render-mathjax = "=0.4.28"
-katana-render-mermaid = "=0.4.26"
-katana-render-plantuml = "=0.4.27"
-katana-svg-engine = "=0.4.39"
+katana-render-contract = "0.1.0"
+katana-render-support = "0.1.0"
+katana-render-drawio = "0.4.27"
+katana-render-html = "0.4.27"
+katana-render-mathjax = "0.4.28"
+katana-render-mermaid = "0.4.26"
+katana-render-plantuml = "0.4.27"
+katana-svg-engine = "0.4.51"
 
 [dev-dependencies]
 katana-render-runtime-assets.workspace = true
-katana-render-drawio-assets = "=0.4.26"
+katana-render-drawio-assets = "0.4.26"
 base64.workspace = true
-html5ever.workspace = true
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
-markup5ever.workspace = true
-roxmltree = "0.21.3"
-rstest = { version = "0.29.1", default-features = false }
 serde_json.workspace = true
 sha2.workspace = true
-taffy.workspace = true
 tempfile.workspace = true
 url = { version = "2.5", features = ["serde"] }

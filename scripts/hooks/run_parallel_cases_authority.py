@@ -13,6 +13,7 @@ from run_parallel_cases_fixture import HEAD, ROOT, MoonBridgeFixture
 EXPECTED_AUTHORITY_PATHS = frozenset(
     {
         ".moon/workspace.yml",
+        "scripts/quality/receipts/moon.yml",
         "moon.yml",
         "Justfile",
         "package.json",
@@ -21,6 +22,14 @@ EXPECTED_AUTHORITY_PATHS = frozenset(
         "scripts/html/harness-contract-graph.ts",
         "scripts/html/native-coverage-cache-contract.ts",
         "scripts/html/moon-quality-inputs.ts",
+        "scripts/html/moon-run-contract.ts",
+        "scripts/html/moon-run-schema.ts",
+        "scripts/html/moon-run-verification.ts",
+        "scripts/html/moon-run-actions.ts",
+        "scripts/html/moon-run-native.ts",
+        "scripts/html/moon-runtime-bundle.ts",
+        "scripts/html/moon-run-repository.ts",
+        "scripts/html/moon-run-reports.ts",
         "scripts/html/harness-contract-policy.json",
         "scripts/hooks/run_parallel_checks.py",
         "scripts/hooks/full_check_admission.py",

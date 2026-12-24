@@ -2,4 +2,4 @@
 set -euo pipefail
 
 sudo apt-get update
-sudo apt-get install -y fonts-ipafont-gothic fonts-noto-cjk graphviz libfontconfig-dev libfreetype-dev
+sudo apt-get install -y fontconfig graphviz libfontconfig-dev libfreetype-dev

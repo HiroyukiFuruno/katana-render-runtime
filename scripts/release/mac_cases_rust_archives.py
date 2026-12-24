@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import patch
+from urllib import request
 import io
 import macos_rust_manifest
 import macos_rust_proof
@@ -12,10 +13,28 @@ from mac_fixture_api import EVIDENCE
 from mac_fixture_base import EvidenceCase
 from mac_fixture_metadata import BASE, HEAD, NOW, REPOSITORY
 from mac_fixture_receipt import snapshots, valid_comment
-from mac_fixture_rust import fixture_rust_archives
+from mac_fixture_rust import fixture_rust_archives, fixture_rust_files
 
 
 class RustArchivesEvidenceTest(EvidenceCase):
+    def test_rustup_checksum_must_be_for_the_stable_native_installer(self) -> None:
+        digest = b"8" * 64
+        url = "https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init.sha256"
+        with patch.object(request, "urlopen") as fetch:
+            response = fetch.return_value.__enter__.return_value
+            response.geturl.return_value = url
+            response.read.return_value = digest + b" *./rustup-init\n"
+            self.assertEqual(macos_rust_proof.rustup_digest(), digest.decode())
+            fetch.assert_called_once_with(url, timeout=15)
+            for value in (digest, digest + b" *./another-file", digest + b"  rustup-init\nextra"):
+                response.read.return_value = value
+                with self.subTest(value=value), self.assertRaises(EVIDENCE.EvidenceError):
+                    macos_rust_proof.rustup_digest()
+            response.read.return_value = digest + b"  rustup-init\n"
+            response.geturl.return_value = url.replace("aarch64", "x86_64")
+            with self.assertRaisesRegex(EVIDENCE.EvidenceError, "redirect"):
+                macos_rust_proof.rustup_digest()
+
     def test_official_rust_archives_bind_installed_tool_bytes_and_component_tree(self) -> None:
         components, archives = fixture_rust_archives()
         proof = EVIDENCE.derive_rust_component_proof(components, archives)
@@ -23,19 +42,12 @@ class RustArchivesEvidenceTest(EvidenceCase):
         self.assertEqual(set(proof.executables), set(EVIDENCE.RUST_EXECUTABLE_PATHS))
         with tempfile.TemporaryDirectory() as temporary:
             rust_root = Path(temporary)
+            contents = {path: data for files in fixture_rust_files().values() for path, data in files.items()}
+            self.assertEqual(set(contents), set(proof.files))
             for relative, (executable_bits, _digest) in proof.files.items():
                 path = rust_root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                data = next(
-                    content for name, files in {
-                        "rustc": {"bin/rustc": b"official-rustc"},
-                        "cargo": {"bin/cargo": b"official-cargo"},
-                        "clippy": {"bin/cargo-clippy": b"official-cargo-clippy", "bin/clippy-driver": b"official-clippy-driver"},
-                        "rustfmt": {"bin/rustfmt": b"official-rustfmt"},
-                        "rust-std": {"lib/rustlib/aarch64-apple-darwin/lib/libstd.rlib": b"official-std"},
-                    }.items() for candidate, content in files.items() if candidate == relative
-                )
-                path.write_bytes(data)
+                path.write_bytes(contents[relative])
                 path.chmod(0o644 | executable_bits)
             EVIDENCE.verify_installed_rust_components(rust_root, proof)
             (rust_root / "bin/cargo").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")

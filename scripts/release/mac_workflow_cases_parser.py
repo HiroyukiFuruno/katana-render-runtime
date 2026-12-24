@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 
-from mac_workflow_cases_base import MACOS_REUSE_REQUIRED_STEPS, MacWorkflowContractBase, eval_step_if
+from mac_workflow_cases_base import MacWorkflowContractBase, eval_step_if
 
 
 class ParserAndConditionCases(MacWorkflowContractBase):
@@ -35,7 +35,6 @@ class ParserAndConditionCases(MacWorkflowContractBase):
                         expected = original_run and not (
                             platform == "mac-arm64"
                             and should_run
-                            and name not in MACOS_REUSE_REQUIRED_STEPS
                         )
                         self.assertEqual(
                             eval_step_if(expression, platform, os_name, outcome, reuse),

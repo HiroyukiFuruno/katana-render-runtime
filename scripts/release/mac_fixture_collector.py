@@ -71,7 +71,7 @@ def collector_validation_patches(
         patch.object(macos_worktree, "require_standard_index_flags"),
         patch.object(macos_worktree, "head_worktree_bytes_digest", return_value="source-hash"),
         patch.object(macos_tool_versions, "tool_versions", return_value=versions),
-        patch.object(macos_host, "detect_java_home", return_value="/validated/JDK21"),
+        patch.object(macos_host, "detect_java_home", return_value="/validated/JDK25"),
         patch.object(macos_rust_manifest, "fetch_stable_manifest_versions", return_value=STABLE_RUST),
         patch.object(macos_policy, "ROOT", directory),
         patch.object(

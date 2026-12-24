@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from performance_gate_fixture import JsonMutation
 from performance_gate_fixture import JsonObject
 from performance_gate_fixture import gate
@@ -19,6 +21,10 @@ class TransportFixture(unittest.TestCase):
     def setUp(self) -> None:
         self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        # 一時リポジトリの架空の履歴に開発者の署名設定やフックを持ち込まない。
+        config = Path(self.temp.name) / "gitconfig"
+        config.touch(exist_ok=False)
+        self.enterContext(patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config)}))
         self.root: Path = Path(self.temp.name).resolve() / "repo"
         self.root.mkdir()
         self.bundle: Path = Path(self.temp.name).resolve() / "bundle"

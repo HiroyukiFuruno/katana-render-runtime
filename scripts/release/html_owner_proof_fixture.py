@@ -82,3 +82,59 @@ def evidence() -> dict[str, object]:
         "job": JOB,
         "visual_job": VISUAL_JOB,
     }
+
+
+LOOKUP = 158796202180
+CHECKOUT = "Checkout exact measurement source"
+SETUP = "Run ./.github/actions/html-performance-setup"
+REPORT = "Report local HTML performance evidence"
+CAPTURE = "Measure HTML on Apple Silicon"
+TREE_URL = f"{html_owner_proof.API}/git/trees/{TREE}?recursive=1"
+LOOKUP_URL = f"{html_owner_proof.API}/actions/jobs/{LOOKUP}"
+VISUAL_URL = f"{html_owner_proof.API}/actions/jobs/{VISUAL_JOB}"
+JOB_URL = f"{html_owner_proof.API}/actions/jobs/{JOB}"
+
+
+def release(version: str = "0.4.26") -> dict[str, object]:
+    return {"repository": html_owner_proof.REPO, "source_sha": SOURCE, "version": version}
+
+
+def composite(fresh: bool = False) -> dict[str, dict[str, object]]:
+    values = responses(steps(CHECKOUT, SETUP, CAPTURE) if fresh else steps(REPORT))
+    values[f"{html_owner_proof.API}/actions/runs/{RUN}"]["run_attempt"] = 1
+    values[JOB_URL]["run_attempt"] = 1
+    values[VISUAL_URL].update(
+        run_attempt=1, steps=steps(
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "Run ./.github/actions/html-visual",
+        ),
+    )
+    values[LOOKUP_URL] = {
+        **values[JOB_URL], "id": LOOKUP, "name": "verify-performance", "steps": steps(CHECKOUT, SETUP),
+    }
+    blobs = {
+        ".github/workflows/html-native.yml": "1566c17f2fd478a82342569d1dc8b77423e949e6",
+        ".github/actions/html-visual/action.yml": "ad2cbc631338aec9b2c5be968dfbf346203ee22f",
+        ".github/actions/html-performance-setup/action.yml": "27cfb94d52ed0285704d869158e2e30a2bc9fdd7",
+        ".github/actions/html-performance-capture/action.yml": "35e4c85aa7f1e08776469b308bf0a3d0539e5d82",
+        "scripts/release/html-performance-publication-mode.sh": "a1e81c833919b1c81c747ad94f93a1651f466d89",
+        "scripts/release/html-fidelity-policy.json": "4036cf438826bebeb78c1ea933cdd28491c12d7c",
+    }
+    values[TREE_URL] = {
+        "sha": TREE, "truncated": False, "tree": [
+            {"path": path, "type": "blob", "mode": "100644", "sha": sha} for path, sha in blobs.items()
+        ],
+    }
+    return values
+
+
+def mismatches() -> list[tuple[str, dict[str, object]]]:
+    return [
+        (LOOKUP_URL, {"steps": steps(CHECKOUT)}), (LOOKUP_URL, {"conclusion": "failure"}),
+        (LOOKUP_URL, {"head_sha": SOURCE}), (LOOKUP_URL, {"run_id": RUN + 1}),
+        (LOOKUP_URL, {"run_attempt": 2}), (LOOKUP_URL, {"name": "another"}),
+        (VISUAL_URL, {"run_attempt": 2}), (VISUAL_URL, {"steps": steps("Run ./.github/actions/html-visual")}),
+        (JOB_URL, {"steps": steps("Report local HTML visual evidence")}),
+        (JOB_URL, {"steps": steps(REPORT, CAPTURE)}), (JOB_URL, {"run_attempt": 2}),
+        (TREE_URL, {"sha": SOURCE}), (TREE_URL, {"truncated": True}), (TREE_URL, {"tree": []}),
+    ]

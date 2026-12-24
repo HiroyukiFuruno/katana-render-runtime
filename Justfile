@@ -151,20 +151,15 @@ krr-build:
 depends-update-all:
     python3 scripts/hooks/run_locked_command.py --protect-root-producer -- just depends-update-mutations
     just check
-    just mermaid-reference-all
-    just mermaid-compare-full
-    just mermaid-compare-ci
-    just drawio-reference-all
-    just drawio-compare-full
-    just drawio-compare-ci
+    python3 scripts/release/module_graph.py
+    python3 scripts/release/module_proof.py check
 
 [private]
 depends-update-mutations:
-    # macOS の Skia 0.157 は計測でメモリ退行が確認されたため、次版の評価まで 0.156 を維持する。
-    {{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude katana-ast-lint --exclude image-webp
-    python3 scripts/release/update_html5ever_pair.py --cargo "{{CARGO}}"
+    {{CARGO}} upgrade -i allow --pinned allow --exclude skrifa --exclude harfrust --exclude skia-safe --exclude image-webp
     {{CARGO}} update
     python3 scripts/release/update_html_performance_harness_lock.py --cargo "{{CARGO}}"
+    python3 scripts/release/validation_revision.py update
     bun update --latest '!@moonrepo/*'
     bunx --no-install biome migrate --write
     bun run scripts/runtime-assets/depends-update-all.ts

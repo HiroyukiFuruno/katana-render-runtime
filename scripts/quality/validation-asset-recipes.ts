@@ -112,6 +112,7 @@ export function writeRuntimeAssetUnitFixtures(root: string): void {
   for (const name of [
     ".github/actions/native-tools/action.yml",
     ".github/actions/native-checks/action.yml",
+    ".github/actions/validation-scope/action.yml",
   ])
     write(root, name, fs.readFileSync(path.join(actualRoot, name), "utf8"));
   write(

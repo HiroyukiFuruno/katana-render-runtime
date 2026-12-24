@@ -7,6 +7,22 @@ import { digestFileRecords } from "./native-build-receipt";
 import { writeFile } from "./native-classic-capture-test-fixture";
 import { managedControlNames } from "./native-cli-managed-inputs";
 
+// Gitのオブジェクトだけを再利用し、作業ツリーとインデックスは毎回実ファイルから作る。
+let readerObjects: Buffer | undefined;
+
+function stageReaderSource(cwd: string): string[] {
+  execFileSync("git", ["init", "--quiet", "--template="], { cwd });
+  if (readerObjects) {
+    execFileSync("git", ["index-pack", "--stdin"], { cwd, input: readerObjects });
+  }
+  execFileSync("git", ["add", "."], { cwd });
+  if (!readerObjects) {
+    const input = execFileSync("git", ["ls-files", "--format=%(objectname)"], { cwd });
+    readerObjects = execFileSync("git", ["pack-objects", "--stdout"], { cwd, input });
+  }
+  return execFileSync("git", ["ls-files", "-z"], { cwd }).toString().split("\0").filter(Boolean);
+}
+
 function pythonHostSources(directory: string): string[] {
   const files: string[] = [];
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -50,12 +66,7 @@ export function prepareReaderSource(root: string) {
   );
   const main = save("crates/katana-render-runtime-cli/src/main.rs", "fn main() {}\n");
   const runtime = save("runtime.js", "unit runtime data");
-  execFileSync("git", ["init", "--quiet", "--template="], { cwd: root });
-  execFileSync("git", ["add", "."], { cwd: root });
-  const names = execFileSync("git", ["ls-files", "-z"], { cwd: root })
-    .toString()
-    .split("\0")
-    .filter(Boolean);
+  const names = stageReaderSource(root);
   const files = names
     .map((name) => {
       const raw = fs.readFileSync(path.join(root, name));

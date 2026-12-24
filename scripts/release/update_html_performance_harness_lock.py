@@ -14,6 +14,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+from integrated_harness import HARNESS as HARNESS_MANIFEST, has_html_owner, verify_integrated_locks
+
 from html_performance_harness_dependency_closure import (
     RETAINED_UTF8_ITER_VERSION,
     _harness_closure,
@@ -24,7 +26,6 @@ from html_performance_harness_dependency_closure import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-HARNESS_MANIFEST = Path("scripts/html/performance-harness/Cargo.toml")
 ROOT_MANIFEST = Path("Cargo.toml")
 GATE = Path("scripts/release/html_evidence_policy.py")
 LOCK_PIN = re.compile(r'(?m)^(LOCK_SHA\s*=\s*)"([0-9a-f]{64})"$')
@@ -140,7 +141,6 @@ def sync_lock_pin(root: Path, digest: str) -> None:
 
 def run_update(cargo: Sequence[str], root: Path = ROOT, runner: CommandRunner = subprocess.run) -> str:
     parent_lock = load_pinned_parent_lock(root)
-    plan = retention_plan(parent_lock)
     root_lock_path = root / ROOT_MANIFEST.with_name("Cargo.lock")
     harness_lock_path = root / HARNESS_MANIFEST.with_name("Cargo.lock")
     gate_path = root / GATE
@@ -149,15 +149,20 @@ def run_update(cargo: Sequence[str], root: Path = ROOT, runner: CommandRunner = 
                         (gate_path, "performance gate")):
         _require_regular(path, label)
         originals[path] = path.read_bytes()
-    packages = sdk_update_packages(parent_lock, originals[harness_lock_path])
     try:
-        for package in plan:
-            runner(retention_command(cargo, ROOT_MANIFEST, package), cwd=root, check=True)
-        if packages:
-            runner(update_command(cargo, packages), cwd=root, check=True)
-        root_lock, harness_lock = root_lock_path.read_bytes(), harness_lock_path.read_bytes()
-        verify_retained_packages(parent_lock, (root_lock, harness_lock), plan)
-        verify_utf8_iter_retention(root_lock, harness_lock, parent_lock)
+        if has_html_owner(root):
+            runner([*cargo, "update", "--manifest-path", str(HARNESS_MANIFEST)], cwd=root, check=True)
+            verify_integrated_locks(parent_lock, root_lock_path.read_bytes(), harness_lock_path.read_bytes())
+        else:
+            plan = retention_plan(parent_lock)
+            packages = sdk_update_packages(parent_lock, originals[harness_lock_path])
+            for package in plan:
+                runner(retention_command(cargo, ROOT_MANIFEST, package), cwd=root, check=True)
+            if packages:
+                runner(update_command(cargo, packages), cwd=root, check=True)
+            root_lock, harness_lock = root_lock_path.read_bytes(), harness_lock_path.read_bytes()
+            verify_retained_packages(parent_lock, (root_lock, harness_lock), plan)
+            verify_utf8_iter_retention(root_lock, harness_lock, parent_lock)
         digest = lock_sha(root)
         sync_lock_pin(root, digest)
         return digest

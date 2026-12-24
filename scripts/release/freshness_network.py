@@ -68,22 +68,29 @@ def fetch(url: str) -> bytes:
     return body
 
 
+def _cargo_latest(payload: object, package_name: str) -> str:
+    if not isinstance(payload, dict) or not isinstance(payload.get("crate"), dict):
+        raise ValueError(f"latest version response must be a JSON object: {package_name}")
+    crate = payload["crate"]
+    field = "max_stable_version" if "max_stable_version" in crate else "newest_version"
+    value = crate.get(field)
+    if not isinstance(value, str):
+        raise ValueError(f"latest version missing for Rust dependency {package_name}")
+    parsed = Version.parse(value)
+    if field == "max_stable_version" and not parsed.stable:
+        raise ValueError(f"max_stable_version is not stable for Rust dependency {package_name}")
+    return value
+
+
 def latest(package: Package, fetch: Callable[[str], bytes] = fetch) -> str:
-    if package.ecosystem == "Rust":
+    if package.ecosystem in {"Rust", "Rust manifest dependency"}:
         payload = json.loads(fetch(f"https://crates.io/api/v1/crates/{parse.quote(package.name, safe='')}").decode("utf-8"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("crate"), dict):
-            raise ValueError(f"latest version response must be a JSON object: {package.name}")
-        value = payload["crate"].get("newest_version")
+        return _cargo_latest(payload, package.name)
     elif package.ecosystem == "JavaScript":
         payload = json.loads(fetch(f"https://registry.npmjs.org/{parse.quote(package.name, safe='@')}/latest").decode("utf-8"))
         if not isinstance(payload, dict):
             raise ValueError(f"latest version response must be a JSON object: {package.name}")
         value = payload.get("version")
-    elif package.ecosystem == "Rust manifest dependency":
-        payload = json.loads(fetch(f"https://crates.io/api/v1/crates/{parse.quote(package.name, safe='')}").decode("utf-8"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("crate"), dict):
-            raise ValueError(f"latest version response must be a JSON object: {package.name}")
-        value = payload["crate"].get("newest_version")
     else:
         kind, url = package.name.split("|", maxsplit=1)
         body = fetch(url).decode("utf-8")

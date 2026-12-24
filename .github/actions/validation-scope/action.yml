@@ -1,6 +1,9 @@
 name: KRR validation scope
 description: Run validation scope for katana-render-runtime
 outputs:
+  mac_reuse:
+    description: All Apple Silicon checks were authenticated on Linux
+    value: ${{ steps.mac_verify.outcome == 'success' && steps.mac_verify.outputs.reuse == 'true' }}
   scope:
     description: Required validation scope
     value: ${{ steps.classify.outputs.scope }}
@@ -24,3 +27,16 @@ runs:
           fi
           test "$scope" = automation || test "$scope" = full
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
+      - name: Verify optional macOS evidence before allocating a runner
+        id: mac_verify
+        if: steps.classify.outputs.scope == 'full' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: >-
+          python3 scripts/release/local_macos_evidence.py --verify --before-allocation
+          --repo "${{ github.repository }}"
+          --pr "${{ github.event.pull_request.number }}"
+          --base "${{ github.event.pull_request.base.sha }}"
+          --head "${{ github.event.pull_request.head.sha }}"

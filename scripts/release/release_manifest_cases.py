@@ -11,6 +11,7 @@ from release_case import (
     VERIFY_RELEASE_TARGET,
     REQUIRED_RELEASE_COMMITS,
     REQUIRED_CANDIDATE_ANCESTORS,
+    PUBLISHED_V0427_SNAPSHOT,
     isolated_git_environment,
     ReleaseCase,
 )
@@ -44,9 +45,11 @@ class ManifestTests(ReleaseCase):
                 "fetch",
                 "-q",
                 source_repository,
-                f"{self.source_git('rev-parse', 'HEAD')}:refs/heads/release",
+                f"{PUBLISHED_V0427_SNAPSHOT}:refs/heads/release",
             )
             release_head = git("rev-parse", "refs/heads/release")
+            accepted = self.run_check("v0.4.27", "v0.4.26", release_head, repository)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
             git(
                 "read-tree",
                 f"{release_head}^{{tree}}",

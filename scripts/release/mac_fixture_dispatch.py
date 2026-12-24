@@ -21,7 +21,7 @@ def install_rust(root: Path, marker: Path) -> tuple[Path, Path, Path, object]:
         encoding="utf-8",
     )
     rustup.chmod(0o755)
-    for name in ("cargo", "rustc", "cargo-clippy", "clippy-driver", "rustfmt"):
+    for name in EVIDENCE.RUST_EXECUTABLE_PATHS:
         tool = rust_bin / name
         tool.write_text(
             f"#!/bin/sh\nprintf '%s\\n' 'rust-{name}' >> '{marker}'\n", encoding="utf-8",
@@ -64,12 +64,18 @@ def install_host(root: Path) -> InstalledHost:
         encoding="utf-8",
     )
     brew_tool.chmod(0o755)
+    for name, formula in (("node", "node"), ("magick", "imagemagick")):
+        binary = homebrew / "Cellar" / formula / "1.0/bin" / name
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"browser fixture")
+        binary.chmod(0o755)
+        (brew_bin / name).symlink_to(binary)
     for name in ("bun",):
         tool = brew_bin / name
         tool.write_bytes(BUN_BINARY)
         tool.chmod(0o755)
     java_root = root / "java-installations"
-    java_home = java_root / "temurin-21.jdk/Contents/Home"
+    java_home = java_root / "temurin-25.jdk/Contents/Home"
     java = java_home / "bin/java"
     java.parent.mkdir(parents=True)
     java_bytes = b"#!/bin/sh\n# authenticated Java fixture\nexit 0\n"

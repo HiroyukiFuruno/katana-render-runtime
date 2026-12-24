@@ -28,18 +28,22 @@ runs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Install Linux runtime test prerequisites
         if: startsWith(github.head_ref, 'release/v')
         shell: bash
         run: bash scripts/release/install-linux-runtime-prerequisites.sh
 
+      - name: Install verified Linux rendering fonts
+        if: startsWith(github.head_ref, 'release/v')
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
+
       - name: Install Rust
         if: startsWith(github.head_ref, 'release/v')
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
           components: clippy, rustfmt, llvm-tools-preview
 
       - name: Cache cargo
@@ -68,7 +72,7 @@ runs:
         if: startsWith(github.head_ref, 'release/v')
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.0"
+          version: "0.14.0"
           enable-cache: true
 
       - name: Install just

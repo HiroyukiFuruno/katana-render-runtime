@@ -21,9 +21,10 @@ JAVA_VENDOR = "Eclipse Adoptium"
 COMMAND_PATH_POLICY = "isolated-bound-symlinks-plus-os-system-directories-v2"
 SYSTEM_COMMAND_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 HOMEBREW_ROOT = Path("/opt/homebrew")
+CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 JAVA_INSTALL_ROOT = Path("/Library/Java/JavaVirtualMachines")
 PREPARATION_COMMANDS = {"bun-install", "graphviz-install", "plantuml-install"}
-SUPPORTED_RUST_RELEASE = "1.100.1"
+SUPPORTED_RUST_RELEASE = "1.101.0"
 RUST_RELEASE_MANIFEST_URL = f"https://static.rust-lang.org/dist/channel-rust-{SUPPORTED_RUST_RELEASE}.toml"
 MAX_RUST_STABLE_MANIFEST_BYTES = 8 * 1024 * 1024
 MAX_RUST_COMPONENT_ARCHIVE_BYTES = 128 * 1024 * 1024
@@ -45,7 +46,7 @@ RUST_COMPONENT_ARCHIVE_NAMES = {
 }
 RUST_EXECUTABLE_PATHS = {
     "cargo": "bin/cargo", "rustc": "bin/rustc", "cargo-clippy": "bin/cargo-clippy",
-    "clippy-driver": "bin/clippy-driver", "rustfmt": "bin/rustfmt",
+    "clippy-driver": "bin/clippy-driver", "cargo-fmt": "bin/cargo-fmt", "rustfmt": "bin/rustfmt",
 }
 JUST_RELEASE_REPOSITORY = "casey/just"
 MAX_JUST_ASSET_BYTES = 8 * 1024 * 1024

@@ -33,6 +33,10 @@ def tool_selectors(
         tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         tool.chmod(0o755)
         system_tools[Path("/usr/bin") / name] = tool
+    chrome = os_bin / "Google Chrome"
+    chrome.write_bytes(b"chrome fixture")
+    chrome.chmod(0o755)
+    system_tools[Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")] = chrome
     system_tools[Path("/bin/bash")] = Path("/bin/bash").resolve(strict=True)
 
     original_trusted = EVIDENCE.trusted_executable
@@ -79,7 +83,7 @@ def tool_selectors(
         arguments: tuple[str, ...], *, cwd: Path, env: dict[str, str],
         text: bool, capture_output: bool, check: bool,
     ) -> subprocess.CompletedProcess[str]:
-        if tuple(arguments) == ("/usr/libexec/java_home", "-v", "21"):
+        if tuple(arguments) == ("/usr/libexec/java_home", "-v", "25"):
             return subprocess.CompletedProcess(arguments, 0, stdout=str(java_home) + "\n", stderr="")
         return original_run(
             arguments, cwd=cwd, env=env, text=text, capture_output=capture_output, check=check,
@@ -93,6 +97,8 @@ def check_shell_commands(
     case.assertEqual(binding.executables["bash"][0], str(Path("/bin/bash").resolve(strict=True)))
     environment = {"PATH": binding.path}
     EVIDENCE.assert_command_binding(binding, just)
+    case.assertEqual(binding.executables["bunx"], binding.executables["bun"])
+    case.assertTrue((just.path.parent.parent / "trusted-commands/bunx").samefile(binding.executables["bun"][0]))
     nested = subprocess.run(
         EVIDENCE.bind_command(("just", "nested-recipe"), just),
         env=environment, text=True, capture_output=True, check=False,

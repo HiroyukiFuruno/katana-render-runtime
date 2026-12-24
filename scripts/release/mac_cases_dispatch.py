@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 import macos_policy
+import macos_analysis_tools
 import os
 import shutil
 import subprocess
@@ -49,6 +50,23 @@ class DispatcherTest(unittest.TestCase):
             self.addCleanup(nextest_patcher.stop)
             parent_environment = {"RUSTUP_HOME": str(rustup_home), "PATH": str(brew_bin)}
             select_executable, select_java_home = tool_selectors(self, root, host_proof, java_home)
+
+            def install_analysis_tools(destination: Path) -> dict[str, tuple[str, str]]:
+                directory = destination / "trusted-analysis"
+                directory.mkdir(parents=True, exist_ok=True)
+                identities = {}
+                for name in ("uv", "uvx", "shellcheck"):
+                    path = directory / name
+                    path.write_bytes(f"#!/bin/sh\n# {name} fixture\n".encode())
+                    path.chmod(0o755)
+                    identities[name] = (str(path), EVIDENCE.sha256_bytes(path.read_bytes()))
+                return identities
+
+            analysis_tools_patcher = patch.object(
+                macos_analysis_tools, "install_analysis_tools", side_effect=install_analysis_tools,
+            )
+            analysis_tools_patcher.start()
+            self.addCleanup(analysis_tools_patcher.stop)
             original_run = subprocess.run
             with command_binding_patches(account, homebrew, java_root, select_executable, select_java_home):
                 with self.assertRaises(EVIDENCE.EvidenceError):
@@ -58,6 +76,13 @@ class DispatcherTest(unittest.TestCase):
                 dot_path.write_bytes(official_dot)
                 dot_path.chmod(0o755)
                 binding = EVIDENCE.command_binding(parent_environment, just, BUN_BINARY_SHA256, rust_proof, host_proof, nextest_path)
+                rustup_path = account / ".cargo/bin/rustup"
+                self.assertEqual(binding.executables["rustup"][0], str(rustup_path))
+                rustup_bytes = rustup_path.read_bytes()
+                rustup_path.write_bytes(b"#!/bin/sh\n# forged rustup\n")
+                with self.assertRaises(EVIDENCE.EvidenceError):
+                    EVIDENCE.assert_command_binding(binding, just)
+                rustup_path.write_bytes(rustup_bytes)
                 graphviz_library.write_bytes(b"tampered-graphviz-library")
                 with self.assertRaisesRegex(EVIDENCE.EvidenceError, "authenticated artifact"):
                     EVIDENCE.assert_command_binding(binding, just)
@@ -98,6 +123,9 @@ class DispatcherTest(unittest.TestCase):
                 self.assertEqual((wrapper_version.returncode, wrapper_version.stdout.strip()), (0, "1.4.5"))
                 self.assertEqual(wrapper_install.returncode, 0)
                 self.assertEqual(binding.executables["bun"][1], BUN_BINARY_SHA256)
+                for name in ("uv", "uvx", "shellcheck"):
+                    self.assertEqual(binding.executables[name][0], str(inputs / "trusted-analysis" / name))
+                    self.assertEqual(binding.executables[name][1], EVIDENCE.sha256_bytes((inputs / "trusted-analysis" / name).read_bytes()))
 
             self.assertFalse(install_marker.exists(), "existing Graphviz must not trigger Homebrew install")
             check_shell_commands(self, root, brew_bin, binding, just, marker)

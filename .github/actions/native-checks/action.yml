@@ -64,12 +64,12 @@ runs:
         run: just dependency-leak
 
       - name: Install ImageMagick for the macOS browser test
-        if: inputs.platform == 'mac-arm64'
+        if: inputs.platform == 'mac-arm64' && (inputs.outcome != 'success' || inputs.reuse != 'true')
         shell: bash
         run: brew install imagemagick
 
       - name: Run macOS official producer browser test
-        if: inputs.platform == 'mac-arm64'
+        if: inputs.platform == 'mac-arm64' && (inputs.outcome != 'success' || inputs.reuse != 'true')
         shell: bash
         run: just macos-browser-contract-test
 
@@ -94,6 +94,10 @@ runs:
         if: inputs.os == 'ubuntu-latest'
         shell: bash
         run: bash scripts/release/install-linux-runtime-prerequisites.sh
+
+      - name: Install verified Linux rendering fonts
+        if: inputs.os == 'ubuntu-latest'
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
 
       - name: Install Graphviz for PlantUML on macOS
         if: inputs.platform == 'mac-arm64' && (inputs.outcome != 'success' || inputs.reuse != 'true')

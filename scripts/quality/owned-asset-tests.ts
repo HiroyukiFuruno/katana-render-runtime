@@ -30,8 +30,15 @@ function restoreBundleSuite(commands: string[]) {
 export function removeReviewedRuntimeAssetTests(commands: string[]): string[] | undefined {
   const lines = restoreBundleSuite(commands);
   if (!lines) return undefined;
-  const withoutDownload = removeReviewedTestToken(
+  const withoutRecipes = removeReviewedTestToken(
     lines,
+    "./scripts/runtime-assets/depends-update-recipes_test.ts",
+    "./scripts/runtime-assets/depends-update-all_test.ts",
+    "./scripts/runtime-assets/runtime-package-asset-compressor_test.ts",
+  );
+  if (!withoutRecipes) return undefined;
+  const withoutDownload = removeReviewedTestToken(
+    withoutRecipes,
     "./scripts/runtime-assets/update-drawio_test.ts",
     "./scripts/runtime-assets/update_test.ts",
     "./scripts/runtime-assets/published-asset_test.ts",

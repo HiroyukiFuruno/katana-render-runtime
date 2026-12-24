@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { terminalValidationCases } from "./contract-terminal-cases";
 import { terminalRequest, withTerminalFixture } from "./contract-terminal-fixture";
+import { REVIEWED_MOON_VERSION } from "./graph-moon-roots";
 import {
   validateRuntimeBundleCacheArray,
   validateRuntimeBundleCacheBlob,
@@ -20,7 +21,7 @@ export function contractMoonCache(): void {
         node: { version: "v24.0.0", executableSha256: "3".repeat(64) },
         bash: { version: "5.2", executableSha256: "4".repeat(64) },
         moon: {
-          version: "2.6.8",
+          version: REVIEWED_MOON_VERSION,
           executableSha256: "5".repeat(64),
           wrapperSha256: "6".repeat(64),
           utilsSha256: "7".repeat(64),

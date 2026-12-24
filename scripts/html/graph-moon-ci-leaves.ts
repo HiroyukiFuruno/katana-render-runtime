@@ -105,8 +105,26 @@ export function ciMoonLeaves(
 export const MOON_TERMINAL_SOURCES = {
   "scripts/hooks/run_parallel_checks.py":
     "243154bf4192bb1e24f218fea13c53b43bc4a7c6a81c7220320a5d81c0152a90",
+  "scripts/html/moon-run-schema.ts":
+    "b666530b581023d7dac4df4ab53a2328c1e1478d11a0519e5cc612db1f31ba40",
+  "scripts/html/moon-run-reports.ts":
+    "c61c2283d4a6c13afbc41dda809bc9cbe0184a7db0fa17deb2dacac335c359a1",
+  "scripts/html/moon-runtime-bundle.ts":
+    "bce1fbd39aab4f4878c111052c640844ff26897600d4a994a96929e5ac83f9e8",
+  "scripts/html/moon-run-contract.ts":
+    "5bdd71114e51f8c2cb0f60bd8f174a30be4fbbf78d53406d6db8ddfbba11eb3c",
+  "scripts/html/moon-run-actions.ts":
+    "e3e2d3fcaab9d1ca5f42a54628cd186c20c1eb600de2203bd0103e9369ec1a59",
+  "scripts/html/moon-run-verification.ts":
+    "bdce57d32cb878f3bd28cc5cf8e792325713d409d91a19cd340e9a1759beaf57",
+  "scripts/html/moon-run-repository.ts":
+    "349dc327ee8d8a36cfa250efdf62fb14aa327b75a5293e3b4c46a2c5574b7c4a",
   "scripts/html/harness-contract-cli.ts":
-    "4936fe8b6c50636ffada2938130fddea2bc8e4b68d1d9758a5ba4e87bb33aaf5",
+    "aa904f0b7c8763ffbab7b419be53862e2fcc1cc408b598d377aaf2272c6254a8",
+  "scripts/html/moon-run-native.ts":
+    "73a204b76b4e7168cceb59e1b0c2ea85aa8e1a06e7cfb0bb13aa24a98c907ae9",
+  "scripts/quality/receipts/moon.yml":
+    "dab1003ed3e65232b19ee62566b71ec864f1f1f3f30f7ca6d1ae327ef5939273",
 } as const;
 
 export function moonTerminalSourcesRegistered(

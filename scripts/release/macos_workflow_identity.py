@@ -7,7 +7,7 @@ import macos_policy
 from html_fidelity_policy import ACTION_PATHS
 
 WORKFLOW = macos_policy.ROOT / ".github/workflows/test-and-build.yml"
-SUPPORTED_WORKFLOW_SHA256 = "373352f4f8dcb8d97a7161139eb22ecaf1e743cc3db9faf687c274e4067d9694"
+SUPPORTED_WORKFLOW_SHA256 = "de32be96be953735f1119cc39c6b44d3441faab8440e16a1182d35132c8f05d8"
 
 
 def workflow_digest(path: Path = WORKFLOW) -> str:

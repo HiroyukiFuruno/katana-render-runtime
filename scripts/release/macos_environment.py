@@ -88,6 +88,7 @@ def command_environment(
             raise EvidenceError("trusted just binding is required for the child command environment")
         macos_binding_check.assert_command_binding(binding, just_binding)
         environment["PATH"] = binding.path
+        environment["GRAPHVIZ_DOT"] = binding.executables["dot"][0]
         environment["JAVA_HOME"] = str(Path(binding.executables["java"][0]).parent.parent)
         java_version = subprocess.run(
             (binding.executables["java"][0], "-XshowSettings:properties", "-version"),

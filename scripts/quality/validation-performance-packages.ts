@@ -35,7 +35,29 @@ dependencies = ["image", "url"]
   write(root, "Cargo.lock", `${text("Cargo.lock")}${owner}`);
 }
 
+function upgradeUrl(root: string, name: string) {
+  const previous = fs.readFileSync(path.join(root, name), "utf8");
+  const updated = previous
+    .replace('name = "url"\nversion = "2.5.8"', 'name = "url"\nversion = "2.5.9"')
+    .replace(
+      "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+      "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
+    );
+  expect(updated).not.toBe(previous);
+  write(root, name, updated);
+}
+
 export function validationPerformancePackages(): void {
+  test("split HTML verifies the resolved URL version and checksum on both sides", () => {
+    const root = performanceHarnessFixture();
+    rendererLocks(root, "");
+    upgradeUrl(root, "Cargo.lock");
+    expect(codes(root)).toContain(
+      `performance-harness-lock-unverified:${performanceRoot}/Cargo.lock`,
+    );
+    upgradeUrl(root, `${performanceRoot}/Cargo.lock`);
+    expect(inspectStandalonePerformanceRoute(root).issues).toEqual([]);
+  });
   test("split HTML lock preserves the authenticated image and URL dependencies", () => {
     const root = performanceHarnessFixture();
     rendererLocks(root, "");
@@ -53,14 +75,7 @@ export function validationPerformancePackages(): void {
   );
   test("standalone performance retains the verified URL version of its immutable reference", () => {
     const root = performanceHarnessFixture();
-    const lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");
-    const updated = lock
-      .replace('name = "url"\nversion = "2.5.8"', 'name = "url"\nversion = "2.5.9"')
-      .replace(
-        "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
-        "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
-      );
-    write(root, "Cargo.lock", updated);
+    upgradeUrl(root, "Cargo.lock");
     expect(inspectStandalonePerformanceRoute(root).issues).toEqual([]);
   });
 

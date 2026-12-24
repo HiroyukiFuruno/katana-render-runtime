@@ -68,8 +68,8 @@ export function performanceManifestAndLock(context: ContractContext, members: st
   const armPackages = lock.package.filter((row) => row.name === "katana-render-runtime");
   const harness = lock.package.filter((row) => row.name === manifest.package.name);
   const captureDependencies = [
-    ["image", "0.25.10"],
-    ["url", "2.5.8"],
+    ["image", manifest.dependencies.image.version],
+    ["url", manifest.dependencies.url.version],
   ] as const;
   const html = "katana-render-html";
   const owner = lock.package.filter((row) => row.name === html);
@@ -89,7 +89,9 @@ export function performanceManifestAndLock(context: ContractContext, members: st
     const registry = "registry+https://github.com/rust-lang/crates.io-index";
     const harnessRows = lock.package.filter((row) => row.name === name);
     const rootRows = rootLock.package.filter((row) => row.name === name);
+    const resolved = harnessRows[0]?.version;
     const immutableReferenceUrl =
+      !viaHtml &&
       name === "url" &&
       harnessRows[0]?.checksum ===
         "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed" &&
@@ -98,11 +100,12 @@ export function performanceManifestAndLock(context: ContractContext, members: st
     return (
       harnessRows.length === 1 &&
       rootRows.length === 1 &&
-      harnessRows[0]?.version === version &&
+      resolved !== undefined &&
+      (viaHtml ? Bun.semver.satisfies(resolved, `^${version}`) : resolved === version) &&
       harnessRows[0]?.source === registry &&
       rootRows[0]?.source === registry &&
       /^[a-f0-9]{64}$/.test(harnessRows[0]?.checksum ?? "") &&
-      ((rootRows[0]?.version === version && harnessRows[0]?.checksum === rootRows[0]?.checksum) ||
+      ((rootRows[0]?.version === resolved && harnessRows[0]?.checksum === rootRows[0]?.checksum) ||
         immutableReferenceUrl) &&
       harness[0]?.dependencies.includes(name) === true
     );

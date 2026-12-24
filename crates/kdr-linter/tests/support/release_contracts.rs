@@ -16,6 +16,8 @@ mod publication;
 mod push_review;
 #[path = "release/release_history.rs"]
 mod release_history;
+#[path = "release/renderer_ownership.rs"]
+mod renderer_ownership;
 #[path = "release/snapshot_checker.rs"]
 mod snapshot_checker;
 
