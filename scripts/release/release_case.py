@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from importlib import util
 from pathlib import Path
@@ -18,6 +19,8 @@ assert MODULE_SPEC is not None and MODULE_SPEC.loader is not None
 VERIFY_RELEASE_TARGET = util.module_from_spec(MODULE_SPEC)
 sys.modules[MODULE_SPEC.name] = VERIFY_RELEASE_TARGET
 MODULE_SPEC.loader.exec_module(VERIFY_RELEASE_TARGET)
+CANDIDATE_VERSION = "v0.4.28"
+PREVIOUS_VERSION = "v0.4.27"
 REQUIRED_RELEASE_COMMITS = VERIFY_RELEASE_TARGET.REQUIRED_RELEASE_COMMITS
 REQUIRED_CANDIDATE_ANCESTORS = (
     VERIFY_RELEASE_TARGET.REQUIRED_RELEASE_CANDIDATE_ANCESTORS
@@ -50,17 +53,39 @@ def isolated_git_environment() -> dict[str, str]:
 
 
 class ReleaseCase(unittest.TestCase):
+    def run_candidate(
+        self, head_ref: str, cwd: Path | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        return self.run_check(CANDIDATE_VERSION, PREVIOUS_VERSION, head_ref, cwd)
+
+    def run_published_v0427(self, latest: str, ref: str) -> subprocess.CompletedProcess[str]:
+        # 公開当時の検査器と補助モジュールを同じコミットから取り出す。
+        with tempfile.TemporaryDirectory() as directory:
+            for filename in (
+                SCRIPT.name, "release_target_cli.py", "release_target_core.py", "release_target_manifest.py",
+            ):
+                revision = f"{PUBLISHED_V0427_SNAPSHOT}:scripts/release/{filename}"
+                content = subprocess.check_output(
+                    ["git", "show", revision], cwd=REPOSITORY_ROOT, env=isolated_git_environment()
+                )
+                (Path(directory) / filename).write_bytes(content)
+            return self.run_check(
+                "v0.4.27", latest, ref, REPOSITORY_ROOT, script=Path(directory) / SCRIPT.name
+            )
+
     def run_check(
         self,
         target: str,
         latest: str,
         head_ref: str = "HEAD",
         cwd: Path | None = None,
+        *,
+        script: Path = SCRIPT,
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
                 sys.executable,
-                str(SCRIPT),
+                str(script),
                 "--target-version",
                 target,
                 "--latest-version",

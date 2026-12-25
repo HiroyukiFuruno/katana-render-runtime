@@ -11,7 +11,7 @@ from release_case import (
     VERIFY_RELEASE_TARGET,
     REQUIRED_RELEASE_COMMITS,
     REQUIRED_CANDIDATE_ANCESTORS,
-    PUBLISHED_V0427_SNAPSHOT,
+    CANDIDATE_VERSION,
     isolated_git_environment,
     ReleaseCase,
 )
@@ -45,10 +45,10 @@ class ManifestTests(ReleaseCase):
                 "fetch",
                 "-q",
                 source_repository,
-                f"{PUBLISHED_V0427_SNAPSHOT}:refs/heads/release",
+                f"{VERIFY_RELEASE_TARGET.RELEASE_VALIDATION_SNAPSHOT}:refs/heads/release",
             )
             release_head = git("rev-parse", "refs/heads/release")
-            accepted = self.run_check("v0.4.27", "v0.4.26", release_head, repository)
+            accepted = self.run_candidate(release_head, repository)
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
             git(
                 "read-tree",
@@ -97,7 +97,7 @@ class ManifestTests(ReleaseCase):
                     required_commit,
                 )
 
-            result = self.run_check("v0.4.27", "v0.4.26", "manifest-mismatch", repository)
+            result = self.run_candidate("manifest-mismatch", repository)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("required release content manifest", result.stderr)
 
@@ -107,7 +107,7 @@ class ManifestTests(ReleaseCase):
                 sys.executable,
                 str(SCRIPT),
                 "--target-version",
-                "v0.4.27",
+                CANDIDATE_VERSION,
                 "--head-ref",
                 "HEAD",
                 "--print-release-manifest",
@@ -154,7 +154,7 @@ class ManifestTests(ReleaseCase):
                 sys.executable,
                 str(SCRIPT),
                 "--target-version",
-                "v0.4.27",
+                CANDIDATE_VERSION,
                 "--head-ref",
                 parent,
                 "--update-release-manifest",
@@ -170,14 +170,14 @@ class ManifestTests(ReleaseCase):
 
     def test_rejects_release_candidate_before_the_pr_default_base(self) -> None:
         parent = self.source_git("rev-parse", f"{REQUIRED_CANDIDATE_ANCESTORS[0]}^")
-        result = self.run_check("v0.4.27", "v0.4.26", parent)
+        result = self.run_candidate(parent)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(REQUIRED_CANDIDATE_ANCESTORS[0], result.stderr)
 
     def test_rejects_head_missing_current_release_candidate_ancestor(self) -> None:
         required_commit = REQUIRED_RELEASE_COMMITS[0]
         parent = self.source_git("rev-parse", f"{required_commit}^")
-        result = self.run_check("v0.4.27", "v0.4.26", parent)
+        result = self.run_candidate(parent)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(required_commit, result.stderr)
     def test_preflight_runs_the_release_target_gate_once_through_release_check(self) -> None:
