@@ -36,7 +36,7 @@
     "acorn-loose": "^8.5.2",
     "acorn-walk": "^8.3.5",
     "css-tree": "3.2.1",
-    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#6195a2b53aeb5727c5c5c5fcb5091a584e4ab071",
+    "katana-render-validation": "github:yukiyukiyukihiro/katana-render-validation#6195a2b53aeb5727c5c5c5fcb5091a584e4ab071",
     "magic-string": "1.5.3",
     "p-map": "7.1.2",
     "parse5": "8.1.1",
