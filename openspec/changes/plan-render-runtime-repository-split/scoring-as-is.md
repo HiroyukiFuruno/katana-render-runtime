@@ -12,7 +12,7 @@ flowchart TD
     F --> G[公式画像と候補画像を比較・採点]
 ```
 
-- CIの成功回では代表20件に7分10秒、全量610件に39分43秒。全量は610件合格、最低99.027875、例外0。代表は20件合格。対象は旧候補 `0ace8163`。後続のテスト追加を含む最新版は別途検証する。 [CI](https://github.com/HiroyukiFuruno/katana-render-drawio/actions/runs/49891260509/job/153752613194)
+- CIの成功回では代表20件に7分10秒、全量610件に39分43秒。全量は610件合格、最低99.027875、例外0。代表は20件合格。対象は旧候補 `0ace8163`。後続のテスト追加を含む最新版は別途検証する。 [CI](https://github.com/yukiyukiyukihiro/katana-render-drawio/actions/runs/49891260509/job/153752613194)
 - 全量の経過時間を610で割ると約3.9秒/件。2並列のため、各fixtureの処理時間ではない。
 - 成功回のスコア証跡を集計すると25分類の件数は最少2件、最多99件。最多はblog 99件、examples 73件、GCP 55件、business 47件、software 36件で、分類ごとの仕事量に差がある。件数だけでは各分類の実時間を判定できない。
 - 分離先Gitには既存の公式PNG・SVGが各630件ある。basic 12件について今回のローカル生成物とSHAを照合するとPNGは12/12、SVGは1/12がバイト一致した。既存参照導入commit `75f6a8d` と現候補 `dd8dbc4e` の間に公式resource resolverは変更されている。既存の公式参照に入力由来を記録するmanifestは確認できておらず、SVG差分の意味と再利用適格性は未検証。
@@ -59,7 +59,7 @@ flowchart LR
     C --> D
 ```
 
-- 直近のLinux CI採点工程は37秒で成功。通常の比較では固定済み参照を検証して利用する。根拠は分離先 `Justfile` の `plantuml-compare-ci`。 [CI](https://github.com/HiroyukiFuruno/katana-render-plantuml/actions/runs/49564978016)
+- 直近のLinux CI採点工程は37秒で成功。通常の比較では固定済み参照を検証して利用する。根拠は分離先 `Justfile` の `plantuml-compare-ci`。 [CI](https://github.com/yukiyukiyukihiro/katana-render-plantuml/actions/runs/49564978016)
 
 ## 共通部分
 

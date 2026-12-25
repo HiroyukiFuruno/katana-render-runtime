@@ -1,6 +1,6 @@
 ## Why
 
-Issue [#9](https://github.com/HiroyukiFuruno/katana-diagram-renderer/issues/9) は、KDV の HTML 書き出しで `plantuml` ブロックが raw code のまま残る問題を報告している。
+Issue [#9](https://github.com/yukiyukiyukihiro/katana-render-runtime/issues/9) は、KDV の HTML 書き出しで `plantuml` ブロックが raw code のまま残る問題を報告している。
 KDR は KatanA から外部図形描画を切り出した repository なので、PlantUML の SVG 描画責務も KDR が担うべきである。
 
 ## What Changes

@@ -1,6 +1,6 @@
 ## Why
 
-Issue [#4](https://github.com/HiroyukiFuruno/katana-diagram-renderer/issues/4) で、KatanA から light テーマを `RenderInput` に渡しても、Mermaid / Draw.io が dark 配色で描画される事象が報告された。
+Issue [#4](https://github.com/yukiyukiyukihiro/katana-render-runtime/pull/4) で、KatanA から light テーマを `RenderInput` に渡しても、Mermaid / Draw.io が dark 配色で描画される事象が報告された。
 
 原因は、kdr 側の renderer (`MermaidRenderer` / `DrawioRenderer`) が `RenderInput` の theme 関連情報を実描画に渡しておらず、`render_mermaid_with_runtime_path()` / `render_drawio_with_runtime_path()` が `DiagramColorPreset::current()` という process global な atomic state を直接参照していることにある。`DARK_MODE` の初期値は `true` のため、consumer が明示的に light を要求しても、global state が dark のままだと dark で描画される。
 

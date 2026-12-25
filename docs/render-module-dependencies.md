@@ -68,7 +68,7 @@ flowchart TB
     OtherChecks["Draw.io・PlantUML・MathJaxの検証"] --> Shared
 ```
 
-Mermaidの[全図採点](https://github.com/HiroyukiFuruno/katana-render-mermaid/blob/176fbf9999d8c1c959f148cc164215583950bb1b/.github/workflows/mermaid-full-scoring.yml)では、採点用にHTMLの公開元を別ディレクトリに取得する。[HTMLの検証](https://github.com/HiroyukiFuruno/katana-render-html/blob/fca0848707ec241c91c7e7ad4a1d4afea9093aa6/.github/workflows/html-native.yml)が読むKRRの入力は分離前の固定コミットにある。どちらの検証も開発中のKRRをリンクしない。共通検証パッケージは各リポジトリが採用したコミットを使う。
+Mermaidの[全図採点](https://github.com/yukiyukiyukihiro/katana-render-mermaid/blob/176fbf9999d8c1c959f148cc164215583950bb1b/.github/workflows/mermaid-full-scoring.yml)では、採点用にHTMLの公開元を別ディレクトリに取得する。[HTMLの検証](https://github.com/yukiyukiyukihiro/katana-render-html/blob/fca0848707ec241c91c7e7ad4a1d4afea9093aa6/.github/workflows/html-native.yml)が読むKRRの入力は分離前の固定コミットにある。どちらの検証も開発中のKRRをリンクしない。共通検証パッケージは各リポジトリが採用したコミットを使う。
 
 KRRでは[公開元の記録](release/html-owner-proof.json)から、同一のHTMLソースで画像比較・操作・性能の各ジョブと必要なステップが成功したかを照合する。製品グラフは `scripts/release/module_graph.py` が `Cargo.lock` と全機能を有効にしたCargoの解決結果の両方に照合し、通常・ビルド・開発用の区分を検査する。
 
