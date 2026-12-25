@@ -58,14 +58,14 @@ GitHub のブランチ保護（branch protection）では、少なくとも次�
 macOS検査の対象はApple Silicon。保守者はDraftの候補コミットをクリーンな状態で開き、次のコマンドでローカル検査を実行し、結果の要約をPRへ投稿できる。
 
 ```sh
-python3 scripts/release/local_macos_evidence.py --repo HiroyukiFuruno/katana-render-runtime --pr <PR番号> --publish
+python3 scripts/release/local_macos_evidence.py --repo yukiyukiyukihiro/katana-render-runtime --pr <PR番号> --publish
 ```
 
 Ubuntuの検査範囲判定で、ジョブの割り当て前に証跡を検証する。対象は同じリポジトリのPRに限り、保守者、期限、PR番号、ベースと候補のコミット、検査定義、ツール、ブラウザーを含む全検査の結果を照合する。対象OSはCIの基準と同じメジャーか1つ先に限る。ローカルのJavaはTemurin 25を使い、Graphvizとともに検査用ディレクトリへ展開する。
 
 照合に成功すると、macOS枠のジョブはUbuntuで証跡の採用を確認する。証跡がない場合や、取得失敗、期限切れ、不一致の場合は `macos-latest` で実検査を行う。LinuxとWindowsの検査はそのまま実行する。
 
-v0.4.24と、HTML性能をIssue #106へ延期したv0.4.25・v0.4.26では、macOS 26のCIで固定Chromium観測器が描画済み書体のフェイスを特定できない場合がある。[v0.4.24のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/46114338296) と [v0.4.25のCI診断](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/47511783607) では、フォントファイルのSHA-256を取得した20件のうち4件で確認した。macOS 27のApple Siliconで全84条件の画像が90点以上かつ出力フォントが一致し、同じPR・ベース・候補に対応する有効な保守者証跡がある場合に限り、macOS 26のCIでその結果を使う。証跡の取得や照合に失敗した場合はCIで同じ84条件を実行する。この証跡は暫定版の描画・書体判定に使い、時間・メモリ測定の合格には使わない。95点検証は別途必須とする。
+v0.4.24と、HTML性能をIssue #106へ延期したv0.4.25・v0.4.26では、macOS 26のCIで固定Chromium観測器が描画済み書体のフェイスを特定できない場合がある。[v0.4.24のCI診断](https://github.com/yukiyukiyukihiro/katana-render-runtime/actions/runs/46114338296) と [v0.4.25のCI診断](https://github.com/yukiyukiyukihiro/katana-render-runtime/actions/runs/47511783607) では、フォントファイルのSHA-256を取得した20件のうち4件で確認した。macOS 27のApple Siliconで全84条件の画像が90点以上かつ出力フォントが一致し、同じPR・ベース・候補に対応する有効な保守者証跡がある場合に限り、macOS 26のCIでその結果を使う。証跡の取得や照合に失敗した場合はCIで同じ84条件を実行する。この証跡は暫定版の描画・書体判定に使い、時間・メモリ測定の合格には使わない。95点検証は別途必須とする。
 
 v0.4.26ではDraw.io不具合修正を優先するため、HTML性能の残りの採取・未達原因の切り分けを#106に持ち越す。対象は承認済みの固定描画入力に限り、HTML性能を合格とは記録しない。後続版では通常の性能判定を要求する。
 

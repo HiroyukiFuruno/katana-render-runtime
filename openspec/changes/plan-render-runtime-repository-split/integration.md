@@ -134,13 +134,13 @@ v0.4.26 の契約を release-contract-baseline.json、移管前の検査を vali
 - [x] 2_cfvsdbで検査登録とHTMLハーネスの静的検査に合格。関連テスト801件のうち99件は旧Justfileだけを読むfixtureで失敗。分割後のimportを含む実ファイルを対象に修正。lhbq7m7vで残った1件は一時リポジトリのimport元不足。x50torrvで対象グループ168件が全件成功。
 - [x] lhbq7m7vで旧Rust実装と公開元の照合を追加。配布する8つのRustファイル以外の439ファイルは、333ファイルがバイト一致、106ファイルが差分あり。テスト関数名1,189件の対応を確認。差分内容と利用元を確認してから移管元を整理する。
 - [x] 092932dd の固定後に0ez7x9m8で公開ワークフローの38件と4つの配布・証跡検査に合格。fwhshq_sでHTMLハーネスの801件が成功。x50torrvで品質検査79件成功、環境条件で実行できない2件は別集計。
-- [x] SVGの旧rustfmt追加対象23件を抽出。fwhshq_sで通常の整形検査から20件の入口が漏れ、x34w4vxfで下位モジュールを含む6ファイルの差分を再現。所有元の[SVG #56](https://github.com/HiroyukiFuruno/katana-svg-engine/issues/56)で修正。マクロ参照と下位モデルの網羅を検証し、KRRの重複検査を引き継いだ。[SVG #57](https://github.com/HiroyukiFuruno/katana-svg-engine/pull/57)で3 OS、Linuxカバレッジ、マーカー、DOMの6件成功。マージ後55ae192。xshishnbはRust 4,230件成功、ignored 17件は含めず。q4rbx3fgはClippyと追加整形の7件、行数16件、マーカー22件、DOM等106件成功。変更Rustのテスト・補助関数53件を確認。既存の過去版の証跡は維持した。
+- [x] SVGの旧rustfmt追加対象23件を抽出。fwhshq_sで通常の整形検査から20件の入口が漏れ、x34w4vxfで下位モジュールを含む6ファイルの差分を再現。所有元の[SVG #56](https://github.com/yukiyukiyukihiro/katana-svg-engine/issues/56)で修正。マクロ参照と下位モデルの網羅を検証し、KRRの重複検査を引き継いだ。[SVG #57](https://github.com/yukiyukiyukihiro/katana-svg-engine/pull/57)で3 OS、Linuxカバレッジ、マーカー、DOMの6件成功。マージ後55ae192。xshishnbはRust 4,230件成功、ignored 17件は含めず。q4rbx3fgはClippyと追加整形の7件、行数16件、マーカー22件、DOM等106件成功。変更Rustのテスト・補助関数53件を確認。既存の過去版の証跡は維持した。
 - [x] jaxsop0s で lhbq7m7v の集計を訂正。Draw.ioの資産公開時の旧同名コードを描画本体の照合から外し、Diagram Bridge、JS Runtime、Supportの所有元を明示した。439件中324件がバイト一致、115件が差分あり。1,189テスト宣言の名前の欠落0件。7件はJS Runtimeへの移動を確認。
 - [x] KRRのSVG 117件は79件が一致、38件の差分はfixtureの配置、公開境界、子プロセスの共有化、深い構文のテストスレッドとテストの追加。415テスト宣言の対応を確認。r2r6yhhz で検査登録の回帰724件成功（632.82秒）、AST・整形も成功。未接続の入口は27件から26件へ。整形テストはRTKラッパーによるargvの差を専用のCARGO値で切り分けた。y53mmv3r で整形の回帰4件（3.13秒）、契約・Ruff・mypy 580件・重複検査1,890件・変更745ファイルの行数検査に合格。公開経路はJustfileのHEAD一致検査で1件失敗、コミット直後に再検査する。
 
 ## Draw.ioと共通処理の移管確認
 
-- [x] 47949b49 の固定後に6ncr6pdzで公開経路38/38とHTMLの判定レシピを確認。SVG #57 のmain上のpushでも[テスト](https://github.com/HiroyukiFuruno/katana-svg-engine/actions/runs/50592865487)と[カバレッジ](https://github.com/HiroyukiFuruno/katana-svg-engine/actions/runs/50592865491)が成功。
+- [x] 47949b49 の固定後に6ncr6pdzで公開経路38/38とHTMLの判定レシピを確認。SVG #57 のmain上のpushでも[テスト](https://github.com/yukiyukiyukihiro/katana-svg-engine/actions/runs/50592865487)と[カバレッジ](https://github.com/yukiyukiyukihiro/katana-svg-engine/actions/runs/50592865491)が成功。
 - [x] jaxsop0sでDraw.io・Bridge・出力・共通処理98件中78件はバイト一致、テスト関数296件の移管を照合。残る20件は同梱アイコンの優先、資産・HTML・JS処理の参照元、公開の可視性、パッケージごとの版とチェックサム、fixtureと追加回帰を確認。共通プロセス生成は同じ本体を持つCLIのモジュールを計測ハーネスから使用し、コマンド名を検査するテストも移動。過去の計測用に固定した依存とlockは変更していない。
 - [x] afh9mkuwで未接続15件。資産展開はDraw.ioとMermaidにある。KRRのローカルで生成する索引は検査対象であり、展開実装の削除とともに検査を追加した。6g1b1gk8でAST・整形、ompz_3iuで資産3/3、Draw.ioの482パスと長さ・Arista変換後16点の公開データの照合、ZenUMLの結合位置、変更749ファイルの行数と重複検査1,792件に合格。未接続は13件。
 - [x] 9q4b4_7hでruntime 126件・CLI 121件成功。明示したLive入力が必要なMermaidの診断は1件未実行、子プロセス再実行1件は重複計上せず。計測ハーネス両側のClippy、bundle・HTML・PlantUMLの実パッケージ検査に合格。

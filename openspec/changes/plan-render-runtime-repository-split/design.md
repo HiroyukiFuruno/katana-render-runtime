@@ -1,6 +1,6 @@
 ## Context
 
-Issue #149の設計案を具体化する。ソース比較の基準は公開済み `v0.4.26`（`e48463b05508d2562193407d2147633b5e546f5c`）。調査した `master` の `805d1992` までに、ルートの `Cargo.toml` / `Cargo.lock` と公開3 crateのディレクトリに差分はなかった。MSRVはworkspaceの `1.96.0`、既存の公開順は assets → runtime → CLI。 [Issue #149](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/149)
+Issue #149の設計案を具体化する。ソース比較の基準は公開済み `v0.4.26`（`e48463b05508d2562193407d2147633b5e546f5c`）。調査した `master` の `805d1992` までに、ルートの `Cargo.toml` / `Cargo.lock` と公開3 crateのディレクトリに差分はなかった。MSRVはworkspaceの `1.96.0`、既存の公開順は assets → runtime → CLI。 [Issue #149](https://github.com/yukiyukiyukihiro/katana-render-runtime/issues/149)
 
 ## Goals / Non-Goals
 
@@ -21,7 +21,7 @@ Issue #149の設計案を具体化する。ソース比較の基準は公開済�
 | MathJax | KRR。数式のSVG描画、bundle、fixtureを持つため、独立候補として評価する |
 | Office文書 | KDVと `office2pdf` の連携経路。現行KRRの公開renderer、CLI、製品依存にOffice文書変換は確認できず、KRRからの切り出し対象には含めない |
 
-KRRの現在の公開面は `src/lib.rs` と `src/renderer/api.rs`、Office文書の呼び出し経路は実測報告で確認した。 [KRR #144](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/144)
+KRRの現在の公開面は `src/lib.rs` と `src/renderer/api.rs`、Office文書の呼び出し経路は実測報告で確認した。 [KRR #144](https://github.com/yukiyukiyukihiro/katana-render-runtime/issues/144)
 
 ### 依存の方向
 
@@ -74,7 +74,7 @@ rendererは共通契約と実際に使用する基盤だけに依存し、共有
 
 Draw.ioのrich labelからHTML静的fragmentへの依存と、図形ブリッジからSVG/JS基盤への依存を先に計測する。HTML viewer・sessionと静的fragmentを同じrepoで維持するかは、依存方向と共変更の結果で決める。
 
-各基盤の機能一覧と利用先はIssue #149の表を一次情報とする。機能内変更はその機能と境界の検査を実行する。共通基盤の変更は依存グラフから対象を決める。たとえばHTML静的fragmentを変更した場合は、HTMLの検査に加えてDraw.ioのrich label回帰を実行する。対象を確定できない場合は、影響の可能性がある所有repoで必須検査を回収する。KRRの統合リリースでは採用版の証跡を照合し、ファサードと複数機能の組み合わせを検証する。 [Issue #149の共通基盤一覧](https://github.com/HiroyukiFuruno/katana-render-runtime/issues/149)
+各基盤の機能一覧と利用先はIssue #149の表を一次情報とする。機能内変更はその機能と境界の検査を実行する。共通基盤の変更は依存グラフから対象を決める。たとえばHTML静的fragmentを変更した場合は、HTMLの検査に加えてDraw.ioのrich label回帰を実行する。対象を確定できない場合は、影響の可能性がある所有repoで必須検査を回収する。KRRの統合リリースでは採用版の証跡を照合し、ファサードと複数機能の組み合わせを検証する。 [Issue #149の共通基盤一覧](https://github.com/yukiyukiyukihiro/katana-render-runtime/issues/149)
 
 移植では既存の実装・テスト・fixtureを使う。共通基盤自身のUTや、実環境が必要な基盤内の検証は、利用側rendererやKRRを依存に追加せずに実行できる範囲を持つ。KRRの公開パス、renderer経由の描画やnativeの組み合わせなど、利用側を必要とする既存の統合テストは利用側に置く。共通基盤へテスト専用の逆依存を作らない。
 
@@ -103,7 +103,7 @@ flowchart LR
 
 矢印は依存する側から依存先。図は主要経路を示す。共通描画基盤の公開は、そのrepoのコミット、ロック、テスト証跡、配布物で判定する。共通描画基盤を先に公開し、利用する各機能repoは公開済み版を独立して採用する。KRRは全機能が揃ってから採用と統合公開を行う。互換範囲で後続版を受け取れるmanifestと、各実行で再現可能なlockを区別する。既存の共通検証repoはトランクベースで検証ロジックを提供し、利用側が使う版を個別に固定する。Office文書の変換経路は既存のKDVと `office2pdf` が担当する。
 
-現行HTMLは文字計測・SVGの画像化のためにSVGへ直接アクセスする。製品コードのBridge参照は、BridgeがJS基盤へ委譲するV8初期化と型の再公開に限られるため、既存JS基盤の正規入口へ戻せるかを検証する。HTMLのネイティブフォント寿命回帰には、図形の実描画と二つのHTMLセッションを同じ子プロセスで動かすケースがある。このケースは元の入力・実プロセス・判定を保持し、共通の公開版で実行するKRR統合検証の候補とする。 [HTMLの画像化入口](https://github.com/HiroyukiFuruno/katana-render-html/blob/b83943c927263daf5f5e1ca65655985da41c6ef1/src/renderer/backends/html_interactive/session_render_layout.rs) [図形とHTMLのフォント回帰](https://github.com/HiroyukiFuruno/katana-render-html/blob/b83943c927263daf5f5e1ca65655985da41c6ef1/src/renderer/backends/html_browser/session_native_font_lifetime_tests.rs)
+現行HTMLは文字計測・SVGの画像化のためにSVGへ直接アクセスする。製品コードのBridge参照は、BridgeがJS基盤へ委譲するV8初期化と型の再公開に限られるため、既存JS基盤の正規入口へ戻せるかを検証する。HTMLのネイティブフォント寿命回帰には、図形の実描画と二つのHTMLセッションを同じ子プロセスで動かすケースがある。このケースは元の入力・実プロセス・判定を保持し、共通の公開版で実行するKRR統合検証の候補とする。 [HTMLの画像化入口](https://github.com/yukiyukiyukihiro/katana-render-html/blob/b83943c927263daf5f5e1ca65655985da41c6ef1/src/renderer/backends/html_interactive/session_render_layout.rs) [図形とHTMLのフォント回帰](https://github.com/yukiyukiyukihiro/katana-render-html/blob/b83943c927263daf5f5e1ca65655985da41c6ef1/src/renderer/backends/html_browser/session_native_font_lifetime_tests.rs)
 
 ```mermaid
 flowchart TD
@@ -139,7 +139,7 @@ flowchart TD
 
 PoCの実施前に、短縮したい作業と許容する調整コストを合意する。安全に独立できない境界、頻繁な同時修正が残る境界、検査と公開調整を含めた実測コストが改善しない境界は再設計する。vendorの独立公開はnativeリンク、ABI、ライセンス、保守責任の確認対象とする。
 
-公開版 `v0.4.26` のDraw.io修正を含むPR #147（変更471ファイル、PR HEAD `76ac4dfd9cdbf3e3a389c050945e197aa276ade7`）では、Test and BuildにLinux 92分59秒、Windows 21分37秒、macOS arm64 32分39秒を要した。同じ実行でHTML nativeの時間とRSSの検査も走った。これは現行構成の実績であり、PoCでは同じ入力・変更範囲・キャッシュ条件で比較する。 [PR #147のCI](https://github.com/HiroyukiFuruno/katana-render-runtime/actions/runs/48099457055)
+公開版 `v0.4.26` のDraw.io修正を含むPR #147（変更471ファイル、PR HEAD `76ac4dfd9cdbf3e3a389c050945e197aa276ade7`）では、Test and BuildにLinux 92分59秒、Windows 21分37秒、macOS arm64 32分39秒を要した。同じ実行でHTML nativeの時間とRSSの検査も走った。これは現行構成の実績であり、PoCでは同じ入力・変更範囲・キャッシュ条件で比較する。 [PR #147のCI](https://github.com/yukiyukiyukihiro/katana-render-runtime/actions/runs/48099457055)
 
 ### 対照に使う公開版の検査入口
 
@@ -208,15 +208,15 @@ PoCの実施前に、短縮したい作業と許容する調整コストを合�
 
 [検証移管の基準一覧](validation-baseline.json)は、現行KRRの `805d199265c015b515af11f3e5db640a59203d04` に対して、5 workflow・13 job、168 Justレシピ、テスト名を含むファイルパス1,143件を収録する。Justの明示依存と静的に読める呼び出し、CI各stepの実行条件とコマンドdigestを記録する。テストファイル数を実行ケース数には使わず、動的に決まる対象、fixture、受入の対応と実行証跡は移植時に付ける。検証時間計測の最初の移植では、既存KRRのLinux入口を維持し、スクリプト、既存テスト、文書を公開版 `v0.4.26` と照合した。
 
-検証時間計測の7件は共通検証repoの必須CIと `main` で成功した。基準タグと現行KRRで対象3ファイルは同一。KRR側の参照切替は統合時に行う。 [移植PR](https://github.com/HiroyukiFuruno/katana-render-validation/pull/2)
+検証時間計測の7件は共通検証repoの必須CIと `main` で成功した。基準タグと現行KRRで対象3ファイルは同一。KRR側の参照切替は統合時に行う。 [移植PR](https://github.com/yukiyukiyukihiro/katana-render-validation/pull/2)
 
-TOML読み込みの10ファイルも現行KRRのblobと一致し、既存13件を共通検証repoの必須CIと `main` で実行した。利用側を必要とするケースは固定KRRから対応するスクリプトとimport先を一時取得する。 [移植PR](https://github.com/HiroyukiFuruno/katana-render-validation/pull/4)
+TOML読み込みの10ファイルも現行KRRのblobと一致し、既存13件を共通検証repoの必須CIと `main` で実行した。利用側を必要とするケースは固定KRRから対応するスクリプトとimport先を一時取得する。 [移植PR](https://github.com/yukiyukiyukihiro/katana-render-validation/pull/4)
 
 PlantUML/JNIとMermaid/V8を同一プロセスで使う既存の `mixed_mermaid_svg_plantuml_jni_svg_keeps_the_svg_route_stable` は統合検査として維持する。元の `crates/katana-render-runtime/src/markdown/plantuml_renderer/runtime/bridge_mixed_renderer_tests.rs` で、JNI描画の前後にMermaidのSVGをラスタライズし、寸法とRGBAが一致することを確認する。
 
 PlantUMLの独立候補はmacOS arm64で単体64件、結合17件が成功した。PlantUML 1.2026.10のピン済みJARとローカルJVMを使う必須ケースで、既存公式9件と代表3件のSVG、寸法、診断を検証した。この結果は独立候補のローカル実行に対応する。
 
-描画契約のRust型は元blobと一致し、Linux x64・Windows x64・macOS arm64のCIを通して `katana-render-contract` の保護された `main` に取り込んだ。 `0.1.0` のパッケージ検証も成功し、crates.ioへのアップロードは認証エラーで中断した。 [保護されたトランクのCI](https://github.com/HiroyukiFuruno/katana-render-contract/actions/runs/48197207713)
+描画契約のRust型は元blobと一致し、Linux x64・Windows x64・macOS arm64のCIを通して `katana-render-contract` の保護された `main` に取り込んだ。 `0.1.0` のパッケージ検証も成功し、crates.ioへのアップロードは認証エラーで中断した。 [保護されたトランクのCI](https://github.com/yukiyukiyukihiro/katana-render-contract/actions/runs/48197207713)
 
 ### HTMLの既存検証の配置
 

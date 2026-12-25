@@ -19,8 +19,8 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-render-runtime/actions/workflows/test-and-build.yml"><img src="https://github.com/HiroyukiFuruno/katana-render-runtime/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-render-runtime/releases/latest"><img src="https://img.shields.io/github/v/release/HiroyukiFuruno/katana-render-runtime" alt="Latest Release"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-render-runtime/actions/workflows/test-and-build.yml"><img src="https://github.com/yukiyukiyukihiro/katana-render-runtime/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-render-runtime/releases/latest"><img src="https://img.shields.io/github/v/release/yukiyukiyukihiro/katana-render-runtime" alt="Latest Release"></a>
   <a href="https://crates.io/crates/katana-render-runtime"><img src="https://img.shields.io/crates/v/katana-render-runtime.svg" alt="crates.io"></a>
   <a href="https://docs.rs/katana-render-runtime"><img src="https://docs.rs/katana-render-runtime/badge.svg" alt="docs.rs"></a>
   <img src="https://img.shields.io/badge/cli-krr-2563EB" alt="CLI: krr">

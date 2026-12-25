@@ -52,14 +52,14 @@ HTML / PDF / PNG / JPEG などの文書出力は KRR の責務外とし、KRR �
 
 ## Consumers
 
-- [KatanA](https://github.com/HiroyukiFuruno/KatanA) — tag pinned dependency
+- [KatanA](https://github.com/yukiyukiyukihiro/KatanA) — tag pinned dependency
 - KDV — `katana-render-runtime v0.3.0` 公開後に dependency switch 可能
 
 ---
 
 ## UI フレームワーク移行方針（egui → Floem）
 
-このセクションはエコシステム全体で共通の方針。詳細は [KatanA openspec/project.md](https://github.com/HiroyukiFuruno/KatanA/blob/master/openspec/project.md) を正とする。
+このセクションはエコシステム全体で共通の方針。詳細は [KatanA openspec/project.md](https://github.com/yukiyukiyukihiro/KatanA/blob/master/openspec/project.md) を正とする。
 
 ### 技術選定（確定）
 

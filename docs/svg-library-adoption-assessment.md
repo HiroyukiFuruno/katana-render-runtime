@@ -123,8 +123,8 @@ star/forkは普及度の補助指標とし、保守品質の合格点へ直接�
 
 ## forkの扱い
 
-- 作成済みfork: https://github.com/HiroyukiFuruno/katana-resvg
-- 対象Issue: https://github.com/HiroyukiFuruno/katana-resvg/issues/1
+- 作成済みfork: https://github.com/yukiyukiyukihiro/katana-resvg
+- 対象Issue: https://github.com/yukiyukiyukihiro/katana-resvg/issues/1
 - 公開許可: 正常primary glyphの保持、線幅込みlayer bbox、実font metricによるCSS ex解決の3修正と、それに対応する2crate。会話内でユーザーが個別承認した。
 - 採用確定・公開は未完了。限定forkは短期の修正配布経路として準備し、独自の機能開発へ拡大しない。
 - KRRリリースごとの依存更新時に、本家の最新公開版・main・対応Issueを確認する。3修正が公開版で不要になれば、その版で既存回帰・117実PNG・HTML84・性能を再検証して本家依存へ戻す。

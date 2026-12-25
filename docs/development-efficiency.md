@@ -26,7 +26,7 @@ rtk proxy grep '^BUN_VERSION =' scripts/release/macos_policy.py
 証跡の収集時に、実行ファイルのSHA-256を同じ版の公式Apple Silicon向け配布物と照合する。`~/.bun/bin/bun` は検証対象のHomebrew配下にないため使えない。照合できない場合は、GitHubのApple Siliconランナーで検査する。
 
 ```bash
-rtk proxy python3 scripts/release/local_macos_evidence.py --repo HiroyukiFuruno/katana-render-runtime --pr 173 --publish
+rtk proxy python3 scripts/release/local_macos_evidence.py --repo yukiyukiyukihiro/katana-render-runtime --pr 173 --publish
 ```
 
 PR番号は対象PRに合わせる。`--publish`を省けば検査とローカル保存だけを行う。証跡は保守者本人の検査結果申告であり、暗号学的な実行認証ではない。ログはリポジトリ内の`tmp/local-macos-evidence`へ保存する。CIは投稿者、PR/base/HEAD、base包含、ワークフローと検査範囲、Apple Silicon、全検査成功、24時間以内、取得前後の一致を確認する。不一致・不足・取得失敗では実検査へ戻る。UbuntuのcoverageやWindows検査はこの証跡で省略しない。

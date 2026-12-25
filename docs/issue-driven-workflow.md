@@ -3,7 +3,7 @@
 ## 適用範囲
 
 `master` 以外のbranchにある各commitは、このrepositoryのOPEN Issueをcommit messageから参照する。
-短縮形は `Refs #64`、完全形は `Refs https://github.com/HiroyukiFuruno/katana-render-runtime/issues/64` とする。
+短縮形は `Refs #64`、完全形は `Refs https://github.com/yukiyukiyukihiro/katana-render-runtime/issues/64` とする。
 
 `pre-push` は次の順序を固定する。
 
